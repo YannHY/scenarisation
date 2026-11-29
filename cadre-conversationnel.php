@@ -270,5 +270,6 @@ app_start_session();
 </main>
 
 <?php render_site_footer(); ?>
+<script src="js/cadre-conversationnel-i18n.js?v=20261125-en"></script>
 </body>
 </html>

@@ -1361,8 +1361,8 @@ function app_competency_greencomp_detail_source(): string
 function app_mac_latest_release(): array
 {
     $release = [
-        'version' => '0.4.6',
-        'url' => 'https://scenarisation.eu/mac/Scenarisation-0.4.6-AppleSilicon.dmg',
+        'version' => '0.4.7',
+        'url' => 'https://scenarisation.eu/mac/Scenarisation-0.4.7-AppleSilicon.dmg',
         'minimumSystem' => '15.0',
     ];
     $feed = dirname(__DIR__) . '/mac/appcast.xml';
