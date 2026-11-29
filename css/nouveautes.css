@@ -260,6 +260,19 @@ html body:not(.home-page) .updates-item h3 {
   line-height: 1.65;
 }
 
+.updates-item a {
+  color: var(--heading-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-underline-offset: 3px;
+}
+
+.updates-item a:hover,
+.updates-item a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
 [data-theme="dark"] .updates-date time,
 [data-theme="dark"] .updates-content h2,
 [data-theme="dark"] .updates-item h3 {

@@ -34,6 +34,63 @@ app_start_session();
            data-site-i18n-fr="Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.">Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.</p>
     </header>
 
+    <section class="updates-entry" aria-labelledby="updates-2026-11-29">
+        <div class="updates-date">
+            <time datetime="2026-11-29" data-site-i18n-en="29 November 2026" data-site-i18n-fr="29 novembre 2026">29 novembre 2026</time>
+        </div>
+        <div class="updates-content">
+            <h2 id="updates-2026-11-29"
+                data-site-i18n-en="Scénarisation on iPad and a new icon"
+                data-site-i18n-fr="Scénarisation sur iPad et une nouvelle icône">Scénarisation sur iPad et une nouvelle icône</h2>
+            <p class="updates-summary"
+               data-site-i18n-en="The app arrives on iPad as a public beta on TestFlight. The Mac app gets a Liquid Glass icon, opens scenarios faster and produces fully formatted Word and HTML exports."
+               data-site-i18n-fr="L’app arrive sur iPad, en bêta publique sur TestFlight. L’app Mac adopte une icône Liquid Glass, ouvre les scénarios plus vite et produit des exports Word et HTML entièrement mis en page.">L’app arrive sur iPad, en bêta publique sur TestFlight. L’app Mac adopte une icône Liquid Glass, ouvre les scénarios plus vite et produit des exports Word et HTML entièrement mis en page.</p>
+            <div class="updates-list">
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-tablet-screen-button"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Scénarisation for iPad, in beta" data-site-i18n-fr="Scénarisation pour iPad, en bêta">Scénarisation pour iPad, en bêta</h3>
+                        <p><span data-site-i18n-en="The same editor as on the Mac, designed for touch: design, settings, analysis, timeline and AI assistant. Moments and activities move with your finger by their handle, scenarios are files in the Files app, and sync and collaboration work with the Mac app and the site. Requires iPadOS 26; the TestFlight link is on the"
+                                 data-site-i18n-fr="Le même éditeur que sur Mac, pensé pour le toucher&nbsp;: conception, paramètres, analyse, chronologie et assistant IA. Moments et activités se déplacent du doigt par leur poignée, les scénarios sont des fichiers de l’app Fichiers, et la synchronisation comme la collaboration fonctionnent avec l’app Mac et le site. Nécessite iPadOS 26&nbsp;; le lien TestFlight se trouve sur la">Le même éditeur que sur Mac, pensé pour le toucher&nbsp;: conception, paramètres, analyse, chronologie et assistant IA. Moments et activités se déplacent du doigt par leur poignée, les scénarios sont des fichiers de l’app Fichiers, et la synchronisation comme la collaboration fonctionnent avec l’app Mac et le site. Nécessite iPadOS 26&nbsp;; le lien TestFlight se trouve sur la</span>
+                           <a href="app.php#ipad" data-site-i18n-en="App page" data-site-i18n-fr="page App">page App</a>.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-chart-pie"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="A Liquid Glass icon" data-site-i18n-fr="Une icône Liquid Glass">Une icône Liquid Glass</h3>
+                        <p data-site-i18n-en="The disc of the six learning types becomes six pieces of glass, which follow the light, dark, tinted and clear appearances of macOS and iPadOS 26."
+                           data-site-i18n-fr="Le disque des six types d’apprentissage devient six pièces de verre, qui suivent les apparences claire, sombre, teintée et transparente de macOS et d’iPadOS 26.">Le disque des six types d’apprentissage devient six pièces de verre, qui suivent les apparences claire, sombre, teintée et transparente de macOS et d’iPadOS 26.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-gauge-high"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Faster scenarios in the Mac app" data-site-i18n-fr="Des scénarios plus rapides dans l’app Mac">Des scénarios plus rapides dans l’app Mac</h3>
+                        <p data-site-i18n-en="Scenarios open much faster: card texts are now displayed directly by the app, and only fields containing formulas still go through the web engine. Dragging moments and activities stays precise while the board scrolls."
+                           data-site-i18n-fr="Les scénarios s’ouvrent beaucoup plus vite&nbsp;: les textes des cartes sont désormais affichés directement par l’app, et seuls les champs qui contiennent des formules passent encore par le moteur web. Le glisser-déposer des moments et des activités reste précis pendant le défilement du tableau.">Les scénarios s’ouvrent beaucoup plus vite&nbsp;: les textes des cartes sont désormais affichés directement par l’app, et seuls les champs qui contiennent des formules passent encore par le moteur web. Le glisser-déposer des moments et des activités reste précis pendant le défilement du tableau.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-file-word"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Formatted Word and HTML exports" data-site-i18n-fr="Exports Word et HTML mis en page">Exports Word et HTML mis en page</h3>
+                        <p data-site-i18n-en="In the app, Word and HTML exports interpret Markdown (bold, lists, links), give each activity its own sheet with instructions framed in the colour of its learning type, and open with a timeline of the sequence. An unedited export re-imports identically."
+                           data-site-i18n-fr="Dans l’app, les exports Word et HTML interprètent le Markdown (gras, listes, liens), donnent à chaque activité sa fiche, avec des consignes encadrées aux couleurs de son type d’apprentissage, et s’ouvrent sur une frise du déroulé. Un export non retouché se réimporte à l’identique.">Dans l’app, les exports Word et HTML interprètent le Markdown (gras, listes, liens), donnent à chaque activité sa fiche, avec des consignes encadrées aux couleurs de son type d’apprentissage, et s’ouvrent sur une frise du déroulé. Un export non retouché se réimporte à l’identique.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="A livelier New scenario page" data-site-i18n-fr="Une page Nouveau scénario plus vivante">Une page Nouveau scénario plus vivante</h3>
+                        <p data-site-i18n-en="Each way of starting a scenario is now illustrated by a small animated scene instead of an icon."
+                           data-site-i18n-fr="Chaque façon de commencer un scénario est désormais illustrée par une petite scène animée plutôt que par une icône.">Chaque façon de commencer un scénario est désormais illustrée par une petite scène animée plutôt que par une icône.</p>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
     <section class="updates-entry" aria-labelledby="updates-2026-11-24">
         <div class="updates-date">
             <time datetime="2026-11-24" data-site-i18n-en="24 November 2026" data-site-i18n-fr="24 novembre 2026">24 novembre 2026</time>

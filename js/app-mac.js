@@ -1,4 +1,4 @@
-/* App Mac : animations de la page de présentation.
+/* App Mac et iPad : animations de la page de présentation.
    Chargé dans le <head> pour poser la classe mac-motion avant le premier affichage :
    sans JavaScript ou avec « Réduire les animations », la page reste entièrement statique et visible. */
 (function () {
@@ -13,7 +13,7 @@
   // Éléments qui apparaissent seuls, et groupes dont les enfants apparaissent l’un après l’autre.
   var REVEAL = '.mac-section-title, .mac-builtin-title, .mac-builtin-note, .mac-showcase-text, .mac-visual, .mac-privacy, .mac-final';
   var STAGGER = '.mac-stats, .mac-grid, .mac-steps, .mac-privacy-points, .mac-legend, .mac-people, .mac-providers, '
-    + '.mac-strip, .mac-timeline-bar, .mac-board, .mac-inspector, .mac-sidebar';
+    + '.mac-strip, .mac-timeline-bar, .mac-board, .mac-inspector, .mac-sidebar, .mac-ipad-text';
 
   function isEnglish() {
     return root.lang === 'en';
@@ -108,6 +108,26 @@
     update();
   }
 
+  // Les deux iPad se décalent en sens opposé selon leur position dans l’écran.
+  function parallaxIPad(stage) {
+    var pending = false;
+    function update() {
+      pending = false;
+      var rect = stage.getBoundingClientRect();
+      var vh = window.innerHeight || 1;
+      var progress = (rect.top + rect.height / 2 - vh / 2) / vh;
+      stage.style.setProperty('--mac-ipad-shift', Math.max(-1, Math.min(1, progress)).toFixed(3));
+    }
+    function request() {
+      if (pending) return;
+      pending = true;
+      window.requestAnimationFrame(update);
+    }
+    window.addEventListener('scroll', request, { passive: true });
+    window.addEventListener('resize', request);
+    update();
+  }
+
   // Le champ de l’assistant tape des demandes, les « envoie », puis passe à la suivante.
   function composerDemo(composer) {
     var input = composer.querySelector('span');
@@ -188,12 +208,15 @@
     }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
 
     Array.prototype.forEach.call(
-      document.querySelectorAll(REVEAL + ', .mac-stats, .mac-grid, .mac-steps, .mac-privacy-points, .mac-window'),
+      document.querySelectorAll(REVEAL + ', .mac-stats, .mac-grid, .mac-steps, .mac-privacy-points, .mac-window, .mac-ipad-text, .mac-ipad-stage'),
       function (el) { observer.observe(el); }
     );
 
     var win = document.querySelector('.mac-window');
     if (win) tiltWindow(win);
+
+    var stage = document.querySelector('.mac-ipad-stage');
+    if (stage) parallaxIPad(stage);
 
     var composer = document.querySelector('.mac-composer');
     if (composer) composerDemo(composer);

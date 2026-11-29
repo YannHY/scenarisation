@@ -7,15 +7,18 @@ app_start_session();
 $release = app_mac_latest_release();
 $macVersion = $release['version'];
 $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
+// Version iPad : bêta publique TestFlight.
+$testflightUrl = 'https://testflight.apple.com/join/MB5GhtNC';
+$minimumIPadOS = '26';
 ?>
 <!doctype html>
 <html lang="fr">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Scénarisation pour Mac : concevez vos scénarios pédagogiques hors ligne, synchronisez-les avec votre compte et travaillez à plusieurs.">
+    <meta name="description" content="Scénarisation pour Mac et iPad : concevez vos scénarios pédagogiques hors ligne, synchronisez-les avec votre compte et travaillez à plusieurs.">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <title data-site-i18n-en="Mac app | Scénarisation" data-site-i18n-fr="App Mac | Scénarisation">App Mac | Scénarisation</title>
+    <title data-site-i18n-en="Mac and iPad app | Scénarisation" data-site-i18n-fr="App Mac et iPad | Scénarisation">App Mac et iPad | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,24 +34,32 @@ $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
 <?php render_site_nav('mac-app'); ?>
 <main class="mac-shell">
     <header class="mac-hero">
-        <img class="mac-icon" src="assets/scenarisation-mac-icon.png" alt="" width="160" height="160">
-        <p class="mac-kicker" data-site-i18n-en="Scénarisation for Mac" data-site-i18n-fr="Scénarisation pour Mac">Scénarisation pour Mac</p>
+        <img class="mac-icon" src="assets/scenarisation-mac-icon.png?v=20261129" alt="" width="160" height="160">
+        <p class="mac-kicker" data-site-i18n-en="Scénarisation for Mac and iPad" data-site-i18n-fr="Scénarisation pour Mac et iPad">Scénarisation pour Mac et iPad</p>
         <h1 class="mac-title">
             <span data-site-i18n-en="Design your scenarios," data-site-i18n-fr="Concevez vos scénarios,">Concevez vos scénarios,</span>
             <span class="mac-title-accent" data-site-i18n-en="even offline" data-site-i18n-fr="même hors ligne">même hors ligne</span>
         </h1>
         <p class="mac-lead"
-           data-site-i18n-en="A native app to design learning scenarios, sync them with your account, work with colleagues and get help from the AI assistant of your choice."
-           data-site-i18n-fr="Une app native pour concevoir vos scénarios pédagogiques, les synchroniser avec votre compte, travailler à plusieurs et vous faire aider par l’assistant IA de votre choix.">Une app native pour concevoir vos scénarios pédagogiques, les synchroniser avec votre compte, travailler à plusieurs et vous faire aider par l’assistant IA de votre choix.</p>
+           data-site-i18n-en="A native app for Mac and iPad to design learning scenarios, sync them with your account, work with colleagues and get help from the AI assistant of your choice."
+           data-site-i18n-fr="Une app native pour Mac et iPad, pour concevoir vos scénarios pédagogiques, les synchroniser avec votre compte, travailler à plusieurs et vous faire aider par l’assistant IA de votre choix.">Une app native pour Mac et iPad, pour concevoir vos scénarios pédagogiques, les synchroniser avec votre compte, travailler à plusieurs et vous faire aider par l’assistant IA de votre choix.</p>
         <div class="mac-actions">
             <a class="btn btn-primary mac-download" href="<?= h($release['url']) ?>">
                 <i class="fa-brands fa-apple" aria-hidden="true"></i>
-                <span data-site-i18n-en="Download" data-site-i18n-fr="Télécharger">Télécharger</span>
+                <span data-site-i18n-en="Download for Mac" data-site-i18n-fr="Télécharger pour Mac">Télécharger pour Mac</span>
             </a>
-            <a class="mac-more" href="#fonctionnalites"><span data-site-i18n-en="See the features" data-site-i18n-fr="Voir les fonctionnalités">Voir les fonctionnalités</span> <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
+            <a class="btn btn-outline mac-download mac-testflight" href="<?= h($testflightUrl) ?>" rel="noopener">
+                <i class="fa-solid fa-tablet-screen-button" aria-hidden="true"></i>
+                <span data-site-i18n-en="iPad beta on TestFlight" data-site-i18n-fr="Bêta iPad sur TestFlight">Bêta iPad sur TestFlight</span>
+            </a>
         </div>
-        <p class="mac-requirements" data-site-i18n-en="Version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> or later · Apple silicon"
-           data-site-i18n-fr="Version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · Puce Apple">Version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · Puce Apple</p>
+        <p class="mac-requirements">
+            <span data-site-i18n-en="Mac: version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> or later · Apple silicon"
+                  data-site-i18n-fr="Mac : version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · Puce Apple">Mac : version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · Puce Apple</span>
+            <span data-site-i18n-en="iPad: iPadOS <?= h($minimumIPadOS) ?> or later · public beta"
+                  data-site-i18n-fr="iPad : iPadOS <?= h($minimumIPadOS) ?> ou ultérieur · bêta publique">iPad : iPadOS <?= h($minimumIPadOS) ?> ou ultérieur · bêta publique</span>
+        </p>
+        <a class="mac-more mac-hero-more" href="#fonctionnalites"><span data-site-i18n-en="See the features" data-site-i18n-fr="Voir les fonctionnalités">Voir les fonctionnalités</span> <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
     </header>
 
     <!-- Fenêtre de l’app reconstituée d’après l’app réelle. Comme une capture d’écran, elle reste en français :
@@ -320,6 +331,54 @@ $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
            data-site-i18n-fr="Florimont, Socle commun, GreenComp, DigComp 3.0, PER romand, CRCN, Pix et Pix IA, la taxonomie de Bloom et l’aide complète&nbsp;: rien à télécharger, aucun serveur nécessaire pour concevoir.">Florimont, Socle commun, GreenComp, DigComp 3.0, PER romand, CRCN, Pix et Pix IA, la taxonomie de Bloom et l’aide complète&nbsp;: rien à télécharger, aucun serveur nécessaire pour concevoir.</p>
     </section>
 
+    <!-- Version iPad : captures du simulateur iPad Pro 13 pouces, encadrées avec Frames (variantes claire et sombre). -->
+    <section id="ipad" class="mac-section mac-ipad" aria-labelledby="mac-ipad-title">
+        <div class="mac-ipad-text">
+            <p class="mac-eyebrow"><span class="mac-badge" data-site-i18n-en="New" data-site-i18n-fr="Nouveau">Nouveau</span> <span data-site-i18n-en="Public beta on TestFlight" data-site-i18n-fr="Bêta publique sur TestFlight">Bêta publique sur TestFlight</span></p>
+            <h2 id="mac-ipad-title" class="mac-section-title" data-site-i18n-en="Also on iPad" data-site-i18n-fr="Aussi sur iPad">Aussi sur iPad</h2>
+            <p class="mac-ipad-lead"
+               data-site-i18n-en="The same editor as on the Mac, designed for touch. Prepare a session on the sofa, adjust it in class, and find it on your Mac a few seconds later."
+               data-site-i18n-fr="Le même éditeur que sur Mac, pensé pour le toucher. Préparez une séance dans votre canapé, ajustez-la en classe et retrouvez-la sur votre Mac quelques secondes plus tard.">Le même éditeur que sur Mac, pensé pour le toucher. Préparez une séance dans votre canapé, ajustez-la en classe et retrouvez-la sur votre Mac quelques secondes plus tard.</p>
+            <ul class="mac-points">
+                <li data-site-i18n-en="Design, settings, analysis and timeline, with undo and redo" data-site-i18n-fr="Conception, paramètres, analyse et chronologie, avec Annuler et Rétablir">Conception, paramètres, analyse et chronologie, avec Annuler et Rétablir</li>
+                <li data-site-i18n-en="Move moments and activities with your finger by their handle; the board scrolls freely" data-site-i18n-fr="Moments et activités se déplacent du doigt par leur poignée&nbsp;; le tableau défile librement">Moments et activités se déplacent du doigt par leur poignée&nbsp;; le tableau défile librement</li>
+                <li data-site-i18n-en="Your scenarios are files, in Files › On My iPad › Scénarisation" data-site-i18n-fr="Vos scénarios sont des fichiers, dans Fichiers › Sur mon iPad › Scénarisation">Vos scénarios sont des fichiers, dans Fichiers › Sur mon iPad › Scénarisation</li>
+                <li data-site-i18n-en="Sync and live collaboration with the Mac app and the site" data-site-i18n-fr="Synchronisation et collaboration en direct avec l’app Mac et le site">Synchronisation et collaboration en direct avec l’app Mac et le site</li>
+                <li data-site-i18n-en="Keyboard, trackpad and menu shortcuts; AI assistant with ChatGPT, OpenAI, Mistral or a compatible service" data-site-i18n-fr="Clavier, trackpad et raccourcis des menus&nbsp;; assistant IA avec ChatGPT, OpenAI, Mistral ou un service compatible">Clavier, trackpad et raccourcis des menus&nbsp;; assistant IA avec ChatGPT, OpenAI, Mistral ou un service compatible</li>
+            </ul>
+            <div class="mac-actions mac-ipad-actions">
+                <a class="btn btn-primary mac-download" href="<?= h($testflightUrl) ?>" rel="noopener">
+                    <i class="fa-solid fa-tablet-screen-button" aria-hidden="true"></i>
+                    <span data-site-i18n-en="Join the beta" data-site-i18n-fr="Rejoindre la bêta">Rejoindre la bêta</span>
+                </a>
+                <a class="mac-more" href="#installer"><span data-site-i18n-en="How to install" data-site-i18n-fr="Comment installer">Comment installer</span> <i class="fa-solid fa-arrow-down" aria-hidden="true"></i></a>
+            </div>
+        </div>
+        <div class="mac-ipad-stage">
+            <span class="mac-ipad-glow" aria-hidden="true"></span>
+            <figure class="mac-ipad-device is-back">
+                <img class="is-light" src="assets/ipad/ipad-analyse-clair.webp" width="900" height="1176" loading="lazy" decoding="async"
+                     alt="Analyse du scénario sur iPad : répartition par type d’apprentissage, modalité, enseignement, rythme et évaluation."
+                     data-site-i18n-attr="alt" data-site-i18n-en="Scenario analysis on iPad: breakdown by learning type, modality, teaching, pace and assessment."
+                     data-site-i18n-fr="Analyse du scénario sur iPad : répartition par type d’apprentissage, modalité, enseignement, rythme et évaluation.">
+                <img class="is-dark" src="assets/ipad/ipad-analyse-sombre.webp" width="900" height="1176" loading="lazy" decoding="async"
+                     alt="Analyse du scénario sur iPad : répartition par type d’apprentissage, modalité, enseignement, rythme et évaluation."
+                     data-site-i18n-attr="alt" data-site-i18n-en="Scenario analysis on iPad: breakdown by learning type, modality, teaching, pace and assessment."
+                     data-site-i18n-fr="Analyse du scénario sur iPad : répartition par type d’apprentissage, modalité, enseignement, rythme et évaluation.">
+            </figure>
+            <figure class="mac-ipad-device is-front">
+                <img class="is-light" src="assets/ipad/ipad-conception-clair.webp" width="1100" height="1437" loading="lazy" decoding="async"
+                     alt="L’éditeur sur iPad : les séances du scénario « Fonctions affines » en colonnes, pendant que deux collègues le modifient."
+                     data-site-i18n-attr="alt" data-site-i18n-en="The editor on iPad: the sessions of the “Linear functions” scenario in columns, while two colleagues edit it."
+                     data-site-i18n-fr="L’éditeur sur iPad : les séances du scénario « Fonctions affines » en colonnes, pendant que deux collègues le modifient.">
+                <img class="is-dark" src="assets/ipad/ipad-conception-sombre.webp" width="1100" height="1437" loading="lazy" decoding="async"
+                     alt="L’éditeur sur iPad : les séances du scénario « Fonctions affines » en colonnes, pendant que deux collègues le modifient."
+                     data-site-i18n-attr="alt" data-site-i18n-en="The editor on iPad: the sessions of the “Linear functions” scenario in columns, while two colleagues edit it."
+                     data-site-i18n-fr="L’éditeur sur iPad : les séances du scénario « Fonctions affines » en colonnes, pendant que deux collègues le modifient.">
+            </figure>
+        </div>
+    </section>
+
     <section id="fonctionnalites" class="mac-section" aria-labelledby="mac-features-title">
         <h2 id="mac-features-title" class="mac-section-title" data-site-i18n-en="Features" data-site-i18n-fr="Fonctionnalités">Fonctionnalités</h2>
 
@@ -420,6 +479,8 @@ $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
                     <li data-site-i18n-en="AI help on a single field: rephrase, shorten, clarify" data-site-i18n-fr="Aide IA sur un seul champ&nbsp;: reformuler, raccourcir, préciser">Aide IA sur un seul champ&nbsp;: reformuler, raccourcir, préciser</li>
                     <li data-site-i18n-en="Preview every proposal before applying it; it can always be undone" data-site-i18n-fr="Aperçu de chaque proposition avant de l’appliquer&nbsp;; toujours annulable">Aperçu de chaque proposition avant de l’appliquer&nbsp;; toujours annulable</li>
                 </ul>
+                <p class="mac-note" data-site-i18n-en="On iPad: ChatGPT, OpenAI, Mistral and compatible services. Claude, Gemini, Grok and local models rely on programs installed on the Mac."
+                   data-site-i18n-fr="Sur iPad&nbsp;: ChatGPT, OpenAI, Mistral et les services compatibles. Claude, Gemini, Grok et les modèles locaux reposent sur des programmes installés sur le Mac.">Sur iPad&nbsp;: ChatGPT, OpenAI, Mistral et les services compatibles. Claude, Gemini, Grok et les modèles locaux reposent sur des programmes installés sur le Mac.</p>
             </div>
             <div class="mac-visual mac-visual-ai" aria-hidden="true">
                 <div class="mac-provider-group">
@@ -460,8 +521,8 @@ $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
             <article class="mac-feature">
                 <span class="mac-feature-icon" aria-hidden="true"><i class="fa-solid fa-table-columns"></i></span>
                 <h3 data-site-i18n-en="A native app" data-site-i18n-fr="Une app native">Une app native</h3>
-                <p data-site-i18n-en="Sidebar, toolbar and inspector follow macOS conventions, with Liquid Glass on macOS 26 and your light or dark appearance."
-                   data-site-i18n-fr="Barre latérale, barre d’outils et inspecteur suivent les codes de macOS, avec Liquid Glass sur macOS 26 et votre apparence claire ou sombre.">Barre latérale, barre d’outils et inspecteur suivent les codes de macOS, avec Liquid Glass sur macOS 26 et votre apparence claire ou sombre.</p>
+                <p data-site-i18n-en="Sidebar, toolbar and inspector follow macOS and iPadOS conventions, with Liquid Glass on version 26 and your light or dark appearance."
+                   data-site-i18n-fr="Barre latérale, barre d’outils et inspecteur suivent les codes de macOS et d’iPadOS, avec Liquid Glass en version 26 et votre apparence claire ou sombre.">Barre latérale, barre d’outils et inspecteur suivent les codes de macOS et d’iPadOS, avec Liquid Glass en version 26 et votre apparence claire ou sombre.</p>
             </article>
             <article class="mac-feature">
                 <span class="mac-feature-icon" aria-hidden="true"><i class="fa-solid fa-layer-group"></i></span>
@@ -501,8 +562,8 @@ $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
         <div class="mac-privacy-points">
             <div>
                 <span class="mac-feature-icon" aria-hidden="true"><i class="fa-solid fa-folder"></i></span>
-                <h3 data-site-i18n-en="Files on your Mac" data-site-i18n-fr="Des fichiers sur votre Mac">Des fichiers sur votre Mac</h3>
-                <p data-site-i18n-en="Your scenarios are files stored in the folder of your choice." data-site-i18n-fr="Vos scénarios sont des fichiers, rangés dans le dossier de votre choix.">Vos scénarios sont des fichiers, rangés dans le dossier de votre choix.</p>
+                <h3 data-site-i18n-en="Files on your device" data-site-i18n-fr="Des fichiers sur votre appareil">Des fichiers sur votre appareil</h3>
+                <p data-site-i18n-en="Your scenarios are files: in the folder of your choice on the Mac, in the Files app on iPad." data-site-i18n-fr="Vos scénarios sont des fichiers&nbsp;: dans le dossier de votre choix sur Mac, dans l’app Fichiers sur iPad.">Vos scénarios sont des fichiers&nbsp;: dans le dossier de votre choix sur Mac, dans l’app Fichiers sur iPad.</p>
             </div>
             <div>
                 <span class="mac-feature-icon" aria-hidden="true"><i class="fa-solid fa-arrows-rotate"></i></span>
@@ -517,8 +578,9 @@ $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
         </div>
     </section>
 
-    <section class="mac-section" aria-labelledby="mac-install-title">
+    <section id="installer" class="mac-section" aria-labelledby="mac-install-title">
         <h2 id="mac-install-title" class="mac-section-title" data-site-i18n-en="Install in three steps" data-site-i18n-fr="Installer en trois étapes">Installer en trois étapes</h2>
+        <p class="mac-install-platform"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Mac</p>
         <ol class="mac-steps">
             <li>
                 <span class="mac-step-number" aria-hidden="true">1</span>
@@ -539,19 +601,45 @@ $minimumMacOS = preg_replace('/\.0$/', '', $release['minimumSystem']);
                    data-site-i18n-fr="Créez un scénario, partez d’un modèle ou connectez-vous pour retrouver vos scénarios. Les mises à jour s’installent depuis l’app.">Créez un scénario, partez d’un modèle ou connectez-vous pour retrouver vos scénarios. Les mises à jour s’installent depuis l’app.</p>
             </li>
         </ol>
+        <p class="mac-install-platform"><i class="fa-solid fa-tablet-screen-button" aria-hidden="true"></i> iPad</p>
+        <ol class="mac-steps">
+            <li>
+                <span class="mac-step-number" aria-hidden="true">1</span>
+                <h3 data-site-i18n-en="Get TestFlight" data-site-i18n-fr="Installer TestFlight">Installer TestFlight</h3>
+                <p data-site-i18n-en="Install Apple’s free TestFlight app from the App Store on your iPad."
+                   data-site-i18n-fr="Installez sur votre iPad l’app gratuite TestFlight d’Apple, depuis l’App Store.">Installez sur votre iPad l’app gratuite TestFlight d’Apple, depuis l’App Store.</p>
+            </li>
+            <li>
+                <span class="mac-step-number" aria-hidden="true">2</span>
+                <h3 data-site-i18n-en="Join the beta" data-site-i18n-fr="Rejoindre la bêta">Rejoindre la bêta</h3>
+                <p><span data-site-i18n-en="On the iPad, open the" data-site-i18n-fr="Sur l’iPad, ouvrez le">Sur l’iPad, ouvrez le</span>
+                   <a href="<?= h($testflightUrl) ?>" rel="noopener" data-site-i18n-en="invitation link" data-site-i18n-fr="lien d’invitation">lien d’invitation</a><span
+                      data-site-i18n-en=", then tap Accept and Install." data-site-i18n-fr=", puis touchez Accepter et Installer.">, puis touchez Accepter et Installer.</span></p>
+            </li>
+            <li>
+                <span class="mac-step-number" aria-hidden="true">3</span>
+                <h3 data-site-i18n-en="Get started" data-site-i18n-fr="Commencer">Commencer</h3>
+                <p data-site-i18n-en="Sign in to find the scenarios of your account. New versions arrive through TestFlight."
+                   data-site-i18n-fr="Connectez-vous pour retrouver les scénarios de votre compte. Les nouvelles versions arrivent par TestFlight.">Connectez-vous pour retrouver les scénarios de votre compte. Les nouvelles versions arrivent par TestFlight.</p>
+            </li>
+        </ol>
     </section>
 
     <section class="mac-final" aria-labelledby="mac-final-title">
-        <img class="mac-final-icon" src="assets/scenarisation-mac-icon.png" alt="" width="96" height="96" loading="lazy">
+        <img class="mac-final-icon" src="assets/scenarisation-mac-icon.png?v=20261129" alt="" width="96" height="96" loading="lazy">
         <div class="mac-final-text">
-            <h2 id="mac-final-title" data-site-i18n-en="Scénarisation for Mac" data-site-i18n-fr="Scénarisation pour Mac">Scénarisation pour Mac</h2>
-            <p data-site-i18n-en="Version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> or later · Mac with Apple silicon"
-               data-site-i18n-fr="Version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · Mac avec puce Apple">Version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · Mac avec puce Apple</p>
+            <h2 id="mac-final-title" data-site-i18n-en="Scénarisation for Mac and iPad" data-site-i18n-fr="Scénarisation pour Mac et iPad">Scénarisation pour Mac et iPad</h2>
+            <p data-site-i18n-en="Mac: version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> or later · Apple silicon. iPad: iPadOS <?= h($minimumIPadOS) ?> or later · beta."
+               data-site-i18n-fr="Mac : version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · puce Apple. iPad : iPadOS <?= h($minimumIPadOS) ?> ou ultérieur · bêta.">Mac : version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> ou ultérieur · puce Apple. iPad : iPadOS <?= h($minimumIPadOS) ?> ou ultérieur · bêta.</p>
         </div>
         <div class="mac-actions mac-final-actions">
             <a class="btn btn-primary mac-download" href="<?= h($release['url']) ?>">
                 <i class="fa-brands fa-apple" aria-hidden="true"></i>
-                <span data-site-i18n-en="Download" data-site-i18n-fr="Télécharger">Télécharger</span>
+                <span data-site-i18n-en="Download for Mac" data-site-i18n-fr="Télécharger pour Mac">Télécharger pour Mac</span>
+            </a>
+            <a class="btn btn-outline mac-download mac-testflight" href="<?= h($testflightUrl) ?>" rel="noopener">
+                <i class="fa-solid fa-tablet-screen-button" aria-hidden="true"></i>
+                <span data-site-i18n-en="iPad beta" data-site-i18n-fr="Bêta iPad">Bêta iPad</span>
             </a>
             <a class="mac-more" href="news.php"><span data-site-i18n-en="What’s new" data-site-i18n-fr="Nouveautés">Nouveautés</span> <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
         </div>

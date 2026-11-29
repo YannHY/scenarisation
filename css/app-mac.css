@@ -1,5 +1,6 @@
-/* App Mac : présentation de Scénarisation pour Mac, dans l’esprit des pages À propos et Nouveautés.
-   La fenêtre et les illustrations sont reconstituées en HTML et CSS : elles suivent le thème clair ou sombre. */
+/* App Mac et iPad : présentation de Scénarisation pour Mac et iPad, dans l’esprit des pages À propos et Nouveautés.
+   La fenêtre Mac et les illustrations sont reconstituées en HTML et CSS : elles suivent le thème clair ou sombre.
+   Les iPad sont des captures encadrées avec Frames, en variantes claire et sombre. */
 
 body.mac-app-page {
   --mac-gradient: linear-gradient(100deg, #1fa397 0%, #9a63d8 52%, #e0605c 100%);
@@ -170,9 +171,17 @@ body.mac-app-page .site-breadcrumb,
 }
 
 .mac-requirements {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
   margin: 20px 0 0;
   color: var(--mac-muted);
   font-size: 0.8125rem;
+}
+
+.mac-hero .mac-hero-more {
+  margin-top: 22px;
 }
 
 /* ── Fenêtre de l’app ──
@@ -905,6 +914,118 @@ body.mac-app-page .site-breadcrumb,
   letter-spacing: -0.035em;
 }
 
+/* ── Version iPad ── */
+
+.mac-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 8px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--mac-gradient);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+[data-theme="dark"] .mac-badge {
+  color: #141412;
+}
+
+.mac-ipad {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 88px);
+}
+
+:root body.mac-app-page .mac-ipad .mac-section-title {
+  margin-bottom: 18px;
+}
+
+.mac-ipad-lead {
+  margin: 0;
+  color: var(--mac-text);
+  font-size: 1.125rem;
+  line-height: 1.65;
+}
+
+.mac-ipad .mac-actions {
+  justify-content: flex-start;
+  margin-top: 32px;
+}
+
+/* Deux iPad superposés : l’éditeur devant, l’analyse derrière, sur un halo aux couleurs de l’icône. */
+.mac-ipad-stage {
+  position: relative;
+  aspect-ratio: 1 / 0.98;
+}
+
+.mac-ipad-glow {
+  position: absolute;
+  inset: 14% 6% 10% 10%;
+  border-radius: 50%;
+  background: var(--mac-gradient);
+  opacity: 0.2;
+  filter: blur(72px);
+}
+
+[data-theme="dark"] .mac-ipad-glow {
+  opacity: 0.16;
+}
+
+.mac-ipad-device {
+  position: absolute;
+  margin: 0;
+}
+
+.mac-ipad-device img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mac-ipad-device.is-front {
+  bottom: 0;
+  left: 0;
+  z-index: 2;
+  width: 68%;
+  filter: drop-shadow(0 36px 50px rgba(31, 31, 29, 0.26));
+}
+
+.mac-ipad-device.is-back {
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: 56%;
+  filter: drop-shadow(0 22px 36px rgba(31, 31, 29, 0.16));
+}
+
+[data-theme="dark"] .mac-ipad-device.is-front {
+  filter: drop-shadow(0 36px 56px rgba(0, 0, 0, 0.7));
+}
+
+[data-theme="dark"] .mac-ipad-device.is-back {
+  filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.55));
+}
+
+.mac-ipad-device .is-dark,
+[data-theme="dark"] .mac-ipad-device .is-light {
+  display: none;
+}
+
+[data-theme="dark"] .mac-ipad-device .is-dark {
+  display: block;
+}
+
+.mac-note {
+  margin: 18px 0 0;
+  color: var(--mac-muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
 /* ── Ce que l’app embarque ── */
 
 .mac-builtin {
@@ -1421,6 +1542,38 @@ body.mac-app-page .site-breadcrumb,
   color: #141412;
 }
 
+.mac-install-platform {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 22px;
+  color: var(--heading-ink);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.mac-install-platform i {
+  color: var(--mac-muted);
+  font-size: 0.9375rem;
+}
+
+.mac-steps a {
+  color: var(--heading-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--mac-line);
+  text-underline-offset: 3px;
+}
+
+.mac-steps a:hover,
+.mac-steps a:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.mac-steps + .mac-install-platform {
+  margin-top: clamp(44px, 6vw, 64px);
+}
+
 /* ── Appel final ── */
 
 .mac-final {
@@ -1470,6 +1623,20 @@ body.mac-app-page .site-breadcrumb,
   color: #1f1f1d;
 }
 
+:root .mac-final .mac-testflight,
+:root .mac-final .mac-testflight:focus-visible {
+  border-color: rgba(255, 255, 255, 0.32);
+  background: transparent;
+  color: #fff;
+}
+
+:root .mac-final .mac-testflight:hover,
+:root .mac-final .mac-testflight:active {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
 .mac-final .mac-more {
   color: #fff;
 }
@@ -1487,9 +1654,16 @@ body.mac-app-page .site-breadcrumb,
 }
 
 @media (max-width: 900px) {
-  .mac-showcase {
+  .mac-showcase,
+  .mac-ipad {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
+  }
+
+  .mac-ipad-stage {
+    width: 100%;
+    max-width: 560px;
+    margin: 8px auto 0;
   }
 
   .mac-showcase.is-reversed .mac-showcase-text {
@@ -1673,6 +1847,7 @@ body.mac-app-page .site-breadcrumb,
 .mac-motion .mac-hero > :nth-child(4) { animation-delay: 0.26s; }
 .mac-motion .mac-hero > :nth-child(5) { animation-delay: 0.36s; }
 .mac-motion .mac-hero > :nth-child(6) { animation-delay: 0.44s; }
+.mac-motion .mac-hero > :nth-child(7) { animation-delay: 0.52s; }
 
 .mac-motion .mac-icon {
   animation: mac-rise 0.9s var(--mac-ease) both, mac-float 7s ease-in-out 1.2s infinite;
@@ -1914,6 +2089,59 @@ body.mac-app-page .site-breadcrumb,
 .mac-motion .mac-feature:hover .mac-feature-icon,
 .mac-motion .mac-privacy-points > div:hover .mac-feature-icon {
   transform: translateY(-3px) rotate(-6deg);
+}
+
+/* iPad : le texte arrive ligne à ligne ; l’éditeur monte, l’analyse glisse depuis la droite,
+   puis les deux appareils se décalent légèrement au défilement (--mac-ipad-shift, de -1 à 1). */
+.mac-motion .mac-ipad-text > :not(.mac-section-title) {
+  opacity: 0;
+  translate: 0 24px;
+  transition: opacity 0.8s var(--mac-ease), translate 0.9s var(--mac-ease);
+  transition-delay: calc(var(--mac-i, 0) * 0.08s);
+}
+
+.mac-motion .mac-ipad-text.is-visible > * {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.mac-motion .mac-ipad-device {
+  opacity: 0;
+  transition: opacity 1s var(--mac-ease), translate 1.2s var(--mac-ease);
+  will-change: transform;
+}
+
+.mac-motion .mac-ipad-device.is-front {
+  translate: 0 80px;
+  transform: translateY(calc(var(--mac-ipad-shift, 0) * 18px));
+}
+
+.mac-motion .mac-ipad-device.is-back {
+  translate: 60px 20px;
+  transform: translateY(calc(var(--mac-ipad-shift, 0) * -26px));
+  transition-delay: 0.18s;
+}
+
+.mac-motion .mac-ipad-stage.is-visible .mac-ipad-device {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.mac-motion .mac-ipad-glow {
+  animation: mac-ipad-glow 12s ease-in-out infinite alternate;
+}
+
+@keyframes mac-ipad-glow {
+  from { transform: scale(0.92) rotate(0deg); }
+  to { transform: scale(1.06) rotate(18deg); }
+}
+
+.mac-motion .mac-download .fa-tablet-screen-button {
+  transition: transform 0.25s var(--mac-ease);
+}
+
+.mac-motion .mac-download:hover .fa-tablet-screen-button {
+  transform: translateY(-2px) rotate(-8deg);
 }
 
 /* Installation : le fil se trace d’une étape à l’autre. */
