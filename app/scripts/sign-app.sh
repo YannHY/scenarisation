@@ -15,7 +15,13 @@ if [ -z "$identity" ]; then
 fi
 
 bash scripts/build-app.sh release >/dev/null
-app="dist/Scénarisation.app"
+# La signature se fait sur une copie hors du dépôt : iCloud Drive pose sur les paquets des attributs Finder,
+# que codesign refuse, et peut les remettre entre deux signatures.
+signing="${TMPDIR:-/tmp}/scenarisation-signing"
+rm -rf "$signing"
+mkdir -p "$signing"
+app="$signing/Scénarisation.app"
+ditto --noextattr --norsrc "dist/Scénarisation.app" "$app"
 
 # Remplace la signature locale de build-app.sh : runtime renforcé et horodatage sont exigés par la notarisation.
 for bundle in "$app"/Contents/Resources/*.bundle; do

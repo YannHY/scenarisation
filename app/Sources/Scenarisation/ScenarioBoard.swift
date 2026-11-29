@@ -1,4 +1,7 @@
 import SwiftUI
+#if !os(macOS)
+import UIKit
+#endif
 
 struct BoardDrag: Hashable {
     let moment: String
@@ -62,11 +65,17 @@ private struct SlotFrames: PreferenceKey {
 }
 
 @Observable final class BoardMotion {
+    /// Repère du contenu du tableau. Il ne bouge pas quand on fait défiler la page ou les colonnes :
+    /// les cadres des cibles n’ont donc pas à être recalculés à chaque image du défilement.
+    static var space: NamedCoordinateSpace { .named("scenario-board") }
+
     var drag: BoardDrag?
     var offset: CGSize = .zero
     var slot: DropSlot?
     var after = false
-    /// Cadres des cibles, en coordonnées globales, tels que la mise en page les signale.
+    /// Vrai pendant un défilement des colonnes ; ignoré par l’observation pour ne rien redessiner.
+    @ObservationIgnored var scrolling = false
+    /// Cadres des cibles, dans le repère du tableau, tels que la mise en page les signale.
     @ObservationIgnored var frames: [DropSlot: CGRect] = [:]
     /// Cadre de l’élément saisi au début du geste : le sien suit ensuite le pointeur
     /// et ne dit plus où il se trouvait dans la liste.
@@ -132,28 +141,72 @@ private struct SlotFrames: PreferenceKey {
 private struct BoardHandle: ViewModifier {
     @Environment(BoardMotion.self) var motion
     @Environment(\.boardDocument) var document
+    #if os(macOS)
     @GestureState var dragging = false
+    #endif
     let item: BoardDrag
 
     func body(content: Content) -> some View {
-        content.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 5, coordinateSpace: .global)
+        #if os(macOS)
+        content.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 5, coordinateSpace: BoardMotion.space)
             .updating($dragging) { _, state, _ in state = true }
             .onChanged { motion.update(item, location: $0.location, translation: $0.translation) }
-            .onEnded { value in
-                motion.update(item, location: value.location, translation: value.translation)
-                let slot = motion.slot, after = motion.after
-                // La carte rejoint sa nouvelle place (ou revient à l’ancienne) en douceur.
-                withAnimation(.snappy(duration: 0.25)) {
-                    motion.reset()
-                    if let document, let slot {
-                        var scenario = document.wrappedValue
-                        if slot.target.apply(item, to: slot.moment, after: after, in: &scenario) { document.wrappedValue = scenario }
-                    }
-                }
-            })
+            .onEnded { drop(at: $0.location, translation: $0.translation) })
             .onChange(of: dragging) { _, active in if !active && motion.drag == item { motion.reset() } }
+        #else
+        // Poignée un peu plus grande que son icône, pour le doigt, et signalée au survol du pointeur.
+        content
+            .contentShape(.interaction, Rectangle().inset(by: -8))
+            .contentShape(.hoverEffect, RoundedRectangle(cornerRadius: 6, style: .continuous).inset(by: -4))
+            .hoverEffect(.highlight)
+            .gesture(BoardPan(changed: { motion.update(item, location: $0, translation: $1) },
+                              ended: drop,
+                              cancelled: { if motion.drag == item { motion.reset() } }))
+        #endif
+    }
+
+    private func drop(at location: CGPoint, translation: CGSize) {
+        motion.update(item, location: location, translation: translation)
+        let slot = motion.slot, after = motion.after
+        // La carte rejoint sa nouvelle place (ou revient à l’ancienne) en douceur.
+        withAnimation(.snappy(duration: 0.25)) {
+            motion.reset()
+            if let document, let slot {
+                var scenario = document.wrappedValue
+                if slot.target.apply(item, to: slot.moment, after: after, in: &scenario) { document.wrappedValue = scenario }
+            }
+        }
     }
 }
+
+#if !os(macOS)
+/// Glissement d’une carte sur iPad, au doigt ou en cliquant-glissant au trackpad.
+/// Contrairement à `DragGesture`, ce geste UIKit ignore le défilement à deux doigts du trackpad
+/// (`allowedScrollTypesMask` vide) : celui-ci fait toujours défiler le tableau, jamais les cartes.
+private struct BoardPan: UIGestureRecognizerRepresentable {
+    let changed: (CGPoint, CGSize) -> Void
+    let ended: (CGPoint, CGSize) -> Void
+    let cancelled: () -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let recognizer = UIPanGestureRecognizer()
+        recognizer.allowedScrollTypesMask = []
+        recognizer.maximumNumberOfTouches = 1
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UIPanGestureRecognizer, context: Context) {
+        let location = context.converter.location(in: BoardMotion.space)
+        let shift = context.converter.translation(in: BoardMotion.space) ?? .zero
+        let translation = CGSize(width: shift.x, height: shift.y)
+        switch recognizer.state {
+        case .began, .changed: changed(location, translation)
+        case .ended: ended(location, translation)
+        default: cancelled()
+        }
+    }
+}
+#endif
 
 private extension EnvironmentValues { @Entry var boardDocument: Binding<Scenario>? = nil }
 
@@ -183,7 +236,7 @@ private struct BoardDropModifier: ViewModifier {
                             .allowsHitTesting(false)
                     }
                 }
-                .background { GeometryReader { geometry in Color.clear.preference(key: SlotFrames.self, value: [slot: geometry.frame(in: .global)]) } }
+                .background { GeometryReader { geometry in Color.clear.preference(key: SlotFrames.self, value: [slot: geometry.frame(in: BoardMotion.space)]) } }
                 .zIndex(moving || (slot.target == .moment && source?.moment == slot.moment) ? 1 : 0)
         } else { content }
     }
@@ -195,7 +248,8 @@ extension View {
     }
     func boardHandle(_ item: BoardDrag) -> some View { modifier(BoardHandle(item: item)) }
     /// Sur Mac, toute la carte se saisit (hors champs et menus, qui gardent la souris) ;
-    /// sur iPad, seul l’en-tête, pour que le doigt puisse encore faire défiler la page.
+    /// sur iPad, seule la poignée ≡ (`wholeCard: false`) : partout ailleurs, le doigt et
+    /// le trackpad font défiler le tableau sans déplacer les cartes.
     @ViewBuilder func boardHandle(_ item: BoardDrag, wholeCard: Bool) -> some View {
         #if os(macOS)
         if wholeCard { boardHandle(item) } else { self }
@@ -272,12 +326,14 @@ struct ScenarioBoard: View {
                                 .boardLayer(visible: grid, settled: settledLayout.map { $0 != "grid" } ?? false)
                             }
                         }
+                        .coordinateSpace(BoardMotion.space)
                         .padding(.horizontal, 28).padding(.vertical, 6).padding(.bottom, 14)
                         // Désactivé à l’intérieur du défilement : en consultation seule, les colonnes défilent encore.
                         .disabled(readOnly)
                     }
                     .scrollDisabled(!columns && !(grid && gridWidth > viewport - 56))
                     .scrollClipDisabled()
+                    .onScrollPhaseChange { _, phase in motion.scrolling = phase.isScrolling }
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewport = $0 }
                     .onChange(of: focusMoment) { _, id in
                         if columns, let id { withAnimation(.smooth) { proxy.scrollTo("columns-moment-" + id, anchor: .leading) } }
@@ -303,8 +359,12 @@ struct ScenarioBoard: View {
             // SwiftUI/WebKit doivent être créés sur le thread principal ; l’attente le libère.
             for mode in ["list", "columns", "grid"] {
                 guard !mountedLayouts.contains(mode) else { continue }
-                do { try await Task.sleep(for: .milliseconds(250)) }
-                catch { return }
+                do {
+                    try await Task.sleep(for: .milliseconds(250))
+                    // Monter une disposition fige un instant l’affichage : jamais pendant un défilement
+                    // ou le déplacement d’une carte, qui sinon accrochent juste après l’ouverture.
+                    while motion.scrolling || motion.drag != nil { try await Task.sleep(for: .milliseconds(200)) }
+                } catch { return }
                 guard !Task.isCancelled else { return }
                 mountedLayouts.insert(mode)
             }
@@ -480,6 +540,7 @@ struct MomentCard: View {
                         Text("MOMENT").font(.system(size: 10, weight: .bold)).tracking(0.6)
                     }.foregroundStyle(.tertiary)
                         .padding(.vertical, 3).contentShape(Rectangle())
+                        .boardHandle(BoardDrag(moment: moment.id), wholeCard: false)
                     TextField("Titre du moment", text: field("title"), axis: .vertical)
                         .textFieldStyle(.plain).font(.title3.weight(.semibold)).lineLimit(1...4)
                 }
@@ -488,7 +549,7 @@ struct MomentCard: View {
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().foregroundStyle(.secondary)
                     .help("Déplacer, dupliquer ou supprimer le moment").accessibilityLabel("Actions du moment")
             }
-            .boardHandle(BoardDrag(moment: moment.id), wholeCard: false).help("Glisser pour déplacer le moment")
+            .help("Glisser pour déplacer le moment")
             ExpandableText(label: "Objectifs du moment", text: field("objectives"), aiPurpose: .objectives,
                            focus: "moment:\(moment.id):objectives")
             if !hideIntentions {
@@ -564,6 +625,7 @@ struct ActivityCard: View {
             HStack(spacing: 8) {
                 Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
                     .help("Glisser pour déplacer l’activité")
+                    .boardHandle(BoardDrag(moment: momentID, activity: activity.id), wholeCard: false)
                 typeMenu
                 HStack(spacing: 4) {
                     FA(name: "clock", size: 10).foregroundStyle(.secondary)
@@ -587,7 +649,6 @@ struct ActivityCard: View {
                     .help("Déplacer, dupliquer ou supprimer l’activité").accessibilityLabel("Actions de l’activité")
             }.padding(.horizontal, 9).padding(.vertical, 8)
                 .background(tint.opacity(0.21))
-                .boardHandle(BoardDrag(moment: momentID, activity: activity.id), wholeCard: false)
             VStack(alignment: .leading, spacing: 12) {
                 if case .array(let tools) = activity.fields["tools"], !tools.isEmpty {
                     CompetencyTags(activity: $activity)

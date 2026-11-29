@@ -8,9 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		20CFCE7C1A2617F9FB5226D5 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = 718779752B851AC0DC6281A8 /* LICENSE */; };
+		A1C0E5F2B7D4419C8E3F6A01 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E5F2B7D4419C8E3F6A02 /* AppIcon.icon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A1C0E5F2B7D4419C8E3F6A02 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon.icon; path = ../assets/AppIcon.icon; sourceTree = "<group>"; };
 		718779752B851AC0DC6281A8 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = LICENSE; path = ../LICENSE; sourceTree = "<group>"; };
 		D2A57DC1D883FD21FB995169 /* Scenarisation.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Scenarisation.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -78,6 +80,7 @@
 				F2AB5FB218DA8B84623F4557 /* Sources */,
 				9E81E7B963C71363E2FB3EEF /* Shared */,
 				55B558C7EF820E6E00E5993B /* Resources */,
+				A1C0E5F2B7D4419C8E3F6A02 /* AppIcon.icon */,
 				718779752B851AC0DC6281A8 /* LICENSE */,
 				86024CAD1E83101D97359D73 /* Products */,
 			);
@@ -149,6 +152,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A1C0E5F2B7D4419C8E3F6A01 /* AppIcon.icon in Resources */,
 				20CFCE7C1A2617F9FB5226D5 /* LICENSE in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

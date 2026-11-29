@@ -43,6 +43,10 @@ enum Platform {
     /// Image de l’icône de l’application, pour l’accueil, l’aide et les crédits.
     @MainActor static var appIcon: Image {
 #if os(macOS)
+        // Sur macOS 26 et ultérieur, l’icône de l’app est rendue par le système avec Liquid Glass.
+        if #available(macOS 26, *), let icon = NSApplication.shared.applicationIconImage {
+            return Image(nsImage: icon)
+        }
         let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
             .flatMap { NSImage(contentsOf: $0) } ?? NSApplication.shared.applicationIconImage ?? NSImage()
         return Image(nsImage: icon)
