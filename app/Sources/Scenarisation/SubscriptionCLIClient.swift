@@ -51,10 +51,19 @@ enum SubscriptionCLIClient {
         guard selection.models.contains(where: { $0.id == model }) else {
             throw ScenarioError.invalid("Ce modèle n’est plus disponible. Actualisez les modèles dans les réglages.")
         }
+        var options = session["configOptions"] as? [[String: Any]] ?? []
         if let option = selection.configID {
-            _ = try await connection.request("session/set_config_option", ["sessionId": connection.sessionID, "configId": option, "value": model])
+            let updated = try await connection.request("session/set_config_option", ["sessionId": connection.sessionID, "configId": option, "value": model])
+            options = updated["configOptions"] as? [[String: Any]] ?? options
         } else {
             _ = try await connection.request("session/set_model", ["sessionId": connection.sessionID, "modelId": model])
+        }
+        // Antigravity réfléchit par défaut au niveau « high » : une dizaine de secondes même pour une
+        // réponse de quelques mots. Le niveau réduit, comme pour ChatGPT et Claude, raccourcit l’attente ;
+        // un outil qui le refuse garde simplement son réglage.
+        if let config = reasoningConfig(in: options) {
+            _ = try? await connection.request("session/set_config_option",
+                ["sessionId": connection.sessionID, "configId": config, "value": AIClient.reasoningEffort])
         }
         // All conversation context travels in stdin, never command-line arguments.
         let input = "Consignes de l’application :\n" + system
@@ -65,6 +74,19 @@ enum SubscriptionCLIClient {
             throw ScenarioError.invalid("La réponse de \(provider.cliName) est incomplète. Vérifiez votre quota, puis réessayez.")
         }
         return connection.answer
+    }
+
+    /// L’option de niveau de réflexion de la session, si elle propose le niveau réduit.
+    static func reasoningConfig(in options: [[String: Any]]) -> String? {
+        let option = options.first { option in
+            [option["id"], option["category"]].compactMap { $0 as? String }
+                .contains { ["thought_level", "reasoning_effort", "effort"].contains($0) }
+        }
+        guard let option, let id = option["id"] as? String,
+              (option["options"] as? [[String: Any]] ?? []).contains(where: { $0["value"] as? String == AIClient.reasoningEffort }) else {
+            return nil
+        }
+        return id
     }
 }
 

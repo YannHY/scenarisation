@@ -20,6 +20,20 @@ struct AIModel: Codable, Equatable, Identifiable, Sendable {
             .contains { name.contains($0) }
         return chatFamily && !specialised
     }
+
+    /// Google liste aussi ses modèles d’images, de voix, d’intégration (embedding) et Gemma.
+    static func isGeminiChatModel(_ id: String) -> Bool {
+        let name = id.lowercased()
+        let specialised = ["embedding", "image", "imagen", "tts", "audio", "live", "veo", "aqa", "robotics", "computer-use"]
+        return name.hasPrefix("gemini-") && !specialised.contains { name.contains($0) }
+    }
+
+    /// Les modèles Claude 3 acceptent moins de jetons de réponse que `claudeMaxTokens`.
+    static func isClaudeChatModel(_ id: String) -> Bool {
+        let name = id.lowercased()
+        return name.hasPrefix("claude-") && !name.hasPrefix("claude-3")
+    }
+    static let claudeMaxTokens = 16_000
 }
 
 /// Settings and document windows share preferences; legacy keys are preserved.

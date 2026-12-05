@@ -109,7 +109,7 @@ struct AISettingsTests {
     @Test func discoveryRequiresNoModelAndPrivacyFollowsTheActualAddress() throws {
         for provider in AIProvider.allCases where provider != .compatible && !provider.isAccountConnection {
             let configuration = AIConfiguration(provider: provider.rawValue, endpoint: provider.defaultEndpoint, model: "")
-            #expect(try configuration.modelsURL().path == (provider == .ollama ? "/api/tags" : "/v1/models"))
+            #expect(try configuration.modelsURL().path == (provider == .ollama ? "/api/tags" : provider == .gemini ? "/v1beta/openai/models" : "/v1/models"))
             #expect(!configuration.isReady)
             #expect(configuration.isOnThisMac == provider.isLocal)
         }

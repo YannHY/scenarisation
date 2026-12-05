@@ -479,14 +479,18 @@ enum SiteDocumentOpener {
             document.windowControllers.first?.window?.makeKeyAndOrderFront(nil)
             return
         }
-        let file = try folderFile(identity, workspace: workspace) ?? workspace.workingFile(id)
+        let file = try SiteFolderFile.url(for: identity, workspace: workspace) ?? workspace.workingFile(id)
         _ = try await NSDocumentController.shared.openDocument(withContentsOf: file, display: true)
     }
+}
+#endif
 
+@MainActor
+enum SiteFolderFile {
     /// Le scénario s’ouvre depuis le dossier des scénarios, sous son titre : le fichier déjà lié
     /// est actualisé avec la dernière version connue, sinon un fichier est créé.
     /// Sans dossier choisi, la copie de travail interne reste utilisée.
-    private static func folderFile(_ identity: SyncDocumentIdentity, workspace: SiteSyncWorkspace) throws -> URL? {
+    static func url(for identity: SyncDocumentIdentity, workspace: SiteSyncWorkspace) throws -> URL? {
         guard let folder = ScenarioFolder.current, let record = workspace.record(identity.id) else { return nil }
         let data = try ScenarioDocument.data(record.local, identity: identity)
         guard let existing = ScenarioFolder.files(linkedTo: identity, in: folder).first else {
@@ -502,7 +506,6 @@ enum SiteDocumentOpener {
         return existing
     }
 }
-#endif
 
 struct ScenarioSyncSheet: View {
     @Binding var document: ScenarioDocument

@@ -2,7 +2,7 @@ import Foundation
 import Security
 
 enum AIProvider: String, CaseIterable, Identifiable {
-    case ollama, lmstudio, chatgpt, claude, antigravity, grok, openai, mistral, compatible
+    case ollama, lmstudio, chatgpt, claude, antigravity, grok, openai, mistral, anthropic, gemini, compatible
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -14,6 +14,8 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .grok: "Grok"
         case .openai: "OpenAI"
         case .mistral: "Mistral"
+        case .anthropic: "Claude (clé API)"
+        case .gemini: "Gemini (clé API)"
         case .compatible: "Autre service compatible"
         }
     }
@@ -21,7 +23,7 @@ enum AIProvider: String, CaseIterable, Identifiable {
     var usesACP: Bool { self == .antigravity || self == .grok }
     var isAccountConnection: Bool { self == .chatgpt || self == .claude || usesACP }
     var cliName: String { self == .antigravity ? "Antigravity CLI" : "Grok Build" }
-    var requiresKey: Bool { self == .openai || self == .mistral }
+    var requiresKey: Bool { [.openai, .mistral, .anthropic, .gemini].contains(self) }
     var defaultEndpoint: String {
         switch self {
         case .ollama: "http://127.0.0.1:11434"
@@ -32,6 +34,9 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .grok: "https://grok.com"
         case .openai: "https://api.openai.com/v1"
         case .mistral: "https://api.mistral.ai/v1"
+        // Adresses « compatibles OpenAI » d’Anthropic et de Google : mêmes requêtes que les autres clés API.
+        case .anthropic: "https://api.anthropic.com/v1"
+        case .gemini: "https://generativelanguage.googleapis.com/v1beta/openai"
         case .compatible: "https://"
         }
     }
@@ -45,6 +50,8 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .grok: URL(string: "https://docs.x.ai/build/overview")!
         case .openai: URL(string: "https://platform.openai.com/api-keys")!
         case .mistral: URL(string: "https://console.mistral.ai/api-keys")!
+        case .anthropic: URL(string: "https://platform.claude.com/settings/keys")!
+        case .gemini: URL(string: "https://aistudio.google.com/apikey")!
         case .compatible: nil
         }
     }
@@ -154,6 +161,13 @@ struct AIClient {
         }
         var request = URLRequest(url: try configuration.modelsURL())
         request.timeoutInterval = 15
+        if configuration.service == .anthropic {
+            // La couche compatible ne liste pas les modèles : on lit l’API native, plus récents en premier.
+            var components = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)
+            components?.queryItems = [URLQueryItem(name: "limit", value: "100")]
+            if let url = components?.url { request.url = url }
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+        }
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         let root = try await perform(request, configuration: configuration, sessionConfiguration: sessionConfiguration)
         guard let entries = root[configuration.usesOllama ? "models" : "data"] as? [[String: Any]] else {
@@ -164,11 +178,15 @@ struct AIClient {
         for entry in entries {
             try Task.checkCancellation()
             guard let rawID = entry[configuration.usesOllama ? "name" : "id"] as? String else { continue }
-            let id = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+            var id = rawID.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Google préfixe ses identifiants (« models/gemini-… ») ; la conversation accepte le nom seul.
+            if configuration.service == .gemini, id.hasPrefix("models/") { id = String(id.dropFirst(7)) }
             guard !id.isEmpty, seen.insert(id).inserted else { continue }
             let capabilities = entry["capabilities"] as? [String: Any]
             if capabilities?["completion_chat"] as? Bool == false { continue }
             if configuration.service == .openai && !AIModel.isOpenAIChatModel(id) { continue }
+            if configuration.service == .gemini && !AIModel.isGeminiChatModel(id) { continue }
+            if configuration.service == .anthropic && !AIModel.isClaudeChatModel(id) { continue }
             if configuration.usesOllama {
                 // /api/tags also includes embedding-only models. /api/show reads
                 // metadata without loading the model or generating any content.
@@ -181,8 +199,11 @@ struct AIClient {
                 let details = try await perform(detailsRequest, configuration: configuration, sessionConfiguration: sessionConfiguration)
                 if let features = details["capabilities"] as? [String], !features.contains("completion") { continue }
             }
-            models.append(AIModel(id: id, size: (entry["size"] as? NSNumber)?.int64Value))
+            let name = (entry["display_name"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            models.append(AIModel(id: id, size: (entry["size"] as? NSNumber)?.int64Value, name: name))
         }
+        // Anthropic renvoie déjà les modèles du plus récent au plus ancien : ce classement est le plus utile.
+        if configuration.service == .anthropic { return models }
         return models.sorted { $0.id.localizedStandardCompare($1.id) == .orderedAscending }
     }
 
@@ -209,6 +230,7 @@ struct AIClient {
         var body: [String: Any] = ["model": configuration.model, "stream": false,
             "messages": [["role": "user", "content": "Réponds uniquement par OK."]]]
         if configuration.usesOllama { body["think"] = false }
+        if configuration.service == .anthropic { body["max_tokens"] = 16 }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let root = try await perform(request, configuration: configuration, sessionConfiguration: sessionConfiguration)
         guard let content = content(root, configuration: configuration),
@@ -216,6 +238,10 @@ struct AIClient {
             throw ScenarioError.invalid("Le modèle n’a pas répondu. Vérifiez son nom ou choisissez un autre modèle.")
         }
     }
+
+    /// Effort de raisonnement demandé aux connexions ChatGPT et Claude. Un scénario est une tâche
+    /// structurée : le raisonnement par défaut des modèles allonge nettement l’attente sans gain net.
+    static let reasoningEffort = "low"
 
     static func generate(system: String, user: String, configuration: AIConfiguration, key: String,
                          sessionConfiguration: URLSessionConfiguration = .ephemeral) async throws -> String {
@@ -240,6 +266,8 @@ struct AIClient {
         var body: [String: Any] = ["model": configuration.model, "stream": false, "messages": [
             ["role": "system", "content": system],
             ["role": "user", "content": user]]]
+        // Claude exige une longueur maximale ; un scénario complet tient largement dans cette limite.
+        if configuration.service == .anthropic { body["max_tokens"] = AIModel.claudeMaxTokens }
         if configuration.service.isLocal {
             // The length cap bounds a runaway generation: a full scenario
             // is a few thousand tokens.

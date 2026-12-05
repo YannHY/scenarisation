@@ -31,7 +31,7 @@ struct AISettingsView: View {
                         }
                     }
                     Section("Avec une clé API") {
-                        ForEach([AIProvider.openai, .mistral]) { Text($0.label).tag($0) }
+                        ForEach([AIProvider.openai, .mistral, .anthropic, .gemini]) { Text($0.label).tag($0) }
                     }
                     Text(AIProvider.compatible.label).tag(AIProvider.compatible)
                 }
@@ -56,6 +56,12 @@ struct AISettingsView: View {
                         Link("Installer \(service.label)", destination: url).font(.callout)
                     }
                 } else {
+                    if service == .anthropic || service == .gemini {
+                        Text(service == .anthropic
+                             ? "Facturé à l’usage par Anthropic, indépendamment d’un abonnement Claude Pro ou Max."
+                             : "Google AI Studio propose une offre gratuite aux quotas limités ; au-delà, l’usage est facturé par Google.")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
                     if service == .compatible { endpointField }
                     SecureField(service.requiresKey ? "Clé API" : "Clé API (si nécessaire)", text: $setup.key)
                         .autocorrectionDisabled()
@@ -144,7 +150,11 @@ struct AISettingsView: View {
             TeacherProfileSection(settings: settings)
         }
         .formStyle(.grouped)
+#if os(macOS)
+        // Taille de la fenêtre Réglages du Mac. Sur iPad, la feuille fixe elle-même la taille :
+        // une hauteur imposée débordait et rognait la barre de titre.
         .frame(width: 540, height: 640)
+#endif
         .onAppear { prepare() }
         .onChange(of: configuration.credentialAccount) { previous, current in
             manualModel = false

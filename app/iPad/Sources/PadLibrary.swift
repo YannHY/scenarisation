@@ -7,10 +7,12 @@ struct PadLibraryItem: Identifiable, Hashable, Sendable {
     let title: String
     let modified: Date
     let minutes: Double
-    let moments: Int
-    let activities: [Activity]
-    let linked: Bool
+    let moments: [Moment]
+    /// Lien avec un scénario du compte, s’il existe : il permet de l’associer à la liste du site.
+    let identity: SyncDocumentIdentity?
     var id: URL { url }
+    var activities: [Activity] { moments.flatMap(\.activities) }
+    var linked: Bool { identity != nil }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.url == rhs.url && lhs.modified == rhs.modified }
     func hash(into hasher: inout Hasher) { hasher.combine(url) }
@@ -40,8 +42,7 @@ private actor PadLibraryIndex {
             guard var scenario = try? ScenarioImporter.read(url) else { continue }
             let identity = ScenarioDocument.extractIdentity(from: &scenario)
             let item = PadLibraryItem(url: url, title: scenario.name.isEmpty ? "Sans titre" : scenario.name,
-                modified: modified, minutes: scenario.duration, moments: scenario.moments.count,
-                activities: scenario.moments.flatMap(\.activities), linked: identity != nil)
+                modified: modified, minutes: scenario.duration, moments: scenario.moments, identity: identity)
             next[url] = Entry(modified: modified, size: size, item: item)
         }
         cache = next
@@ -219,12 +220,16 @@ final class PadSession: ObservableObject, Identifiable {
 
 // MARK: - Compte : ouverture et suppression des scénarios du site
 
+/// Comme sur le Mac, un scénario ouvert depuis le compte rejoint la bibliothèque sous son titre :
+/// il figure ensuite parmi les scénarios de l’accueil et dans Fichiers.
 @MainActor
 enum SiteDocumentOpener {
     static func open(_ id: UUID, workspace: SiteSyncWorkspace) async throws {
-        let file = try workspace.workingFile(id)
+        let identity = SyncDocumentIdentity(id: id, accountKey: workspace.account.key)
+        let file = try SiteFolderFile.url(for: identity, workspace: workspace) ?? workspace.workingFile(id)
         PadPresenter.dismissAll()
         PadLibrary.shared.open(file)
+        PadLibrary.shared.reload()
     }
 }
 

@@ -14,7 +14,7 @@ struct AssistantTests {
 
     @Test func guidedCreationStartsWithQuestionsWithoutCallingTheModel() async throws {
         var calls = 0
-        let model = AssistantModel(respond: { _, history, _, _ in
+        let model = AssistantModel(respond: { _, history, _, _, _ in
             calls += 1
             #expect(history.first == AssistantTurn(role: .assistant, content: AssistantPlanning.welcome(profile: AISettingsStore.shared.teacherProfile)))
             #expect(history.last == AssistantTurn(role: .user, content: "Le conte, sixième en France, 55 minutes"))
@@ -60,7 +60,7 @@ struct AssistantTests {
         var calls = 0
         var updated = Scenario.blank()
         updated.meta["description"] = .string("Français, sixième")
-        let model = AssistantModel(respond: { scenario, history, _, _ in
+        let model = AssistantModel(respond: { scenario, history, _, _, _ in
             calls += 1
             if calls == 1 {
                 #expect(history == [AssistantTurn(role: .user, content: "Prépare une séance")])
@@ -83,7 +83,7 @@ struct AssistantTests {
         var proposed = source
         proposed.meta["name"] = .string("Proposition")
         var calls = 0
-        let model = AssistantModel(respond: { scenario, _, _, _ in
+        let model = AssistantModel(respond: { scenario, _, _, _, _ in
             calls += 1
             if calls == 1 { return AssistantReply(message: "Proposition à examiner.", proposal: proposed) }
             #expect(scenario == proposed)
@@ -103,7 +103,7 @@ struct AssistantTests {
         var pending: CheckedContinuation<AssistantReply, Never>?
         let (started, signal) = AsyncStream<Void>.makeStream()
         var calls = 0
-        let model = AssistantModel(respond: { _, history, _, _ in
+        let model = AssistantModel(respond: { _, history, _, _, _ in
             calls += 1
             if calls == 1 {
                 return await withCheckedContinuation { pending = $0; signal.yield(()) }
@@ -124,7 +124,7 @@ struct AssistantTests {
     @Test func applyingAndDiscardingAreIncludedInTheNextExchange() async throws {
         var calls = 0
         let proposed = Scenario.template()
-        let model = AssistantModel(respond: { _, history, _, _ in
+        let model = AssistantModel(respond: { _, history, _, _, _ in
             calls += 1
             if calls == 2 { #expect(history.contains { $0.content.hasPrefix("Proposition appliquée") }) }
             if calls == 3 { #expect(history.contains { $0.content.hasPrefix("Proposition écartée") }) }
@@ -206,6 +206,264 @@ struct AssistantTests {
             return try json(.object(["kind": .string("proposal"), "message": .string("Durée corrigée."), "scenario": .object(source.fields)]))
         }
         #expect(result.proposal == source && calls == 2)
+    }
+
+    @Test func compactProposalsAreCompletedFromTheOpenScenarioAndSafeDefaults() async throws {
+        var source = Scenario.template()
+        source.fields["customWebField"] = .object(["keep": .bool(true)])
+        source.meta["description"] = .string("Contexte à conserver")
+        let outcome = JSONValue.object(["id": .string("acquis-1"), "category": .string("comprendre"),
+            "categoryLabel": .string("Comprendre"), "verb": .string("Comparer"), "text": .string("Comparer deux contes")])
+        source.meta["sliders"] = .array([outcome])
+        var moments = source.moments
+        var activities = moments[0].activities
+        activities[0]["locationMode"] = "online"; activities[0]["notes"] = "Note de l’enseignant"
+        moments[0].activities = activities; source.moments = moments
+        let compact: JSONValue = .object([
+            "meta": .object(["name": .string("Le conte"), "sliders": .array([.object(["id": .string("acquis-1")]),
+                .object(["category": .string("appliquer"), "verb": .string("Appliquer"), "text": .string("Appliquer la structure du conte")])])]),
+            "sessions": .array([
+                .object(["id": .string(moments[0].id), "activities": .array([.object(["id": .string(activities[0].id), "duration": .number(20)])])]),
+                .object(["title": .string("Diagnostic"), "activities": .array([.object(["type": .string("practice"), "duration": .number(5),
+                    "description": .string("Prérequis"), "instructions": .string("Cite deux caractéristiques du conte."),
+                    "teachingMode": .string("guided"), "evaluationMode": .string("diagnostic"), "aias": .number(1)])])]),
+                .object(["id": .string(moments[2].id)])])])
+        let reply = try await AssistantConversation.reply(scenario: source, history: []) { _, _ in
+            try json(.object(["kind": .string("proposal"), "message": .string("Diagnostic ajouté."), "scenario": compact]))
+        }
+        let proposal = try #require(reply.proposal)
+        #expect(proposal.fields["customWebField"] == source.fields["customWebField"])
+        #expect(proposal.name == "Le conte" && proposal.meta["description"] == .string("Contexte à conserver"))
+        let outcomes = proposal.meta["sliders"]?.array ?? []
+        #expect(outcomes.count == 2 && outcomes[0] == outcome)
+        #expect(outcomes[1].object["categoryLabel"] == .string("Appliquer") && !(outcomes[1].object["id"]?.string ?? "").isEmpty)
+        // Le moment « Pratiquer », absent de la liste, est supprimé ; les autres gardent leurs champs.
+        #expect(proposal.moments.map(\.id) == [moments[0].id, proposal.moments[1].id, moments[2].id])
+        #expect(proposal.moments[2] == source.moments[2])
+        let kept = proposal.moments[0].activities[0]
+        #expect(kept.duration == 20 && kept["locationMode"] == "online" && kept["notes"] == "Note de l’enseignant")
+        #expect(kept["instructions"] == activities[0]["instructions"])
+        let added = proposal.moments[1].activities[0]
+        #expect(!proposal.moments[1].id.isEmpty && !added.id.isEmpty && added.aiasSelection == "1")
+        #expect(added["groupMode"] == "whole" && added["syncMode"] == "sync" && added["locationMode"] == "onsite" && added["notes"] == "")
+        #expect(added.fields["tools"] == .array([]) && added.fields["aias"]?.object["version"] == .string("2.1"))
+    }
+
+    @Test func completionNeverInventsPedagogicalContent() throws {
+        let source = Scenario.template()
+        for missing in ["type", "duration", "instructions", "aias"] {
+            var activity: [String: JSONValue] = ["type": .string("practice"), "duration": .number(5), "description": .string("Prérequis"),
+                "instructions": .string("Cite deux caractéristiques."), "teachingMode": .string("guided"), "aias": .number(1)]
+            activity.removeValue(forKey: missing)
+            let proposed: [String: JSONValue] = ["sessions": .array([.object(["title": .string("Diagnostic"),
+                "activities": .array([.object(activity)])])])]
+            #expect(throws: ScenarioError.self, "\(missing)") {
+                try AssistantTools.validated(AssistantTools.completed(proposed, reference: source), reference: source)
+            }
+        }
+    }
+
+    @Test func aBloomVerbFromAnotherCategoryIsReclassifiedInsteadOfRejected() throws {
+        let source = Scenario.template()
+        let proposed: [String: JSONValue] = ["meta": .object(["sliders": .array([.object(["category": .string("comprendre"),
+            "verb": .string("identifier"), "text": .string("Identifier les personnages types du conte")])])])]
+        let result = try AssistantTools.validated(AssistantTools.completed(proposed, reference: source), reference: source)
+        let outcome = try #require(result.meta["sliders"]?.array.first?.object)
+        #expect(outcome["category"] == .string("souvenir") && outcome["verb"] == .string("Identifier"))
+        #expect(outcome["categoryLabel"] == .string("Se souvenir"))
+    }
+
+    @Test func aRejectedProposalIsCorrectedByIdWithoutRewritingTheScenario() async throws {
+        let source = Scenario.template()
+        var proposal = source.fields
+        proposal["meta"] = .object(source.meta.merging(["sliders": .array([.object(["category": .string("comprendre"),
+            "verb": .string("Kiffer"), "text": .string("Apprécier le conte")])])]) { _, new in new })
+        var calls = 0
+        let reply = try await AssistantConversation.reply(scenario: source, history: []) { _, user in
+            calls += 1
+            if calls == 1 { return try json(.object(["kind": .string("proposal"), "message": .string("Séance"), "scenario": .object(proposal)])) }
+            let data = try context(user)
+            #expect(data["tool_exchanges"]?.array.last?.object["result"]?.object["error"]?.string.contains("Kiffer") == true)
+            let id = try #require(data["scenario"]?.object["meta"]?.object["sliders"]?.array.first?.object["id"]?.string)
+            return try json(.object(["kind": .string("proposal"), "message": .string("Verbe corrigé."), "scenario": .object([
+                "meta": .object(["sliders": .array([.object(["id": .string(id), "category": .string("evaluer"), "verb": .string("Apprécier")])])])])]))
+        }
+        let result = try #require(reply.proposal)
+        #expect(calls == 2 && result.moments == source.moments)
+        #expect(result.meta["sliders"]?.array.first?.object["verb"] == .string("Apprécier"))
+        #expect(result.meta["sliders"]?.array.first?.object["text"] == .string("Apprécier le conte"))
+    }
+
+    @Test func anUnreadableReplyIsRequestedAgainOnceAndToolsMayOmitArguments() async throws {
+        var calls = 0
+        let reply = try await AssistantConversation.reply(scenario: .template(), history: []) { _, user in
+            calls += 1
+            let result = try context(user)["tool_exchanges"]?.array.last?.object["result"]?.object ?? [:]
+            switch calls {
+            case 1: return "Je consulte l’analyse du scénario."
+            case 2:
+                #expect(result["error"] != nil)
+                return "{\"kind\":\"tool\",\"name\":\"analyze\"}"
+            default:
+                #expect(result["minutes"] == .number(30))
+                return "{\"kind\":\"message\",\"message\":\"La séance dure 30 minutes.\"}"
+            }
+        }
+        #expect(calls == 3 && reply.message == "La séance dure 30 minutes.")
+    }
+
+    @Test func schoolSystemsAndLevelsTravelWithThePrompt() throws {
+        let catalog = try SchoolCatalog.bundled.get()
+        for system in catalog.systems {
+            #expect(AssistantPrompt.dialogue.contains("- \(system.value) ("))
+            for level in catalog.levels[system.value] ?? [] { #expect(AssistantPrompt.dialogue.contains(level.value)) }
+        }
+    }
+
+    @Test func severalToolCallsShareOneRoundTrip() async throws {
+        let source = Scenario.template()
+        let id = source.moments[0].activities[0].id
+        var calls = 0
+        let reply = try await AssistantConversation.reply(scenario: source, history: []) { _, user in
+            calls += 1
+            if calls == 1 {
+                return try json(.object(["kind": .string("tool"), "calls": .array([
+                    .object(["name": .string("update_activity"), "arguments": .object(["activity_id": .string(id),
+                        "changes": .object(["duration": .number(15), "aias": .number(2)])])]),
+                    .object(["name": .string("update_activity"), "arguments": .object(["activity_id": .string("inconnue"),
+                        "changes": .object(["duration": .number(5)])])]),
+                    .object(["name": .string("catalog"), "arguments": .object(["topic": .string("frameworks")])])])]))
+            }
+            let results = try context(user)["tool_exchanges"]?.array.last?.object["result"]?.array ?? []
+            #expect(results.count == 3)
+            #expect(results.first?.object["updated"] == .bool(true) && results.dropFirst().first?.object["error"] != nil)
+            #expect(results.last?.object["items"] != nil)
+            return "{\"kind\":\"proposal\",\"message\":\"Durée ajustée.\"}"
+        }
+        #expect(calls == 2)
+        let activity = try #require(reply.proposal?.moments[0].activities[0])
+        #expect(activity.duration == 15 && activity.aiasSelection == "2")
+    }
+
+    private func plan(_ titles: [String], minutes: Double = 55) -> JSONValue {
+        .object(["kind": .string("plan"), "message": .string("Séquence en \(titles.count) séances."), "scenario": .object([
+            "meta": .object(["name": .string("Le conte merveilleux"), "learningMinutes": .number(minutes * Double(titles.count)),
+                "sliders": .array([.object(["category": .string("comprendre"), "verb": .string("Expliquer"),
+                    "text": .string("Expliquer les étapes du schéma narratif")])])]),
+            "sessions": .array(titles.map { .object(["title": .string($0), "duration": .number(minutes),
+                "outline": .string("Déroulé de « \($0) »")]) })])])
+    }
+
+    private func draft(_ minutes: [Double], label: String) -> JSONValue {
+        .object(["objectives": .string("Acquis de \(label)"), "intentions": .string("Intention de \(label)"),
+            "activities": .array(minutes.enumerated().map { index, duration in
+                .object(["type": .string(index == 0 ? "read" : "practice"), "duration": .number(duration),
+                    "description": .string("\(label) \(index + 1)"), "instructions": .string("Consigne \(index + 1)"),
+                    "teachingMode": .string("guided"), "aias": .number(1)])
+            })])
+    }
+
+    @Test func aPlanIsDraftedInParallelAndAssembledInOrder() async throws {
+        let titles = ["Découvrir", "Analyser", "Écrire", "Évaluer"]
+        var dialogue = 0, drafts: [Int] = [], inFlight = 0, simultaneous = 0
+        var updates: [AssistantProgress] = []
+        let reply = try await AssistantConversation.reply(scenario: .blank(), history: [.init(role: .user, content: "Une séquence")],
+                                                          progress: { updates.append($0) }) { system, user in
+            guard system == AssistantPrompt.drafting(profile: "") else {
+                dialogue += 1
+                #expect(system.contains("\"kind\":\"plan\""))
+                return try json(plan(titles))
+            }
+            let request = try context(user)
+            let index = Int(try #require(request["moment_index"]?.number))
+            #expect(request["plan"]?.object["sessions"]?.array.count == 4)
+            #expect(request["plan"]?.object["meta"]?.object["sliders"]?.array.count == 1)
+            #expect(request["conversation"]?.array.first?.object["content"] == .string("Une séquence"))
+            drafts.append(index)
+            inFlight += 1; simultaneous = max(simultaneous, inFlight)
+            // Les premiers moments finissent les derniers : l’assemblage suit le plan, pas l’arrivée.
+            try await Task.sleep(for: .milliseconds(40 * (4 - index)))
+            inFlight -= 1
+            return try json(draft([20, 35], label: titles[index]))
+        }
+        #expect(dialogue == 1 && drafts.sorted() == [0, 1, 2, 3])
+        #expect(simultaneous == 4)
+        let proposal = try #require(reply.proposal)
+        #expect(proposal.moments.map { $0["title"] } == titles)
+        #expect(proposal.moments.map(\.duration) == [55, 55, 55, 55])
+        #expect(proposal.moments.allSatisfy { $0.fields["outline"] == nil && $0.fields["duration"] == nil })
+        #expect(proposal.moments[2]["objectives"] == "Acquis de Écrire")
+        #expect(proposal.moments[0].activities[0]["description"] == "Découvrir 1")
+        #expect(proposal.moments[0].activities[0].aiasSelection == "1")
+        #expect(Set(proposal.moments.flatMap(\.activities).map(\.id)).count == 8)
+        #expect(proposal.meta["sliders"]?.array.first?.object["categoryLabel"] != nil)
+        #expect(reply.message == "Séquence en 4 séances.")
+        // L’enseignant voit les quatre moments, puis chacun se coche à mesure qu’il est prêt.
+        #expect(updates.first == AssistantProgress(moments: titles))
+        #expect(updates.last?.finished == [0, 1, 2, 3])
+        #expect(updates.dropFirst().first?.finished == [3])
+    }
+
+    @Test func aDraftOfTheWrongLengthIsAskedAgainOnceWithTheReason() async throws {
+        var attempts: [Int: Int] = [:]
+        let reply = try await AssistantConversation.reply(scenario: .blank(), history: []) { system, user in
+            guard system == AssistantPrompt.drafting(profile: "") else { return try json(plan(["Lire", "Écrire"])) }
+            let request = try context(user)
+            let index = Int(request["moment_index"]?.number ?? -1)
+            attempts[index, default: 0] += 1
+            if index == 1 && attempts[index] == 1 { return try json(draft([20, 20], label: "Écrire")) }
+            if index == 1 {
+                let error = request["previous_attempt"]?.object["error"]?.string ?? ""
+                #expect(error.contains("40") && error.contains("55"))
+            }
+            return try json(draft([25, 30], label: "Lire"))
+        }
+        #expect(attempts == [0: 1, 1: 2])
+        #expect(reply.proposal?.moments.map(\.duration) == [55, 55])
+    }
+
+    @Test func aMomentThatCannotBeDraftedSendsThePlanBackToTheModel() async throws {
+        var dialogue = 0
+        let reply = try await AssistantConversation.reply(scenario: .blank(), history: []) { system, user in
+            guard system == AssistantPrompt.drafting(profile: "") else {
+                dialogue += 1
+                if dialogue == 1 { return try json(plan(["Lire", "Écrire"])) }
+                let exchange = try #require(try context(user)["tool_exchanges"]?.array.last?.object)
+                #expect(exchange["result"]?.object["error"]?.string.contains("« Écrire »") == true)
+                #expect(exchange["result"]?.object["next"]?.string.contains("kind=proposal") == true)
+                return try json(.object(["kind": .string("proposal"), "message": .string("Rédigé d’un seul tenant."),
+                    "scenario": .object(Scenario.template().fields)]))
+            }
+            let index = Int(try context(user)["moment_index"]?.number ?? -1)
+            return index == 1 ? "Je ne peux pas." : try json(draft([55], label: "Lire"))
+        }
+        #expect(dialogue == 2)
+        #expect(reply.message == "Rédigé d’un seul tenant." && reply.proposal?.moments.count == 3)
+    }
+
+    @Test func keptMomentsAreNotRedraftedAndLocalModelsAreNotOfferedPlans() async throws {
+        let source = Scenario.template()
+        let kept = source.moments[0]
+        var drafted: [Int] = []
+        let reply = try await AssistantConversation.reply(scenario: source, history: []) { system, user in
+            guard system == AssistantPrompt.drafting(profile: "") else {
+                return try json(.object(["kind": .string("plan"), "message": .string("Deux moments réécrits."), "scenario": .object([
+                    "sessions": .array([.object(["id": .string(kept.id)]),
+                        .object(["title": .string("Pratiquer"), "duration": .number(20), "outline": .string("Exercices")]),
+                        .object(["title": .string("Réinvestir"), "duration": .number(15), "outline": .string("Production")])])])]))
+            }
+            let request = try context(user)
+            let index = Int(request["moment_index"]?.number ?? -1)
+            drafted.append(index)
+            #expect(request["plan"]?.object["sessions"]?.array.first?.object["written"] == .bool(true))
+            return try json(draft(index == 1 ? [20] : [15], label: "Moment \(index)"))
+        }
+        #expect(drafted.sorted() == [1, 2])
+        let proposal = try #require(reply.proposal)
+        #expect(proposal.moments.first == kept && proposal.moments.count == 3)
+        #expect(proposal.moments.map(\.duration) == [kept.duration, 20, 15])
+        #expect(AssistantPrompt.dialogue(profile: "").contains("\"kind\":\"plan\""))
+        #expect(!AssistantPrompt.dialogue(profile: "", plans: false).contains("\"kind\":\"plan\""))
     }
 
     @Test func aCommentOnARejectedProposalIsSentBackOnceForTheProposal() async throws {
@@ -334,7 +592,7 @@ struct AssistantTests {
         let empty = folder.appendingPathComponent("vide.txt")
         try Data("  \n".utf8).write(to: empty)
         var received: [[AssistantTurn]] = []
-        let model = AssistantModel(respond: { _, history, _, _ in
+        let model = AssistantModel(respond: { _, history, _, _, _ in
             received.append(history)
             return AssistantReply(message: "Combien de temps ?", proposal: nil)
         }, credential: { _ in "" })

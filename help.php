@@ -523,7 +523,7 @@ PROMPT;
             <a class="help-quick-link" href="#premiers-pas"><i class="fa-solid fa-rocket" aria-hidden="true"></i>Commencer</a>
             <a class="help-quick-link" href="#import-export"><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i>Importer et exporter</a>
             <a class="help-quick-link" href="#markdown"><i class="fa-brands fa-markdown" aria-hidden="true"></i>Format Markdown</a>
-            <a class="help-quick-link" href="#cli"><i class="fa-solid fa-terminal" aria-hidden="true"></i>IA et CLI</a>
+            <a class="help-quick-link" href="#cli"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Créer avec l’IA</a>
         </div>
     </header>
 
@@ -958,7 +958,39 @@ Objectifs généraux de la formation.
 
             <article class="help-section" id="cli">
                 <h2>Créer avec l’IA</h2>
-                <p>Choisissez entre un prompt prêt à copier, une skill réutilisable ou le CLI selon votre besoin.</p>
+                <p>Le site ne contient pas d’assistant IA. Pour créer un scénario avec l’IA, utilisez l’app pour Mac ou iPad, ou bien un agent comme Claude Code ou Codex avec un prompt, la skill ou le CLI.</p>
+
+                <h3 id="ia-app">Dans l’app pour Mac ou iPad</h3>
+                <p>Les apps <a href="app.php">Scénarisation pour Mac et pour iPad</a> (bêta publique) intègrent un assistant IA. Il n’y a rien à installer ni à recopier : vous dialoguez avec le service d’IA de votre choix, et aucune modification n’est faite sans votre accord.</p>
+                <ul>
+                    <li><strong>Créer avec l’IA</strong>, depuis l’accueil de l’app : un court dialogue de cadrage (sujet, public, durée, objectifs, contraintes, référentiels), puis un scénario complet à examiner avant de l’ouvrir dans le concepteur.</li>
+                    <li><strong>Assistant IA</strong>, dans le concepteur : demandez une adaptation, une évaluation formative ou l’explication d’un choix pédagogique. Chaque proposition se compare à la version actuelle avant d’être appliquée et reste annulable.</li>
+                    <li><strong>Aide IA</strong>, dans l’éditeur agrandi d’un champ : générez, reformulez, raccourcissez ou précisez une consigne, une description ou un objectif.</li>
+                </ul>
+                <p>Dans les réglages de l’assistant, <strong>Mon contexte d’enseignement</strong> indique une fois pour toutes votre matière, vos niveaux et votre système scolaire.</p>
+
+                <h4>Choisir le service d’IA</h4>
+                <p>Le menu <strong>Service</strong> des réglages de l’assistant propose trois façons de se connecter. Les services disponibles diffèrent entre le Mac et l’iPad.</p>
+                <div class="help-table-wrap">
+                    <table class="help-table">
+                        <thead><tr><th>Connexion</th><th>Sur Mac</th><th>Sur iPad</th></tr></thead>
+                        <tbody>
+                            <tr><td>Avec votre compte (abonnement, sans clé API)</td><td>ChatGPT, Claude, Gemini, Grok</td><td>ChatGPT</td></tr>
+                            <tr><td>Sur l’appareil (modèle local)</td><td>Ollama, LM Studio</td><td>Non disponible</td></tr>
+                            <tr><td>Avec une clé API (facturée à l’usage)</td><td>OpenAI, Mistral, Claude, Gemini, autre service compatible</td><td>OpenAI, Mistral, Claude, Gemini, autre service compatible</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <ul>
+                    <li><strong>Avec votre compte</strong> : pour ChatGPT, l’app vous connecte directement à votre abonnement. Sur Mac, Claude, Gemini et Grok passent par l’outil officiel de chaque service (Claude Code, Antigravity CLI ou Grok Build), à installer grâce au lien des réglages. Ces outils ne fonctionnent pas sur iPad.</li>
+                    <li><strong>Sur l’appareil</strong> : avec Ollama ou LM Studio, le modèle tourne sur votre Mac et le scénario ne le quitte pas. Les réponses sont plus lentes qu’avec un service en ligne.</li>
+                    <li><strong>Avec une clé API</strong> : créez une clé sur le site du fournisseur, collez-la dans les réglages, puis cliquez sur Connecter. C’est la façon d’utiliser Claude ou Gemini sur iPad.</li>
+                </ul>
+                <div class="help-callout">
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                    <p><strong>Abonnement et clé API sont facturés séparément.</strong> Un abonnement ChatGPT Plus ou Claude Pro ne donne pas de crédits API, et une clé API est facturée à l’usage par le fournisseur. Google propose pour Gemini une offre gratuite aux quotas limités. Chaque demande transmet le scénario et la conversation au service choisi, dont les conditions s’appliquent, sauf avec un modèle local.</p>
+                </div>
+                <p>Changer de service ne déconnecte pas les autres : chaque service garde sa connexion, sa clé et son modèle, et le menu de l’assistant permet de revenir à un service déjà configuré.</p>
 
                 <h3 id="ia-guide">Utiliser un prompt</h3>
                 <h4>L’IA crée et publie</h4>
@@ -1301,7 +1333,7 @@ window.helpPromptTranslations = <?= json_encode([
     ],
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
-<script src="js/help-i18n.js?v=20261125-en"></script>
+<script src="js/help-i18n.js?v=20261129-ai-apps"></script>
 <script>
 var initialHelpLanguage = 'fr';
 try {

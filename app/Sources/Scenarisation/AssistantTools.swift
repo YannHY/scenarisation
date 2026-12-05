@@ -41,12 +41,8 @@ enum AssistantTools {
                 var activity = Activity.blank()
                 activity.fields.merge(fields) { _, new in new }
                 activity["id"] = UUID().uuidString
-                guard activity["type"] != "undefined", activity["teachingMode"] != "undefined",
-                      activity.aiasSelection != "undecided",
-                      !activity["description"].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                      !activity["instructions"].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    throw ScenarioError.invalid("Définissez le type, l’enseignement, AIAS, la description et les consignes des nouvelles activités.")
-                }
+                expandAIAS(&activity.fields)
+                try requireComplete(activity)
                 return activity
             }
             var candidate = scenario
@@ -72,12 +68,114 @@ enum AssistantTools {
             }
             var activities = moments[momentIndex].activities
             activities[activityIndex].fields.merge(changes) { _, new in new }
+            expandAIAS(&activities[activityIndex].fields)
             moments[momentIndex].activities = activities; candidate.moments = moments
             scenario = try validated(candidate, reference: reference)
             return .object(["activity_id": .string(id), "updated": .bool(true)])
         default:
             throw ScenarioError.invalid("Cet outil n’est pas disponible dans Scénarisation.")
         }
+    }
+
+    /// Une activité nouvellement rédigée précise toujours son contenu pédagogique.
+    static func requireComplete(_ activity: Activity) throws {
+        guard activity["type"] != "undefined", activity["teachingMode"] != "undefined",
+              activity.aiasSelection != "undecided",
+              !activity["description"].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !activity["instructions"].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw ScenarioError.invalid("Définissez le type, l’enseignement, AIAS, la description et les consignes des nouvelles activités.")
+        }
+    }
+
+    /// Le modèle n’écrit que ce qui change, ce qui raccourcit nettement ses réponses : un moment, une
+    /// activité ou un acquis existants (désignés par leur id) gardent leurs autres champs ; un nouvel
+    /// élément reçoit un identifiant et les valeurs par défaut sans enjeu. Le contenu pédagogique (type,
+    /// durée, description, consignes, enseignement, AIAS) n’est jamais deviné : la validation stricte
+    /// qui suit le réclame toujours.
+    static func completed(_ proposed: [String: JSONValue], reference: Scenario) -> Scenario {
+        var fields = reference.fields.merging(proposed) { _, new in new }
+        if case .object(let meta)? = proposed["meta"] {
+            var merged = reference.meta.merging(meta) { _, new in new }
+            if case .array(let outcomes)? = meta["sliders"] {
+                let existing = records(reference.meta["sliders"]?.array ?? [])
+                let bloom = (try? BloomCategory.bundled.get()) ?? []
+                merged["sliders"] = .array(outcomes.map { value in
+                    guard case .object(let outcome) = value else { return value }
+                    var result = record(outcome, existing: existing, defaults: [:])
+                    // Un verbe rangé dans une autre catégorie que celle annoncée est reclassé : un refus
+                    // obligerait le modèle à réécrire tout le scénario pour ce seul détail.
+                    if outcome["verb"] != nil || outcome["category"] != nil,
+                       case let (category, verb)? = bloomMatch(category: result["category"]?.string ?? "", verb: result["verb"]?.string ?? "", in: bloom) {
+                        result["category"] = .string(category.id); result["verb"] = .string(verb)
+                        if outcome["categoryLabel"] == nil || category.id != outcome["category"]?.string {
+                            result["categoryLabel"] = .string(category.label)
+                        }
+                    }
+                    return .object(result)
+                })
+            }
+            fields["meta"] = .object(merged)
+        }
+        if case .array(let sessions)? = proposed["sessions"] {
+            let moments = records(reference.moments.map { .object($0.fields) })
+            let activities = records(reference.moments.flatMap(\.activities).map { .object($0.fields) })
+            fields["sessions"] = .array(sessions.map { value in
+                guard case .object(let moment) = value else { return value }
+                var result = record(moment, existing: moments, defaults: momentDefaults)
+                if case .array(let items)? = moment["activities"] {
+                    result["activities"] = .array(items.map { value in
+                        guard case .object(let activity) = value else { return value }
+                        var result = record(activity, existing: activities, defaults: activityDefaults)
+                        expandAIAS(&result)
+                        return .object(result)
+                    })
+                }
+                return .object(result)
+            })
+        }
+        return Scenario(fields: fields)
+    }
+
+    private static let momentDefaults: [String: JSONValue] = ["objectives": .string(""), "intentions": .string(""),
+        "notes": .string(""), "notesExpanded": .bool(false)]
+    private static let activityDefaults: [String: JSONValue] = ["groupMode": .string("whole"), "syncMode": .string("sync"),
+        "locationMode": .string("onsite"), "evaluationMode": .string("none"), "notes": .string(""), "tools": .array([])]
+
+    private static func records(_ values: [JSONValue]) -> [String: [String: JSONValue]] {
+        Dictionary(values.map(\.object).filter { !($0["id"]?.string ?? "").isEmpty }.map { ($0["id"]!.string, $0) }) { first, _ in first }
+    }
+
+    private static func record(_ proposed: [String: JSONValue], existing: [String: [String: JSONValue]],
+                               defaults: [String: JSONValue]) -> [String: JSONValue] {
+        let id = proposed["id"]?.string ?? ""
+        if let current = existing[id] { return current.merging(proposed) { _, new in new } }
+        var result = defaults.merging(proposed) { _, new in new }
+        if id.isEmpty { result["id"] = .string(UUID().uuidString) }
+        return result
+    }
+
+    /// La catégorie annoncée si elle contient le verbe (à la casse et aux accents près), sinon la
+    /// première catégorie qui le contient ; nil pour un verbe absent du catalogue.
+    private static func bloomMatch(category: String, verb: String, in bloom: [BloomCategory]) -> (BloomCategory, String)? {
+        func spelling(in category: BloomCategory) -> String? {
+            category.verbs.first { $0.compare(verb, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+        }
+        if let stated = bloom.first(where: { $0.id == category }), let exact = spelling(in: stated) { return (stated, exact) }
+        return bloom.lazy.compactMap { category in spelling(in: category).map { (category, $0) } }.first
+    }
+
+    /// aias peut s’écrire en abrégé : un niveau de 1 à 5 ou un statut.
+    static func expandAIAS(_ fields: inout [String: JSONValue]) {
+        var activity = Activity(fields: fields)
+        switch fields["aias"] {
+        case .number(let level)? where [1, 2, 3, 4, 5].contains(level): activity.aiasSelection = String(Int(level))
+        case .string(let value)? where ["1", "2", "3", "4", "5", "not_applicable", "undecided"].contains(value):
+            activity.aiasSelection = value
+        case .object(var value)? where value["version"] == nil:
+            value["version"] = .string("2.1"); activity.fields["aias"] = .object(value)
+        default: return
+        }
+        fields = activity.fields
     }
 
     static func validated(_ scenario: Scenario, reference: Scenario) throws -> Scenario {
@@ -104,7 +202,7 @@ enum AssistantTools {
             guard let category = bloom.first(where: { $0.id == outcome["category"]?.string }),
                   category.verbs.contains(outcome["verb"]?.string ?? ""),
                   !(outcome["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw ScenarioError.invalid("Un acquis ajouté ou modifié doit utiliser une catégorie et un verbe de Bloom connus et un texte observable.")
+                throw ScenarioError.invalid("Acquis refusé (catégorie « \(outcome["category"]?.string ?? "") », verbe « \(outcome["verb"]?.string ?? "") ») : un acquis ajouté ou modifié doit utiliser une catégorie et un verbe de Bloom connus et un texte observable.")
             }
         }
         let system = result.meta["schoolSystem"]?.string ?? ""

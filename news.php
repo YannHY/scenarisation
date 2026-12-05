@@ -34,6 +34,46 @@ app_start_session();
            data-site-i18n-fr="Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.">Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.</p>
     </header>
 
+    <section class="updates-entry" aria-labelledby="updates-2026-12-05">
+        <div class="updates-date">
+            <time datetime="2026-12-05" data-site-i18n-en="5 December 2026" data-site-i18n-fr="5 décembre 2026">5 décembre 2026</time>
+        </div>
+        <div class="updates-content">
+            <h2 id="updates-2026-12-05"
+                data-site-i18n-en="A faster AI assistant in the apps"
+                data-site-i18n-fr="Un assistant IA plus rapide dans les apps">Un assistant IA plus rapide dans les apps</h2>
+            <p class="updates-summary"
+               data-site-i18n-en="The Mac app (0.4.9) and the iPad app (0.4.3) create scenarios about twice as fast, now work with Claude and Gemini through an API key, and the iPad home screen brings all your scenarios together."
+               data-site-i18n-fr="L’app Mac (0.4.9) et l’app iPad (0.4.3) créent les scénarios environ deux fois plus vite, s’ouvrent à Claude et Gemini avec une clé API, et l’accueil de l’iPad réunit tous vos scénarios.">L’app Mac (0.4.9) et l’app iPad (0.4.3) créent les scénarios environ deux fois plus vite, s’ouvrent à Claude et Gemini avec une clé API, et l’accueil de l’iPad réunit tous vos scénarios.</p>
+            <div class="updates-list">
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-gauge-high"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Scenarios created twice as fast" data-site-i18n-fr="Des scénarios créés deux fois plus vite">Des scénarios créés deux fois plus vite</h3>
+                        <p data-site-i18n-en="For a unit of several lessons, the assistant first drafts a plan, then writes all the lessons at the same time. The chat shows the plan and ticks off each lesson as soon as it is ready. With ChatGPT, a four-lesson unit is ready in about 35 seconds instead of more than a minute. The assistant also needs fewer round trips with the model: shorter replies, catalogues sent with every request and corrections limited to the faulty element."
+                           data-site-i18n-fr="Pour une séquence de plusieurs séances, l’assistant établit d’abord un plan, puis rédige toutes les séances en même temps. Le chat affiche le plan et coche chaque séance dès qu’elle est prête. Avec ChatGPT, une séquence de quatre séances est prête en 35&nbsp;secondes environ, contre plus d’une minute auparavant. L’assistant échange aussi moins souvent avec le modèle&nbsp;: réponses plus courtes, catalogues joints à chaque demande et corrections limitées à l’élément en cause.">Pour une séquence de plusieurs séances, l’assistant établit d’abord un plan, puis rédige toutes les séances en même temps. Le chat affiche le plan et coche chaque séance dès qu’elle est prête. Avec ChatGPT, une séquence de quatre séances est prête en 35&nbsp;secondes environ, contre plus d’une minute auparavant. L’assistant échange aussi moins souvent avec le modèle&nbsp;: réponses plus courtes, catalogues joints à chaque demande et corrections limitées à l’élément en cause.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-key"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Claude and Gemini with an API key" data-site-i18n-fr="Claude et Gemini avec une clé API">Claude et Gemini avec une clé API</h3>
+                        <p><span data-site-i18n-en="On Mac and iPad, the assistant settings now accept an Anthropic key for Claude and a Google AI Studio key for Gemini, like OpenAI and Mistral. This is how to use Claude or Gemini on iPad. An API key is billed by the provider, separately from a Claude Pro subscription; Google offers a free tier with limited quotas. See the"
+                                 data-site-i18n-fr="Sur Mac et sur iPad, les réglages de l’assistant acceptent désormais une clé Anthropic pour Claude et une clé Google AI Studio pour Gemini, comme pour OpenAI et Mistral. C’est la façon d’utiliser Claude ou Gemini sur iPad. Une clé API est facturée par le fournisseur, indépendamment d’un abonnement Claude Pro&nbsp;; Google propose une offre gratuite aux quotas limités. Voir l’">Sur Mac et sur iPad, les réglages de l’assistant acceptent désormais une clé Anthropic pour Claude et une clé Google AI Studio pour Gemini, comme pour OpenAI et Mistral. C’est la façon d’utiliser Claude ou Gemini sur iPad. Une clé API est facturée par le fournisseur, indépendamment d’un abonnement Claude Pro&nbsp;; Google propose une offre gratuite aux quotas limités. Voir l’</span><a href="help.php#ia-app" data-site-i18n-en="help" data-site-i18n-fr="aide">aide</a>.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-tablet-screen-button"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="A new home screen on iPad" data-site-i18n-fr="Un nouvel accueil sur iPad">Un nouvel accueil sur iPad</h3>
+                        <p data-site-i18n-en="The iPad home screen offers the same four entries as the Mac, highlights the last scenario you edited with its outline, then lists all your scenarios: those saved on the iPad and those of your scenarisation.eu account, created on the site, on the Mac or on another device. A scenario from the account is downloaded to the iPad when you open it."
+                           data-site-i18n-fr="L’accueil de l’iPad propose les quatre mêmes entrées que sur Mac, met en avant le dernier scénario modifié avec son déroulé, puis liste tous vos scénarios&nbsp;: ceux de l’iPad et ceux de votre compte scenarisation.eu, créés sur le site, sur le Mac ou sur un autre appareil. Un scénario du compte est téléchargé sur l’iPad à son ouverture.">L’accueil de l’iPad propose les quatre mêmes entrées que sur Mac, met en avant le dernier scénario modifié avec son déroulé, puis liste tous vos scénarios&nbsp;: ceux de l’iPad et ceux de votre compte scenarisation.eu, créés sur le site, sur le Mac ou sur un autre appareil. Un scénario du compte est téléchargé sur l’iPad à son ouverture.</p>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
     <section class="updates-entry" aria-labelledby="updates-2026-11-29">
         <div class="updates-date">
             <time datetime="2026-11-29" data-site-i18n-en="29 November 2026" data-site-i18n-fr="29 novembre 2026">29 novembre 2026</time>

@@ -38,20 +38,17 @@ enum AssistantPlanning {
         profile.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? welcome : welcomeWithProfile
     }
     static let instructions = """
-    Pour créer un scénario, reprends le cadrage du parcours CLI de Scénarisation.
-    Questions indispensables à couvrir au fil de l’échange, sans reposer celles auxquelles le scénario ou l’enseignant répond déjà :
+    Pour créer un scénario, couvre au fil de l’échange ces questions indispensables, sans reposer celles auxquelles le scénario, les documents ou l’enseignant répondent déjà :
     \(requiredQuestions.map { "- " + $0 }.joined(separator: "\n"))
     Questions complémentaires, seulement si elles sont utiles :
     \(optionalQuestions.map { "- " + $0 }.joined(separator: "\n"))
-    Pose ces questions par groupes de une à trois, sans surcharger l’enseignant. S’il a déjà décrit son projet, exploite cette description.
-    Distingue objectifs d’enseignement et acquis observables. Si seuls les objectifs sont donnés, propose des acquis de Bloom adaptés plutôt que d’exiger leur rédaction par l’enseignant.
-    En cas d’information manquante, formule des hypothèses raisonnables et explicites plutôt que de bloquer ; demande les précisions qui changeraient réellement la conception.
-    Si des compétences sont pertinentes, demande le référentiel et consulte ses libellés avant de retenir les codes. Ne suppose jamais Florimont par défaut.
-    Propose au besoin un choix court adapté au contexte : CRCN/Pix ou Socle commun en France, Pix IA pour la culture de l’IA, DigComp en Europe, GreenComp pour la durabilité, PER romand en Suisse romande, Florimont pour sa progression interne.
-    Pour la Belgique, distingue les communautés ; pour le Royaume-Uni, distingue les nations. Les Écoles européennes sont transnationales et ISCED 2011 est une classification internationale. Clarifie un système ambigu et consulte les catalogues.
-    Si la durée est donnée en jours, demande ou propose explicitement une durée par séance avant de générer. Au collège, propose par défaut une séance de 55 minutes par jour, sauf indication contraire, et annonce cette hypothèse.
-    Convertis cette durée en minutes dans les métadonnées ; ne confonds pas un jour de formation et la valeur technique dayHours du document.
-    Avant une proposition complète, résume brièvement le sujet, le public/système/niveau, la durée en minutes, les moments envisagés, les objectifs, les acquis et les référentiels retenus. Ce résumé peut accompagner la proposition ; n’impose pas une confirmation supplémentaire si la demande est claire.
+    S’il a déjà décrit son projet, exploite cette description et demande seulement les précisions qui changeraient réellement la conception.
+    Si seuls les objectifs sont donnés, propose des acquis de Bloom adaptés plutôt que d’exiger leur rédaction par l’enseignant.
+    Si des compétences sont pertinentes, demande le référentiel et consulte ses libellés avant de retenir des codes. Ne suppose jamais Florimont par défaut.
+    Référentiels à proposer selon le contexte : CRCN/Pix ou Socle commun en France, Pix IA pour la culture de l’IA, DigComp en Europe, GreenComp pour la durabilité, PER romand en Suisse romande, Florimont pour sa progression interne.
+    Clarifie un système scolaire ambigu à l’aide de la liste des systèmes et niveaux : distingue les communautés en Belgique et les nations au Royaume-Uni ; les Écoles européennes sont transnationales et ISCED 2011 est une classification internationale.
+    Si la durée est donnée en jours, propose ou demande une durée par séance avant de générer (au collège, 55 minutes par jour par défaut, hypothèse à annoncer). Convertis la durée en minutes dans les métadonnées, sans confondre un jour de formation et la valeur technique dayHours.
+    Avec une proposition complète ou un plan, limite message à trois phrases : hypothèses retenues (public, système, niveau, durée, référentiels) et points à vérifier. Moments, objectifs et acquis figurent déjà dans la proposition : ne les récapitule pas. N’exige pas de confirmation supplémentaire si la demande est claire.
     Pour une simple adaptation d’un scénario existant, limite le cadrage aux informations utiles à cette adaptation.
     """
 }

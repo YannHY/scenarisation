@@ -144,16 +144,30 @@ enum ClaudeCodeClient {
         }
         return account
     }
-    static func generationArguments(model: String, system: String) -> [String] {
+    static func generationArguments(model: String, system: String, effort: String? = nil) -> [String] {
         ["--safe-mode", "--setting-sources", "", "--settings", "{\"disableAllHooks\":true}",
          "--strict-mcp-config", "--mcp-config", "{\"mcpServers\":{}}", "--tools", "",
          "--disallowedTools", "mcp__*", "--no-session-persistence", "--max-turns", "1",
          "--print", "--output-format", "json", "--model", model, "--system-prompt", system]
+            + (effort.map { ["--effort", $0] } ?? [])
     }
+
+    /// Une version ancienne de Claude Code refuserait --effort : on lit son aide une fois par exécutable.
+    private static var effortSupport: [String: Bool] = [:]
+    static func supportsEffort(_ executable: URL) async -> Bool {
+        if let known = effortSupport[executable.path] { return known }
+        let help = try? await NativeProcessRun.run(executable: executable, arguments: ["--help"], timeout: 20)
+        let supported = help.map { $0.status == 0 && String(decoding: $0.output, as: UTF8.self).contains("--effort") } ?? false
+        effortSupport[executable.path] = supported
+        return supported
+    }
+
     static func generate(model: String, system: String, prompt: String) async throws -> String {
         guard try await account() != nil else { throw ScenarioError.invalid("Connectez votre compte Claude dans les réglages de l’assistant.") }
-        let result = try await NativeProcessRun.run(executable: executable(),
-            arguments: generationArguments(model: model, system: system), input: Data(prompt.utf8))
+        let executable = try executable()
+        let effort = await supportsEffort(executable) ? AIClient.reasoningEffort : nil
+        let result = try await NativeProcessRun.run(executable: executable,
+            arguments: generationArguments(model: model, system: system, effort: effort), input: Data(prompt.utf8))
         return try response(from: result)
     }
     static func response(from result: NativeProcessResult) throws -> String {

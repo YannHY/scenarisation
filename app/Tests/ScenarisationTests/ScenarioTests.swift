@@ -259,7 +259,8 @@ struct AITransportTests {
         }
     }
 
-    @Test(arguments: AIProvider.allCases.filter { !$0.isAccountConnection })
+    // Claude et Gemini filtrent leurs propres familles de modèles : voir leurs tests dédiés.
+    @Test(arguments: AIProvider.allCases.filter { !$0.isAccountConnection && $0 != .anthropic && $0 != .gemini })
     func discoversModelsWithoutACompletionOrScenario(_ provider: AIProvider) async throws {
         MockProtocol.handler = { request in
             if provider == .ollama && request.url?.path == "/api/show" {
@@ -316,6 +317,61 @@ struct AITransportTests {
             AIConfiguration(provider: "openai", endpoint: "https://example.com/v1", model: ""),
             key: "", sessionConfiguration: configuration())
         #expect(models.map(\.id) == ["gpt-test", "gpt-test-mini", "o3"])
+    }
+
+    @Test func claudeKeyListsNativeModelsNewestFirst() async throws {
+        MockProtocol.handler = { request in
+            #expect(request.url?.path == "/v1/models" && request.url?.query == "limit=100")
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-only")
+            #expect(request.value(forHTTPHeaderField: "anthropic-version") != nil)
+            let entries: [[String: Any]] = [["id": "claude-sonnet-test", "display_name": "Claude Sonnet Test"],
+                                            ["id": "claude-haiku-test", "display_name": "Claude Haiku Test"],
+                                            ["id": "claude-3-haiku-20240307", "display_name": "Claude Haiku 3"]]
+            return (200, try JSONSerialization.data(withJSONObject: ["data": entries]))
+        }
+        defer { MockProtocol.handler = nil }
+        let models = try await AIClient.models(configuration:
+            AIConfiguration(provider: "anthropic", endpoint: AIProvider.anthropic.defaultEndpoint, model: ""),
+            key: "test-only", sessionConfiguration: configuration())
+        #expect(models.map(\.id) == ["claude-sonnet-test", "claude-haiku-test"])
+        #expect(models.first?.label == "Claude Sonnet Test")
+    }
+
+    @Test func geminiKeyListsOnlyConversationModelsWithoutPrefix() async throws {
+        MockProtocol.handler = { request in
+            #expect(request.url?.path == "/v1beta/openai/models")
+            let ids = ["models/gemini-test-pro", "models/gemini-test-flash", "models/gemini-embedding-test",
+                       "models/gemini-test-flash-image", "models/gemini-test-flash-preview-tts", "models/imagen-test", "models/gemma-test"]
+            return (200, try JSONSerialization.data(withJSONObject: ["data": ids.map { ["id": $0] }]))
+        }
+        defer { MockProtocol.handler = nil }
+        let models = try await AIClient.models(configuration:
+            AIConfiguration(provider: "gemini", endpoint: AIProvider.gemini.defaultEndpoint, model: ""),
+            key: "test-only", sessionConfiguration: configuration())
+        #expect(models.map(\.id) == ["gemini-test-flash", "gemini-test-pro"])
+    }
+
+    @Test func claudeKeyRequestCarriesAnOutputLimit() async throws {
+        MockProtocol.handler = { request in
+            let stream = try #require(request.httpBodyStream)
+            stream.open(); defer { stream.close() }
+            var bytes = [UInt8](repeating: 0, count: 65_536)
+            var data = Data()
+            while stream.hasBytesAvailable {
+                let count = stream.read(&bytes, maxLength: bytes.count)
+                if count <= 0 { break }
+                data.append(contentsOf: bytes.prefix(count))
+            }
+            let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+            #expect(request.url?.path == "/v1/chat/completions")
+            #expect(body["max_tokens"] as? Int == AIModel.claudeMaxTokens)
+            return (200, try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": "OK"]]]]))
+        }
+        defer { MockProtocol.handler = nil }
+        let text = try await AIClient.generate(system: "s", user: "u", configuration:
+            AIConfiguration(provider: "anthropic", endpoint: AIProvider.anthropic.defaultEndpoint, model: "claude-test"),
+            key: "test-only", sessionConfiguration: configuration())
+        #expect(text == "OK")
     }
 
     @Test(arguments: ["{}", "{\"data\":{}}"])

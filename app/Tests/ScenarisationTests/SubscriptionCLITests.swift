@@ -54,6 +54,15 @@ struct SubscriptionCLITests {
         #expect(settings.configuration.service == .antigravity)
     }
 
+    @Test func reducedThoughtLevelIsChosenOnlyWhenOffered() {
+        let levels: [[String: Any]] = ["low", "medium", "high"].map { ["value": $0, "name": $0] }
+        let options: [[String: Any]] = [["id": "model", "category": "model", "options": [["value": "example"]]],
+            ["id": "thought_level", "category": "thought_level", "currentValue": "high", "options": levels]]
+        #expect(SubscriptionCLIClient.reasoningConfig(in: options) == "thought_level")
+        #expect(SubscriptionCLIClient.reasoningConfig(in: [["id": "thought_level", "options": [["value": "high"]]]]) == nil)
+        #expect(SubscriptionCLIClient.reasoningConfig(in: [options[0]]) == nil)
+    }
+
     // A real subprocess tests framing, authentication choice, callbacks and termination.
     // It needs no installed provider CLI, network connection or personal account.
     private func connection(_ behavior: String = "normal", provider: AIProvider = .antigravity) throws -> ACPConnection {

@@ -9,12 +9,15 @@ struct ChatEntry: Identifiable {
 
 @MainActor
 final class AssistantModel: ObservableObject {
-    typealias Responder = @MainActor (Scenario, [AssistantTurn], AIConfiguration, String) async throws -> AssistantReply
+    typealias Responder = @MainActor (Scenario, [AssistantTurn], AIConfiguration, String,
+                                      @escaping AssistantConversation.Progress) async throws -> AssistantReply
     typealias Credential = @MainActor (AIConfiguration) async throws -> String
     @Published var messages: [ChatEntry] = []
     @Published var proposal: Scenario?
     @Published var baseline: Scenario?
     @Published var busy = false
+    /// Moments d’un plan en cours de rédaction, affichés pendant l’attente.
+    @Published var progress = AssistantProgress()
     @Published var error: String?
     /// Documents joints au message en cours de rédaction.
     @Published var attachments: [AssistantDocument] = []
@@ -25,9 +28,9 @@ final class AssistantModel: ObservableObject {
     private let credential: Credential
 
     init(respond: Responder? = nil, credential: Credential? = nil) {
-        self.respond = respond ?? { scenario, history, configuration, key in
+        self.respond = respond ?? { scenario, history, configuration, key, progress in
             try await AssistantConversation.reply(scenario: scenario, history: history,
-                profile: AISettingsStore.shared.teacherProfile, configuration: configuration, key: key)
+                profile: AISettingsStore.shared.teacherProfile, configuration: configuration, key: key, progress: progress)
         }
         self.credential = credential ?? { try await AICredentials.read($0) }
     }
@@ -71,23 +74,26 @@ final class AssistantModel: ObservableObject {
         let source = baseline ?? scenario
         let conversation = history + [AssistantTurn(role: .user, content: prompt, documents: documents.isEmpty ? nil : documents)]
         messages.append(ChatEntry(role: "Vous", text: prompt, attachments: documents.map(\.name)))
-        error = nil; busy = true
+        error = nil; busy = true; progress = AssistantProgress()
         let id = UUID(); requestID = id
         let chatgptClientID = configuration.service == .chatgpt ? ChatGPTAuth.shared.activeAccount?.id : nil
         task = Task {
             do {
                 guard configuration.isReady else { throw ScenarioError.invalid("Choisissez un modèle dans les réglages de l’assistant.") }
                 let key = try await credential(configuration)
-                let result = try await respond(reference, conversation, configuration, key)
+                let result = try await respond(reference, conversation, configuration, key) { state in
+                    guard self.requestID == id else { return }
+                    self.progress = state
+                }
                 guard !Task.isCancelled, requestID == id else { return }
                 if let proposed = result.proposal { proposal = proposed; baseline = source }
                 history = conversation + [AssistantTurn(role: .assistant, content: result.message)]
                 messages.append(ChatEntry(role: "Assistant", text: result.message))
-                busy = false; task = nil
+                busy = false; task = nil; progress = AssistantProgress()
             } catch {
                 guard requestID == id else { return }
                 if configuration.service == .chatgpt { ChatGPTAuth.shared.handleAPIError(error, clientID: chatgptClientID) }
-                busy = false; task = nil
+                busy = false; task = nil; progress = AssistantProgress()
                 // Les documents restent joints pour réessayer sans les choisir de nouveau.
                 if attachments.isEmpty { attachments = documents }
                 if !Task.isCancelled { self.error = error.localizedDescription }
@@ -97,7 +103,7 @@ final class AssistantModel: ObservableObject {
     }
 
     func cancel() {
-        requestID = UUID(); task?.cancel(); task = nil; busy = false
+        requestID = UUID(); task?.cancel(); task = nil; busy = false; progress = AssistantProgress()
         if proposal == nil { baseline = nil }
     }
     func discard() {
@@ -165,14 +171,14 @@ struct AssistantView: View {
                         if ready, !model.busy, !model.messages.isEmpty, !model.messages.contains(where: { $0.role == "Vous" }) {
                             documentsSuggestion
                         }
-                        if model.busy {
-                            HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Préparation de la réponse…").foregroundStyle(.secondary) }
-                                .padding(.leading, 4)
-                        }
+                        if model.busy { waiting.id(Self.waitingID) }
                     }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .onChange(of: model.messages.count) { _, _ in
                     if let id = model.messages.last?.id { withAnimation(.smooth) { proxy.scrollTo(id, anchor: .bottom) } }
+                }
+                .onChange(of: model.progress.moments) { _, moments in
+                    if !moments.isEmpty { withAnimation(.smooth) { proxy.scrollTo(Self.waitingID, anchor: .bottom) } }
                 }
             }
             footer
@@ -313,6 +319,35 @@ struct AssistantView: View {
         }
         .buttonStyle(.plain).foregroundStyle(empty ? Color.accentColor : Color.secondary)
     }
+    private static let waitingID = "assistant-waiting"
+    /// Pendant la rédaction d’un plan, chaque moment se coche dès qu’il est prêt : l’attente reste lisible.
+    @ViewBuilder private var waiting: some View {
+        let progress = model.progress
+        if progress.moments.isEmpty {
+            HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Préparation de la réponse…").foregroundStyle(.secondary) }
+                .padding(.leading, 4)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Plan établi. Rédaction des moments en parallèle : \(progress.finished.count) sur \(progress.moments.count)")
+                    .foregroundStyle(.secondary)
+                ForEach(Array(progress.moments.enumerated()), id: \.offset) { index, title in
+                    HStack(spacing: 8) {
+                        if progress.finished.contains(index) {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).frame(width: 16)
+                        } else {
+                            ProgressView().controlSize(.mini).frame(width: 16)
+                        }
+                        Text(title).lineLimit(1).foregroundStyle(progress.finished.contains(index) ? .primary : .secondary)
+                    }
+                    .font(.callout)
+                }
+            }
+            .padding(.leading, 4)
+            .accessibilityElement(children: .combine)
+            .animation(.smooth, value: progress)
+        }
+    }
+
     /// Prépare la demande et ouvre le choix des fichiers s’il n’y en a pas encore de joints.
     private var documentsSuggestion: some View {
         suggestion("Crée un scénario pédagogique complet à partir de mes documents", Self.documentsPrompt, systemImage: "doc.text") {

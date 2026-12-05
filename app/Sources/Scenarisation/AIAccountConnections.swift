@@ -9,6 +9,8 @@ final class AIAccountConnections: ObservableObject {
     @Published private(set) var claudeAccount: ClaudeCodeAccount?
     @Published private(set) var connectedSubscriptions: Set<AIProvider> = []
     private var task: Task<Void, Never>?
+    /// Dernière opération annulée, peut-être encore en train de se refermer.
+    private var finishing: Task<Void, Never>?
     private var requestID = UUID()
     private var operationAccount: String?
     private let chatgpt: ChatGPTAuth
@@ -54,12 +56,11 @@ final class AIAccountConnections: ObservableObject {
     }
 
     func selectChatGPTAccount(_ id: String, settings: AISettingsStore) {
-        cancel()
-        do {
-            try chatgpt.selectAccount(id)
+        perform(settings) {
+            try self.chatgpt.selectAccount(id)
             settings.resetModels()
-            prepare(settings)
-        } catch { failure = true; message = error.localizedDescription }
+            if self.chatgpt.activeAccount?.canUsePlan == true { try await self.loadModels(settings) }
+        }
     }
 
     func disconnect(_ settings: AISettingsStore) {
@@ -128,9 +129,13 @@ final class AIAccountConnections: ObservableObject {
         cancel(); failure = false; message = nil; busy = true
         operationAccount = settings.configuration.credentialAccount
         let id = requestID
+        let previous = finishing
         task = Task {
             defer { if requestID == id { busy = false; task = nil } }
-            do { try await operation() }
+            // Une opération annulée met quelques instants à se refermer (navigateur, révocation) :
+            // la suivante l’attend au lieu d’échouer sur « connexion déjà en cours ».
+            await previous?.value
+            do { try Task.checkCancellation(); try await operation() }
             catch {
                 guard requestID == id, !Task.isCancelled else { return }
                 chatgpt.handleAPIError(error)
@@ -139,5 +144,9 @@ final class AIAccountConnections: ObservableObject {
         }
     }
 
-    func cancel() { requestID = UUID(); task?.cancel(); task = nil; busy = false }
+    func cancel() {
+        requestID = UUID()
+        if let task { task.cancel(); finishing = task }
+        task = nil; busy = false
+    }
 }

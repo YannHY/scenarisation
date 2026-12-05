@@ -128,7 +128,9 @@ final class OAuthMockProtocol: URLProtocol, @unchecked Sendable {
         let request = request
         Task { @MainActor in
         do {
-            let (status, type, data) = try Self.handler!(request)
+            // Une requête annulée peut démarrer après la fin du test qui l’a lancée.
+            guard let handler = Self.handler else { throw URLError(.cancelled) }
+            let (status, type, data) = try handler(request)
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                 headerFields: type.map { ["Content-Type": $0] })!
             loader.client?.urlProtocol(loader, didReceive: response, cacheStoragePolicy: .notAllowed)
@@ -287,6 +289,31 @@ struct OAuthTransportTests {
         #expect(reply.message.contains("30 minutes"))
     }
 
+    @Test func chatGPTAsksForReducedReasoningAndDropsItForModelsThatRefuseIt() async throws {
+        var bodies: [[String: Any]] = []
+        OAuthMockProtocol.handler = { request in
+            let root = try #require(JSONSerialization.jsonObject(with: body(request)) as? [String: Any])
+            bodies.append(root)
+            if root["model"] as? String == "sans-raisonnement", root["reasoning"] != nil {
+                return (400, "application/json", Data("{\"error\":{\"code\":\"unsupported_parameter\"}}".utf8))
+            }
+            return (200, "text/event-stream", Data("data: {\"type\":\"response.output_text.delta\",\"delta\":\"OK\"}\n\ndata: {\"type\":\"response.completed\"}\n\n".utf8))
+        }
+        defer { OAuthMockProtocol.handler = nil }
+        func ask(_ model: String) async throws -> String {
+            try await ChatGPTAPI.response(model: model, system: "", prompt: "", token: "test-access", sessionConfiguration: configuration())
+        }
+        #expect(try await ask("avec-raisonnement") == "OK")
+        #expect(bodies.count == 1 && (bodies[0]["reasoning"] as? [String: Any])?["effort"] as? String == AIClient.reasoningEffort)
+        bodies = []
+        #expect(try await ask("sans-raisonnement") == "OK")
+        #expect(bodies.count == 2 && bodies[0]["reasoning"] != nil && bodies[1]["reasoning"] == nil)
+        // Le refus est mémorisé : la demande suivante ne paie plus l’aller-retour refusé.
+        bodies = []
+        #expect(try await ask("sans-raisonnement") == "OK")
+        #expect(bodies.count == 1 && bodies[0]["reasoning"] == nil)
+    }
+
     @Test(arguments: [nil, "application/json", "application/octet-stream", "text/event-stream; charset=utf-8"] as [String?])
     func chatGPTReadsEventsDespiteMissingOrIncorrectContentType(_ contentType: String?) async throws {
         let events = ": keepalive\r\nevent: response.output_text.delta\r\ndata: {\"delta\":\"évaluation\"}\r\n\r\n"
@@ -404,6 +431,27 @@ struct OAuthTransportTests {
         }
     }
 
+    @Test func newAccountActionWaitsForTheCancelledOneInsteadOfFailing() async throws {
+        OAuthMockProtocol.handler = { request in
+            if request.url?.path.contains("openid-configuration") == true { return (200, "application/json", discoveryData) }
+            return (200, "application/json", Data())
+        }
+        defer { OAuthMockProtocol.handler = nil }
+        try await withAuth { auth, _, defaults in
+            defaults.set(AIProvider.chatgpt.rawValue, forKey: "ai.provider")
+            let settings = AISettingsStore(defaults: defaults)
+            let connections = AIAccountConnections(chatgpt: auth)
+            connections.disconnect(settings)
+            while !auth.signingIn { await Task.yield() }
+            // La première déconnexion est annulée en plein vol ; la seconde doit attendre, pas échouer.
+            connections.disconnect(settings)
+            while connections.busy { await Task.yield() }
+            #expect(connections.failure == false)
+            #expect(connections.message == "Compte ChatGPT déconnecté.")
+            #expect(auth.signingIn == false && auth.activeAccount?.connected == false)
+        }
+    }
+
     private final class Saved { var value = "" }
     private func withAuth(expired: Bool = false, scopes: [String] = ["openid", "resource.invoke", "chatgpt.tokens.use.direct"],
                           _ body: @MainActor (ChatGPTAuth, Saved, UserDefaults) async throws -> Void) async throws {
@@ -469,6 +517,15 @@ struct AccountAdapterTests {
         try stream.consume("data: {\"type\":\"response.failed\",\"response\":{\"error\":{\"code\":\"subscription_sharing_usage_limit_exceeded\"}}}")
         #expect(throws: OAuthServiceError.self) { try stream.consume("") }
     }
+    @Test func completedStreamReportsWrittenAndReasoningTokens() throws {
+        var stream = ChatGPTEventStream()
+        try stream.consume("data: {\"type\":\"response.output_text.delta\",\"delta\":\"{}\"}"); try stream.consume("")
+        try stream.consume("data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"output_tokens\":900,\"output_tokens_details\":{\"reasoning_tokens\":120}}}}")
+        try stream.consume("")
+        #expect(try stream.result() == "{}")
+        #expect(stream.outputTokens == 900)
+        #expect(stream.reasoningTokens == 120)
+    }
     @Test func APIKeysAndUnrecognisedEndpointsCannotReplaceAccountAuthentication() throws {
         let apiStatus = Data("{\"loggedIn\":true,\"authMethod\":\"api_key\"}".utf8)
         #expect(throws: ScenarioError.self) { try ClaudeCodeClient.account(from: NativeProcessResult(status: 0, output: apiStatus)) }
@@ -486,6 +543,20 @@ struct AccountAdapterTests {
         #expect(args.contains("--strict-mcp-config") && args.contains("mcp__*"))
         let environment = ClaudeCodeClient.environment(["ANTHROPIC_API_KEY": "secret", "CLAUDE_CODE_OAUTH_TOKEN": "secret", "PATH": "/usr/bin"])
         #expect(environment["ANTHROPIC_API_KEY"] == nil && environment["CLAUDE_CODE_OAUTH_TOKEN"] == nil)
+    }
+    @Test func claudeProcessAsksForTheReducedEffortOnlyWhenClaudeCodeSupportsIt() async throws {
+        #expect(!ClaudeCodeClient.generationArguments(model: "sonnet", system: "").contains("--effort"))
+        let args = ClaudeCodeClient.generationArguments(model: "sonnet", system: "", effort: AIClient.reasoningEffort)
+        #expect(Array(args.suffix(2)) == ["--effort", AIClient.reasoningEffort])
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("claude-effort-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        for (name, help, expected) in [("recent", "  --effort <level>  Effort level", true), ("ancien", "  --model <model>", false)] {
+            let executable = directory.appendingPathComponent(name)
+            try "#!/bin/sh\necho '\(help)'\n".write(to: executable, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+            #expect(await ClaudeCodeClient.supportsEffort(executable) == expected)
+        }
     }
     @Test func largeScenarioTravelsThroughStdin() async throws {
         let input = Data(String(repeating: "scenario-data\n", count: 10_000).utf8)

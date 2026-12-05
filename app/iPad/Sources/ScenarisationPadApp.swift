@@ -45,6 +45,12 @@ struct PadRootView: View {
                   case .success(let templates) = ScenarioTemplate.bundled, templates.indices.contains(index) else { return }
             library.create(templates[index].design)
         }
+        // `--open-sheet=settings|help|license|site-account` ouvre la feuille correspondante au lancement.
+        .task {
+            guard let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--open-sheet=") }) else { return }
+            try? await Task.sleep(for: .seconds(1))
+            PadPresenter.open(String(argument.dropFirst(13)))
+        }
 #endif
         .alert("Scénarisation", isPresented: Binding(get: { library.message != nil }, set: { if !$0 { library.message = nil } })) {
             Button("Fermer") { library.message = nil }

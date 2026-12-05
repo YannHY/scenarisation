@@ -1,10 +1,14 @@
 import Foundation
+import os
 
 struct ChatGPTEventStream {
     private var dataLines: [String] = []
     private var eventName = ""
     private(set) var text = ""
     private(set) var completed = false
+    /// Jetons écrits par le modèle, dont ceux de sa réflexion, lorsque le service les indique.
+    private(set) var outputTokens: Int?
+    private(set) var reasoningTokens: Int?
     private var pendingSize = 0
 
     mutating func consume(_ line: String) throws {
@@ -22,11 +26,15 @@ struct ChatGPTEventStream {
                 text += root["delta"] as? String ?? ""
                 guard text.utf8.count <= 20_000_000 else { throw ScenarioError.invalid("La proposition ChatGPT est trop volumineuse.") }
             case "response.completed":
-                if text.isEmpty, let response = root["response"] as? [String: Any],
-                   let output = response["output"] as? [[String: Any]] {
+                let response = root["response"] as? [String: Any]
+                if text.isEmpty, let output = response?["output"] as? [[String: Any]] {
                     text = output.flatMap { $0["content"] as? [[String: Any]] ?? [] }
                         .filter { $0["type"] as? String == "output_text" }
                         .compactMap { $0["text"] as? String }.joined()
+                }
+                if let usage = response?["usage"] as? [String: Any] {
+                    outputTokens = usage["output_tokens"] as? Int
+                    reasoningTokens = (usage["output_tokens_details"] as? [String: Any])?["reasoning_tokens"] as? Int
                 }
                 completed = true
             case "response.failed", "error":
@@ -77,19 +85,47 @@ enum ChatGPTAPI {
         }
     }
 
+    /// Modèles qui ont refusé le réglage du raisonnement pendant cette session.
+    private static var withoutReasoning = Set<String>()
+
     static func response(model: String, system: String, prompt: String, token: String,
                          sessionConfiguration: URLSessionConfiguration = .ephemeral) async throws -> String {
+        guard !withoutReasoning.contains(model) else {
+            return try await response(model: model, system: system, prompt: prompt, token: token, effort: nil,
+                sessionConfiguration: sessionConfiguration)
+        }
+        do {
+            return try await response(model: model, system: system, prompt: prompt, token: token,
+                effort: AIClient.reasoningEffort, sessionConfiguration: sessionConfiguration)
+        } catch let error as OAuthServiceError where error.status == 400 {
+            // Un modèle sans raisonnement réglable refuse ce paramètre : on réessaie sans lui, une fois.
+            let text = try await response(model: model, system: system, prompt: prompt, token: token, effort: nil,
+                sessionConfiguration: sessionConfiguration)
+            withoutReasoning.insert(model)
+            Logger(subsystem: "eu.scenarisation.mac", category: "assistant")
+                .notice("ChatGPT : le modèle \(model, privacy: .public) refuse l’effort de raisonnement réduit ; réglage par défaut conservé")
+            return text
+        }
+    }
+
+    private static func response(model: String, system: String, prompt: String, token: String, effort: String?,
+                                 sessionConfiguration: URLSessionConfiguration) async throws -> String {
         var request = URLRequest(url: URL(string: ChatGPTProtocol.resource + "/responses")!)
         request.httpMethod = "POST"; request.timeoutInterval = 180
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
+        var body: [String: Any] = [
             "model": model, "instructions": system, "input": [["role": "user", "content": prompt]],
             "store": false, "stream": true
-        ])
+        ]
+        if let effort { body["reasoning"] = ["effort": effort] }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let session = URLSession(configuration: sessionConfiguration, delegate: NoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
+        // Le premier texte arrive quand la réflexion du modèle est finie : le reste est le temps d’écriture.
+        let clock = ContinuousClock(), sent = clock.now
+        var firstByte: Duration?, firstText: Duration?
         let (bytes, response) = try await session.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw ScenarioError.invalid("Réponse ChatGPT invalide.") }
         guard (200..<300).contains(http.statusCode) else {
@@ -105,20 +141,32 @@ enum ChatGPTAPI {
         // Some gateways return JSON, or omit/mislabel the SSE content type.
         // Inspect that body before deciding whether inference failed.
         if http.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") != true {
-            var data = Data()
+            var data = Data(), lineStart = 0
             for try await byte in bytes {
+                if firstByte == nil { firstByte = sent.duration(to: clock.now) }
                 data.append(byte)
+                // Un flux mal étiqueté arrive tout de même ligne par ligne : on repère son premier texte.
+                if byte == 10 {
+                    if firstText == nil, data[lineStart...].range(of: Data("output_text.delta".utf8)) != nil {
+                        firstText = sent.duration(to: clock.now)
+                    }
+                    lineStart = data.count
+                }
                 if data.count % 4096 == 0 { try Task.checkCancellation() }
                 guard data.count <= 20_000_000 else { throw ScenarioError.invalid("La réponse ChatGPT est trop volumineuse.") }
             }
             try Task.checkCancellation()
-            return try nonStreamingResult(data, response: http)
+            let stream = try nonStreamingResult(data, response: http)
+            logTiming(model: model, effort: effort, delivery: "reçue sans flux déclaré (\(http.mimeType ?? "sans type"))",
+                firstByte: firstByte, firstText: firstText, total: sent.duration(to: clock.now), stream: stream)
+            return try stream.result()
         }
         var stream = ChatGPTEventStream()
         var line = Data()
         // AsyncBytes.lines skips blank lines on some macOS versions. SSE needs
         // those delimiters to distinguish complete events from partial data.
         for try await byte in bytes {
+            if firstByte == nil { firstByte = sent.duration(to: clock.now) }
             if byte == 10 {
                 if line.last == 13 { line.removeLast() }
                 guard let text = String(data: line, encoding: .utf8) else {
@@ -126,6 +174,7 @@ enum ChatGPTAPI {
                 }
                 try Task.checkCancellation()
                 try stream.consume(text)
+                if firstText == nil, !stream.text.isEmpty { firstText = sent.duration(to: clock.now) }
                 line.removeAll(keepingCapacity: true)
                 if stream.completed { break }
             } else {
@@ -142,10 +191,29 @@ enum ChatGPTAPI {
             try stream.consume("")
         }
         try Task.checkCancellation()
-        return try stream.result()
+        let result = try stream.result()
+        logTiming(model: model, effort: effort, delivery: "diffusée", firstByte: firstByte, firstText: firstText,
+            total: sent.duration(to: clock.now), stream: stream)
+        return result
     }
 
-    private static func nonStreamingResult(_ data: Data, response: HTTPURLResponse) throws -> String {
+    /// Durées et volumes seulement : jamais le contenu de la demande ni de la réponse.
+    private static func logTiming(model: String, effort: String?, delivery: String, firstByte: Duration?,
+                                  firstText: Duration?, total: Duration, stream: ChatGPTEventStream) {
+        func seconds(_ duration: Duration?) -> Double {
+            guard let duration else { return -1 }
+            return Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+        }
+        Logger(subsystem: "eu.scenarisation.mac", category: "assistant").notice("""
+            ChatGPT \(model, privacy: .public), effort \(effort ?? "par défaut", privacy: .public), réponse \(delivery, privacy: .public) : \
+            premier octet après \(seconds(firstByte), format: .fixed(precision: 1)) s, \
+            premier texte après \(seconds(firstText), format: .fixed(precision: 1)) s, \
+            fin après \(seconds(total), format: .fixed(precision: 1)) s ; \
+            \(stream.outputTokens ?? -1) jetons écrits, dont \(stream.reasoningTokens ?? -1) de réflexion
+            """)
+    }
+
+    private static func nonStreamingResult(_ data: Data, response: HTTPURLResponse) throws -> ChatGPTEventStream {
         if let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
             if let error = root["error"] as? [String: Any] {
                 throw OAuthServiceError(status: response.statusCode, code: error["code"] as? String)
@@ -162,7 +230,8 @@ enum ChatGPTAPI {
             let event = try JSONSerialization.data(withJSONObject: ["type": "response.completed", "response": root])
             try stream.consume("data: " + String(decoding: event, as: UTF8.self))
             try stream.consume("")
-            return try stream.result()
+            _ = try stream.result()
+            return stream
         }
         if let body = String(data: data, encoding: .utf8) {
             let start = body.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -173,7 +242,8 @@ enum ChatGPTAPI {
                     if stream.completed { break }
                 }
                 if !stream.completed { try stream.consume("") }
-                return try stream.result()
+                _ = try stream.result()
+                return stream
             }
         }
         // Never expose the response body: it may contain account information
