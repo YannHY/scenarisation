@@ -40,9 +40,21 @@ cp "$icon_build/compiled/$icon_name.icns" "$app_dir/Contents/Resources/$icon_nam
 cp "$icon_build/compiled/$icon_name.icns" "$app_dir/Contents/Resources/AppIcon.icns"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIconFile $icon_name" "$app_dir/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :CFBundleIconName string $icon_name" "$app_dir/Contents/Info.plist"
-# iCloud Drive pose des attributs Finder sur les paquets, que codesign refuse.
-xattr -cr "$app_dir"
-codesign --force --deep --sign - "$app_dir"
+# Signature locale avec le certificat « Apple Development » : son exigence ne change pas d’une construction
+# à l’autre, si bien que le trousseau garde l’autorisation (« Toujours autoriser ») au lieu de redemander
+# le mot de passe à chaque construction. Sans ce certificat, signature ad hoc. sign-app.sh re-signe pour la diffusion.
+# Variable facultative : LOCAL_SIGN_IDENTITY (certificat ou « - » pour forcer l’ad hoc).
+local_identity="${LOCAL_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/^ *[0-9]*) \([0-9A-F]\{40\}\) "Apple Development: .*/\1/p' | head -1)}"
+# La signature se fait sur une copie hors du dépôt : iCloud Drive pose sur les paquets des attributs Finder,
+# que codesign refuse, et peut les remettre entre deux étapes.
+signing="${TMPDIR:-/tmp}/scenarisation-build"
+rm -rf "$signing"
+mkdir -p "$signing"
+ditto --noextattr --norsrc "$app_dir" "$signing/Scénarisation.app"
+codesign --force --deep --timestamp=none --sign "${local_identity:--}" "$signing/Scénarisation.app"
+rm -rf "$app_dir"
+ditto "$signing/Scénarisation.app" "$app_dir"
+rm -rf "$signing"
 touch "$app_dir"
 launch_services="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
 "$launch_services" -f "$app_dir"
