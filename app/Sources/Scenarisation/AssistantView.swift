@@ -252,6 +252,14 @@ struct AssistantView: View {
                             else { Text(item.name ?? item.id) }
                         }
                     }
+                    if ready && configuration.service.supportsEffort {
+                        Divider()
+                        Picker(selection: Binding(get: { configuration.effort }, set: { settings.selectEffort($0) })) {
+                            ForEach(AIEffort.allCases) { Text($0.label).tag($0) }
+                        } label: {
+                            Text("Effort de réflexion : \(configuration.effort.shortLabel)")
+                        }.pickerStyle(.menu)
+                    }
                     let otherServices = settings.savedConfigurations.filter { $0.service != configuration.service }
                     if !otherServices.isEmpty {
                         Divider()

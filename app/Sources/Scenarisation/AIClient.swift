@@ -71,6 +71,13 @@ enum AIEffort: String, CaseIterable, Identifiable, Sendable {
         case .high: "Élevé (plus lent)"
         }
     }
+    var shortLabel: String {
+        switch self {
+        case .low: "réduit"
+        case .medium: "moyen"
+        case .high: "élevé"
+        }
+    }
     /// Une réflexion plus longue retarde la réponse : les délais d’attente s’allongent d’autant.
     var patience: Double {
         switch self {
