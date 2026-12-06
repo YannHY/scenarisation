@@ -43,7 +43,7 @@ enum SubscriptionCLIClient {
         return try ACPModelSelection(session: session).models
     }
 
-    static func generate(provider: AIProvider, model: String, system: String, prompt: String) async throws -> String {
+    static func generate(provider: AIProvider, model: String, effort: AIEffort = .low, system: String, prompt: String) async throws -> String {
         let connection = try ACPConnection(provider: provider)
         defer { connection.close() }
         let session = try await connection.openSession()
@@ -59,31 +59,31 @@ enum SubscriptionCLIClient {
             _ = try await connection.request("session/set_model", ["sessionId": connection.sessionID, "modelId": model])
         }
         // Antigravity réfléchit par défaut au niveau « high » : une dizaine de secondes même pour une
-        // réponse de quelques mots. Le niveau réduit, comme pour ChatGPT et Claude, raccourcit l’attente ;
-        // un outil qui le refuse garde simplement son réglage.
-        if let config = reasoningConfig(in: options) {
+        // réponse de quelques mots. Le niveau choisi dans les réglages, réduit par défaut, remplace le sien ;
+        // un outil qui ne le propose pas garde simplement son réglage.
+        if let config = reasoningConfig(in: options, value: effort.rawValue) {
             _ = try? await connection.request("session/set_config_option",
-                ["sessionId": connection.sessionID, "configId": config, "value": AIClient.reasoningEffort])
+                ["sessionId": connection.sessionID, "configId": config, "value": effort.rawValue])
         }
         // All conversation context travels in stdin, never command-line arguments.
         let input = "Consignes de l’application :\n" + system
             + "\nRéponds directement dans la conversation. N’utilise aucun outil, fichier, terminal, recherche ou sous-agent.\n\nDemande :\n" + prompt
         let result = try await connection.request("session/prompt", ["sessionId": connection.sessionID,
-            "prompt": [["type": "text", "text": input]]], timeout: 240)
+            "prompt": [["type": "text", "text": input]]], timeout: 240 * effort.patience)
         guard result["stopReason"] as? String == "end_turn", !connection.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ScenarioError.invalid("La réponse de \(provider.cliName) est incomplète. Vérifiez votre quota, puis réessayez.")
         }
         return connection.answer
     }
 
-    /// L’option de niveau de réflexion de la session, si elle propose le niveau réduit.
-    static func reasoningConfig(in options: [[String: Any]]) -> String? {
+    /// L’option de niveau de réflexion de la session, si elle propose le niveau demandé.
+    static func reasoningConfig(in options: [[String: Any]], value: String) -> String? {
         let option = options.first { option in
             [option["id"], option["category"]].compactMap { $0 as? String }
                 .contains { ["thought_level", "reasoning_effort", "effort"].contains($0) }
         }
         guard let option, let id = option["id"] as? String,
-              (option["options"] as? [[String: Any]] ?? []).contains(where: { $0["value"] as? String == AIClient.reasoningEffort }) else {
+              (option["options"] as? [[String: Any]] ?? []).contains(where: { $0["value"] as? String == value }) else {
             return nil
         }
         return id

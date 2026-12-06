@@ -88,30 +88,32 @@ enum ChatGPTAPI {
     /// Modèles qui ont refusé le réglage du raisonnement pendant cette session.
     private static var withoutReasoning = Set<String>()
 
-    static func response(model: String, system: String, prompt: String, token: String,
+    static func response(model: String, effort: AIEffort = .low, system: String, prompt: String, token: String,
                          sessionConfiguration: URLSessionConfiguration = .ephemeral) async throws -> String {
+        let patience = effort.patience
         guard !withoutReasoning.contains(model) else {
             return try await response(model: model, system: system, prompt: prompt, token: token, effort: nil,
-                sessionConfiguration: sessionConfiguration)
+                patience: patience, sessionConfiguration: sessionConfiguration)
         }
         do {
             return try await response(model: model, system: system, prompt: prompt, token: token,
-                effort: AIClient.reasoningEffort, sessionConfiguration: sessionConfiguration)
+                effort: effort.rawValue, patience: patience, sessionConfiguration: sessionConfiguration)
         } catch let error as OAuthServiceError where error.status == 400 {
             // Un modèle sans raisonnement réglable refuse ce paramètre : on réessaie sans lui, une fois.
             let text = try await response(model: model, system: system, prompt: prompt, token: token, effort: nil,
-                sessionConfiguration: sessionConfiguration)
+                patience: patience, sessionConfiguration: sessionConfiguration)
             withoutReasoning.insert(model)
             Logger(subsystem: "eu.scenarisation.mac", category: "assistant")
-                .notice("ChatGPT : le modèle \(model, privacy: .public) refuse l’effort de raisonnement réduit ; réglage par défaut conservé")
+                .notice("ChatGPT : le modèle \(model, privacy: .public) refuse l’effort de raisonnement \(effort.rawValue, privacy: .public) ; réglage par défaut conservé")
             return text
         }
     }
 
     private static func response(model: String, system: String, prompt: String, token: String, effort: String?,
-                                 sessionConfiguration: URLSessionConfiguration) async throws -> String {
+                                 patience: Double, sessionConfiguration: URLSessionConfiguration) async throws -> String {
         var request = URLRequest(url: URL(string: ChatGPTProtocol.resource + "/responses")!)
-        request.httpMethod = "POST"; request.timeoutInterval = 180
+        // Le flux peut rester muet pendant toute la réflexion : une réflexion plus longue attend davantage.
+        request.httpMethod = "POST"; request.timeoutInterval = 180 * patience
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("text/event-stream", forHTTPHeaderField: "Accept")

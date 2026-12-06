@@ -62,7 +62,8 @@ final class AISettingsStore: ObservableObject {
     private static func load(_ provider: AIProvider, defaults: UserDefaults) -> AIConfiguration {
         AIConfiguration(provider: provider.rawValue,
             endpoint: defaults.string(forKey: "ai.\(provider.rawValue).endpoint") ?? provider.defaultEndpoint,
-            model: defaults.string(forKey: "ai.\(provider.rawValue).model") ?? "")
+            model: defaults.string(forKey: "ai.\(provider.rawValue).model") ?? "",
+            effort: AIEffort(rawValue: defaults.string(forKey: "ai.\(provider.rawValue).effort") ?? "") ?? .low)
     }
 
     private static func loadModels(_ configuration: AIConfiguration, defaults: UserDefaults) -> [AIModel] {
@@ -113,6 +114,12 @@ final class AISettingsStore: ObservableObject {
         update(endpoint: configuration.endpoint, model: model.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    func selectEffort(_ effort: AIEffort) {
+        guard effort != configuration.effort else { return }
+        defaults.set(effort.rawValue, forKey: "ai.\(configuration.provider).effort")
+        configuration.effort = effort
+    }
+
     func resetModels() {
         models = []; defaults.removeObject(forKey: "ai.\(configuration.provider).models")
         defaults.removeObject(forKey: "ai.\(configuration.provider).models.account"); selectModel("")
@@ -151,7 +158,7 @@ final class AISettingsStore: ObservableObject {
         let provider = configuration.provider
         defaults.set(endpoint, forKey: "ai.\(provider).endpoint")
         defaults.set(model, forKey: "ai.\(provider).model")
-        configuration = AIConfiguration(provider: provider, endpoint: endpoint, model: model)
+        configuration = AIConfiguration(provider: provider, endpoint: endpoint, model: model, effort: configuration.effort)
     }
 }
 

@@ -24,6 +24,8 @@ enum AIProvider: String, CaseIterable, Identifiable {
     var isAccountConnection: Bool { self == .chatgpt || self == .claude || usesACP }
     var cliName: String { self == .antigravity ? "Antigravity CLI" : "Grok Build" }
     var requiresKey: Bool { [.openai, .mistral, .anthropic, .gemini].contains(self) }
+    /// Services dont l’app règle l’effort de réflexion. Les clés API gardent le réglage de chaque modèle.
+    var supportsEffort: Bool { isAccountConnection }
     var defaultEndpoint: String {
         switch self {
         case .ollama: "http://127.0.0.1:11434"
@@ -57,10 +59,33 @@ enum AIProvider: String, CaseIterable, Identifiable {
     }
 }
 
+/// Effort de réflexion demandé au modèle. Un scénario est une tâche structurée : le niveau réduit, réglage
+/// par défaut, répond nettement plus vite, sans perte mesurée. Un niveau plus élevé reste un choix de l’enseignant.
+enum AIEffort: String, CaseIterable, Identifiable, Sendable {
+    case low, medium, high
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .low: "Réduit (plus rapide)"
+        case .medium: "Moyen"
+        case .high: "Élevé (plus lent)"
+        }
+    }
+    /// Une réflexion plus longue retarde la réponse : les délais d’attente s’allongent d’autant.
+    var patience: Double {
+        switch self {
+        case .low: 1
+        case .medium: 1.5
+        case .high: 2
+        }
+    }
+}
+
 struct AIConfiguration: Equatable, Sendable {
     let provider: String
     let endpoint: String
     let model: String
+    var effort: AIEffort = .low
 
     var service: AIProvider { AIProvider(rawValue: provider) ?? .compatible }
     var usesOllama: Bool { service == .ollama }
@@ -239,22 +264,20 @@ struct AIClient {
         }
     }
 
-    /// Effort de raisonnement demandé aux connexions ChatGPT et Claude. Un scénario est une tâche
-    /// structurée : le raisonnement par défaut des modèles allonge nettement l’attente sans gain net.
-    static let reasoningEffort = "low"
-
     static func generate(system: String, user: String, configuration: AIConfiguration, key: String,
                          sessionConfiguration: URLSessionConfiguration = .ephemeral) async throws -> String {
         if configuration.service.usesACP {
-            return try await SubscriptionCLIClient.generate(provider: configuration.service, model: configuration.model, system: system, prompt: user)
+            return try await SubscriptionCLIClient.generate(provider: configuration.service, model: configuration.model,
+                effort: configuration.effort, system: system, prompt: user)
         }
         if configuration.service == .chatgpt {
             _ = try configuration.requestURL()
-            return try await ChatGPTAPI.response(model: configuration.model, system: system, prompt: user,
-                token: key, sessionConfiguration: sessionConfiguration)
+            return try await ChatGPTAPI.response(model: configuration.model, effort: configuration.effort, system: system,
+                prompt: user, token: key, sessionConfiguration: sessionConfiguration)
         }
         if configuration.service == .claude {
-            return try await ClaudeCodeClient.generate(model: configuration.model, system: system, prompt: user)
+            return try await ClaudeCodeClient.generate(model: configuration.model, effort: configuration.effort,
+                system: system, prompt: user)
         }
         var request = URLRequest(url: try configuration.requestURL())
         request.httpMethod = "POST"

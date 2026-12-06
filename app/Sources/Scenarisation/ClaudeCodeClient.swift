@@ -162,12 +162,13 @@ enum ClaudeCodeClient {
         return supported
     }
 
-    static func generate(model: String, system: String, prompt: String) async throws -> String {
+    static func generate(model: String, effort: AIEffort = .low, system: String, prompt: String) async throws -> String {
         guard try await account() != nil else { throw ScenarioError.invalid("Connectez votre compte Claude dans les réglages de l’assistant.") }
         let executable = try executable()
-        let effort = await supportsEffort(executable) ? AIClient.reasoningEffort : nil
+        let level = await supportsEffort(executable) ? effort.rawValue : nil
         let result = try await NativeProcessRun.run(executable: executable,
-            arguments: generationArguments(model: model, system: system, effort: effort), input: Data(prompt.utf8))
+            arguments: generationArguments(model: model, system: system, effort: level), input: Data(prompt.utf8),
+            timeout: 180 * effort.patience)
         return try response(from: result)
     }
     static func response(from result: NativeProcessResult) throws -> String {

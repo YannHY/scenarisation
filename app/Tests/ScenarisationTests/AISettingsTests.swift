@@ -55,6 +55,23 @@ struct AISettingsTests {
         }
     }
 
+    @Test func reasoningEffortIsReducedByDefaultAndRememberedForEachService() async throws {
+        try await withSettings { settings, defaults in
+            settings.selectProvider(.chatgpt)
+            #expect(settings.configuration.effort == .low)
+            settings.selectEffort(.high)
+            settings.selectModel("account-model")
+            #expect(settings.configuration.effort == .high)
+            settings.selectProvider(.claude)
+            #expect(settings.configuration.effort == .low)
+            settings.selectEffort(.medium)
+            settings.selectProvider(.chatgpt)
+            #expect(settings.configuration.effort == .high && settings.configuration.model == "account-model")
+            #expect(AISettingsStore(defaults: defaults).configuration.effort == .high)
+            #expect(!AIProvider.openai.supportsEffort && AIProvider.chatgpt.supportsEffort && AIProvider.antigravity.supportsEffort)
+        }
+    }
+
     @Test func creationRestoresASavedAccountEvenWhenTheSelectedServiceIsNotConfigured() async throws {
         try await withSettings { settings, _ in
             settings.selectProvider(.chatgpt); settings.selectModel("account-model")

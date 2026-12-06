@@ -4,7 +4,7 @@ import Testing
 
 /// Mesure réelle, sur demande seulement : elle consomme le quota du compte connecté.
 /// SCENARISATION_AI_BENCHMARK=sonnet (Claude Code) ou antigravity:<modèle>, grok:<modèle> (outil officiel, ACP)
-/// [SCENARISATION_AI_BENCHMARK_RUNS=3] [SCENARISATION_AI_BENCHMARK_REQUEST=seance|sequence|question] swift test --filter AssistantBenchmarkTests
+/// [SCENARISATION_AI_BENCHMARK_RUNS=3] [SCENARISATION_AI_BENCHMARK_EFFORT=low,medium,high] [SCENARISATION_AI_BENCHMARK_REQUEST=seance|sequence|question] swift test --filter AssistantBenchmarkTests
 /// SCENARISATION_AI_BENCHMARK_DIR=<dossier existant> y enregistre chaque réponse brute du modèle.
 /// SCENARISATION_AI_BENCHMARK_PLANS=0 demande la proposition en une seule réponse, sans plan rédigé en parallèle.
 @Suite("Mesure réelle de l’assistant", .serialized,
@@ -46,18 +46,21 @@ struct AssistantBenchmarkTests {
         }
     }
 
-    @Test(arguments: [nil, AIClient.reasoningEffort] as [String?])
-    func creation(effort: String?) async throws {
+    /// SCENARISATION_AI_BENCHMARK_EFFORT=low,medium,high compare les niveaux d’effort (réduit seulement par défaut).
+    static let efforts = Set((ProcessInfo.processInfo.environment["SCENARISATION_AI_BENCHMARK_EFFORT"] ?? "low")
+        .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) })
+
+    @Test(arguments: AIEffort.allCases)
+    func creation(effort: AIEffort) async throws {
         let target = try #require(Self.target)
-        // L’effort ne se règle que pour Claude Code : une seule série pour les autres services.
-        guard target.provider == .claude || effort == nil else { return }
+        guard Self.efforts.contains(effort.rawValue) else { return }
         let runs = Int(ProcessInfo.processInfo.environment["SCENARISATION_AI_BENCHMARK_RUNS"] ?? "") ?? 1
         for run in 1...max(1, runs) {
             do { try await measure(target, effort: effort, run: run) } catch { Issue.record(error) }
         }
     }
 
-    private func measure(_ target: (provider: AIProvider, model: String), effort: String?, run: Int) async throws {
+    private func measure(_ target: (provider: AIProvider, model: String), effort: AIEffort, run: Int) async throws {
         let kind = ProcessInfo.processInfo.environment["SCENARISATION_AI_BENCHMARK_REQUEST"] ?? "seance"
         let request = try #require(Self.requests[kind])
         let clock = ContinuousClock(), start = clock.now
@@ -72,11 +75,12 @@ struct AssistantBenchmarkTests {
                 let text: String
                 if target.provider == .claude {
                     let result = try await NativeProcessRun.run(executable: ClaudeCodeClient.executable(),
-                        arguments: ClaudeCodeClient.generationArguments(model: target.model, system: system, effort: effort),
+                        arguments: ClaudeCodeClient.generationArguments(model: target.model, system: system, effort: effort.rawValue),
                         input: Data(user.utf8), timeout: 600)
                     text = try ClaudeCodeClient.response(from: result)
                 } else {
-                    text = try await SubscriptionCLIClient.generate(provider: target.provider, model: target.model, system: system, prompt: user)
+                    text = try await SubscriptionCLIClient.generate(provider: target.provider, model: target.model,
+                        effort: effort, system: system, prompt: user)
                 }
                 generated += text.utf8.count
                 // Suivi : ce que le modèle a demandé et les erreurs que l’app lui a renvoyées.
@@ -87,7 +91,7 @@ struct AssistantBenchmarkTests {
                 let nature = answer["kind"]?.string ?? (answer["activities"] != nil ? "moment" : "illisible")
                 print("[mesure]   requête \(number) : \(Self.seconds(sent.duration(to: clock.now))), \(text.utf8.count) octets, \(nature) \(tools.joined(separator: ", "))")
                 if let directory = ProcessInfo.processInfo.environment["SCENARISATION_AI_BENCHMARK_DIR"] {
-                    try? text.write(toFile: directory + "/\(target.provider.rawValue)-\(kind)-\(effort ?? "defaut")-\(run)-\(number).txt",
+                    try? text.write(toFile: directory + "/\(target.provider.rawValue)-\(kind)-\(effort.rawValue)-\(run)-\(number).txt",
                         atomically: true, encoding: .utf8)
                 }
                 return text
@@ -96,7 +100,7 @@ struct AssistantBenchmarkTests {
             print("[mesure] échec après \(requests) requête(s) et \(Self.seconds(start.duration(to: clock.now))) : \(error.localizedDescription)")
             throw error
         }
-        let label = target.provider == .claude ? "effort \(effort ?? "par défaut")" : "réflexion \(AIClient.reasoningEffort) si proposée"
+        let label = "effort \(effort.rawValue)"
         guard let proposal = reply.proposal else {
             print("[mesure] \(target.provider.rawValue) \(target.model), \(kind), \(label) : \(Self.seconds(start.duration(to: clock.now))), \(requests) requête(s), message de \(reply.message.count) caractères sans proposition")
             return

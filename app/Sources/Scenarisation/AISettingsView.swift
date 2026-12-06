@@ -250,6 +250,11 @@ struct AIAccountSettingsPanel: View {
                     Text("Choisir un modèle…").tag("")
                     ForEach(settings.models) { Text($0.label).tag($0.id) }
                 }.disabled(accounts.busy)
+                if service.supportsEffort {
+                    Picker("Effort de réflexion", selection: Binding(get: { settings.configuration.effort }, set: { settings.selectEffort($0) })) {
+                        ForEach(AIEffort.allCases) { Text($0.label).tag($0) }
+                    }.disabled(accounts.busy)
+                }
             }
             HStack(spacing: 10) {
                 if accounts.busy {
@@ -282,11 +287,15 @@ struct AIAccountSettingsPanel: View {
         } header: {
             Text("Compte et modèle")
         } footer: {
-            Text(service.usesACP
+            Text((service.usesACP
                  ? "Installez \(service.cliName), puis connectez votre compte dans le navigateur. Les droits et quotas de votre abonnement s’appliquent."
                  : service == .chatgpt
                  ? "La connexion s’ouvre dans votre navigateur. L’accès à l’abonnement dépend de votre compte et de votre autorisation."
                  : "Une version récente de Claude Code est nécessaire. L’application ne lit ni ne conserve ses jetons.")
+                 + (ready && !settings.models.isEmpty && service.supportsEffort
+                    ? " L’effort réduit répond le plus vite. Un effort plus élevé laisse le modèle réfléchir plus longtemps avant d’écrire\u{00A0}: "
+                      + "utile pour une demande complexe, il allonge l’attente et consomme davantage votre quota."
+                    : ""))
         }
         Section {
             Text("Votre scénario est transmis au service choisi lorsque vous sollicitez l’assistant.")

@@ -300,11 +300,16 @@ struct OAuthTransportTests {
             return (200, "text/event-stream", Data("data: {\"type\":\"response.output_text.delta\",\"delta\":\"OK\"}\n\ndata: {\"type\":\"response.completed\"}\n\n".utf8))
         }
         defer { OAuthMockProtocol.handler = nil }
-        func ask(_ model: String) async throws -> String {
-            try await ChatGPTAPI.response(model: model, system: "", prompt: "", token: "test-access", sessionConfiguration: configuration())
+        func ask(_ model: String, effort: AIEffort = .low) async throws -> String {
+            try await ChatGPTAPI.response(model: model, effort: effort, system: "", prompt: "", token: "test-access",
+                sessionConfiguration: configuration())
         }
         #expect(try await ask("avec-raisonnement") == "OK")
-        #expect(bodies.count == 1 && (bodies[0]["reasoning"] as? [String: Any])?["effort"] as? String == AIClient.reasoningEffort)
+        #expect(bodies.count == 1 && (bodies[0]["reasoning"] as? [String: Any])?["effort"] as? String == "low")
+        // L’effort choisi dans les réglages remplace le niveau réduit.
+        bodies = []
+        #expect(try await ask("avec-raisonnement", effort: .high) == "OK")
+        #expect(bodies.count == 1 && (bodies[0]["reasoning"] as? [String: Any])?["effort"] as? String == "high")
         bodies = []
         #expect(try await ask("sans-raisonnement") == "OK")
         #expect(bodies.count == 2 && bodies[0]["reasoning"] != nil && bodies[1]["reasoning"] == nil)
@@ -546,8 +551,8 @@ struct AccountAdapterTests {
     }
     @Test func claudeProcessAsksForTheReducedEffortOnlyWhenClaudeCodeSupportsIt() async throws {
         #expect(!ClaudeCodeClient.generationArguments(model: "sonnet", system: "").contains("--effort"))
-        let args = ClaudeCodeClient.generationArguments(model: "sonnet", system: "", effort: AIClient.reasoningEffort)
-        #expect(Array(args.suffix(2)) == ["--effort", AIClient.reasoningEffort])
+        let args = ClaudeCodeClient.generationArguments(model: "sonnet", system: "", effort: AIEffort.low.rawValue)
+        #expect(Array(args.suffix(2)) == ["--effort", "low"])
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("claude-effort-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }

@@ -54,13 +54,15 @@ struct SubscriptionCLITests {
         #expect(settings.configuration.service == .antigravity)
     }
 
-    @Test func reducedThoughtLevelIsChosenOnlyWhenOffered() {
-        let levels: [[String: Any]] = ["low", "medium", "high"].map { ["value": $0, "name": $0] }
+    @Test func chosenThoughtLevelIsSetOnlyWhenOffered() {
+        let levels: [[String: Any]] = ["low", "medium", "high", "xhigh"].map { ["value": $0, "name": $0] }
         let options: [[String: Any]] = [["id": "model", "category": "model", "options": [["value": "example"]]],
             ["id": "thought_level", "category": "thought_level", "currentValue": "high", "options": levels]]
-        #expect(SubscriptionCLIClient.reasoningConfig(in: options) == "thought_level")
-        #expect(SubscriptionCLIClient.reasoningConfig(in: [["id": "thought_level", "options": [["value": "high"]]]]) == nil)
-        #expect(SubscriptionCLIClient.reasoningConfig(in: [options[0]]) == nil)
+        for effort in AIEffort.allCases {
+            #expect(SubscriptionCLIClient.reasoningConfig(in: options, value: effort.rawValue) == "thought_level")
+        }
+        #expect(SubscriptionCLIClient.reasoningConfig(in: [["id": "thought_level", "options": [["value": "high"]]]], value: "low") == nil)
+        #expect(SubscriptionCLIClient.reasoningConfig(in: [options[0]], value: "low") == nil)
     }
 
     // A real subprocess tests framing, authentication choice, callbacks and termination.

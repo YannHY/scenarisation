@@ -16,12 +16,12 @@ enum ClaudeCodeClient {
     static func executable() throws -> URL { throw unavailable }
     static func account() async throws -> ClaudeCodeAccount? { nil }
     static func signIn() async throws -> ClaudeCodeAccount { throw unavailable }
-    static func generate(model: String, system: String, prompt: String) async throws -> String { throw unavailable }
+    static func generate(model: String, effort: AIEffort = .low, system: String, prompt: String) async throws -> String { throw unavailable }
 }
 
 @MainActor
 enum SubscriptionCLIClient {
     static func executable(provider: AIProvider) throws -> URL { throw unavailable }
     static func models(provider: AIProvider, signIn: Bool = false) async throws -> [AIModel] { throw unavailable }
-    static func generate(provider: AIProvider, model: String, system: String, prompt: String) async throws -> String { throw unavailable }
+    static func generate(provider: AIProvider, model: String, effort: AIEffort = .low, system: String, prompt: String) async throws -> String { throw unavailable }
 }
