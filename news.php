@@ -43,8 +43,8 @@ app_start_session();
                 data-site-i18n-en="Organise your scenarios, give your activities a title"
                 data-site-i18n-fr="Classez vos scénarios, donnez un titre à vos activités">Classez vos scénarios, donnez un titre à vos activités</h2>
             <p class="updates-summary"
-               data-site-i18n-en="On the site, in the Mac app (0.4.15) and in the iPad app (0.4.6), scenarios can be sorted into folders, tagged and marked as favourites, and each activity can have a title. The apps are also available in English, and the Mac app becomes smoother."
-               data-site-i18n-fr="Sur le site, dans l’app Mac (0.4.15) et dans l’app iPad (0.4.6), les scénarios se rangent dans des dossiers, reçoivent des étiquettes et se marquent en favoris, et chaque activité peut recevoir un titre. Les apps existent aussi en anglais, et l’app Mac devient plus fluide.">Sur le site, dans l’app Mac (0.4.15) et dans l’app iPad (0.4.6), les scénarios se rangent dans des dossiers, reçoivent des étiquettes et se marquent en favoris, et chaque activité peut recevoir un titre. Les apps existent aussi en anglais, et l’app Mac devient plus fluide.</p>
+               data-site-i18n-en="On the site, in the Mac app (0.4.15) and in the iPad app (0.4.6), scenarios can be sorted into folders, tagged and marked as favourites, and each activity can have a title. The apps are also available in English."
+               data-site-i18n-fr="Sur le site, dans l’app Mac (0.4.15) et dans l’app iPad (0.4.6), les scénarios se rangent dans des dossiers, reçoivent des étiquettes et se marquent en favoris, et chaque activité peut recevoir un titre. Les apps existent aussi en anglais.">Sur le site, dans l’app Mac (0.4.15) et dans l’app iPad (0.4.6), les scénarios se rangent dans des dossiers, reçoivent des étiquettes et se marquent en favoris, et chaque activité peut recevoir un titre. Les apps existent aussi en anglais.</p>
             <div class="updates-list">
                 <article class="updates-item">
                     <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-folder-open"></i></span>
@@ -76,14 +76,6 @@ app_start_session();
                         <h3 data-site-i18n-en="The apps in English" data-site-i18n-fr="Les apps en anglais">Les apps en anglais</h3>
                         <p data-site-i18n-en="When your Mac or iPad is set to English, the apps display their interface and their help in English. Otherwise, they stay in French."
                            data-site-i18n-fr="Lorsque votre Mac ou votre iPad est réglé en anglais, les apps affichent leur interface et leur aide en anglais. Sinon, elles restent en français.">Lorsque votre Mac ou votre iPad est réglé en anglais, les apps affichent leur interface et leur aide en anglais. Sinon, elles restent en français.</p>
-                    </div>
-                </article>
-                <article class="updates-item">
-                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-gauge-high"></i></span>
-                    <div>
-                        <h3 data-site-i18n-en="A smoother Mac app" data-site-i18n-fr="Une app Mac plus fluide">Une app Mac plus fluide</h3>
-                        <p data-site-i18n-en="Typing stays smooth, even in a long scenario: only the card you edit is redrawn, instead of the whole board. In a 36-activity scenario, each edit takes about half as long as before. The library of scenarios also opens faster, and the Account icon in the toolbar shows whether you are signed in and synced."
-                           data-site-i18n-fr="La saisie reste fluide, même dans un long scénario&nbsp;: seule la carte modifiée se redessine, au lieu du tableau entier. Dans un scénario de 36&nbsp;activités, chaque modification prend environ deux fois moins de temps qu’auparavant. La bibliothèque des scénarios s’affiche aussi plus vite, et l’icône Compte de la barre d’outils indique si vous êtes connecté et synchronisé.">La saisie reste fluide, même dans un long scénario&nbsp;: seule la carte modifiée se redessine, au lieu du tableau entier. Dans un scénario de 36&nbsp;activités, chaque modification prend environ deux fois moins de temps qu’auparavant. La bibliothèque des scénarios s’affiche aussi plus vite, et l’icône Compte de la barre d’outils indique si vous êtes connecté et synchronisé.</p>
                     </div>
                 </article>
                 <article class="updates-item">
