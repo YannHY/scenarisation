@@ -34,7 +34,10 @@ $minimumIPadOS = '26';
 <?php render_site_nav('mac-app'); ?>
 <main class="mac-shell">
     <header class="mac-hero">
-        <img class="mac-icon" src="assets/scenarisation-mac-icon.png?v=20261129" alt="" width="160" height="160">
+        <span class="mac-icon-set">
+            <img class="mac-icon mac-icon-light" src="assets/scenarisation-mac-icon.png?v=20261129" alt="" width="160" height="160">
+            <img class="mac-icon mac-icon-dark" src="assets/scenarisation-mac-icon-dark.png?v=20261209" alt="" width="160" height="160">
+        </span>
         <p class="mac-kicker" data-site-i18n-en="Scénarisation for Mac and iPad" data-site-i18n-fr="Scénarisation pour Mac et iPad">Scénarisation pour Mac et iPad</p>
         <h1 class="mac-title">
             <span data-site-i18n-en="Design your scenarios," data-site-i18n-fr="Concevez vos scénarios,">Concevez vos scénarios,</span>
@@ -627,7 +630,10 @@ $minimumIPadOS = '26';
     </section>
 
     <section class="mac-final" aria-labelledby="mac-final-title">
-        <img class="mac-final-icon" src="assets/scenarisation-mac-icon.png?v=20261129" alt="" width="96" height="96" loading="lazy">
+        <span class="mac-icon-set">
+            <img class="mac-final-icon mac-icon-light" src="assets/scenarisation-mac-icon.png?v=20261129" alt="" width="96" height="96" loading="lazy">
+            <img class="mac-final-icon mac-icon-dark" src="assets/scenarisation-mac-icon-dark.png?v=20261209" alt="" width="96" height="96" loading="lazy">
+        </span>
         <div class="mac-final-text">
             <h2 id="mac-final-title" data-site-i18n-en="Scénarisation for Mac and iPad" data-site-i18n-fr="Scénarisation pour Mac et iPad">Scénarisation pour Mac et iPad</h2>
             <p data-site-i18n-en="Mac: version <?= h($macVersion) ?> · macOS <?= h($minimumMacOS) ?> or later · Apple silicon. iPad: iPadOS <?= h($minimumIPadOS) ?> or later · beta."

@@ -38,11 +38,12 @@
 }
 
 :root[data-theme="dark"] {
-  --r-field-border: transparent;
+  /* Comme en clair, un bord léger détache les champs de la carte qui les porte. */
+  --r-field-border: rgba(255, 255, 255, 0.09);
   --r-canvas: #141412;
   --r-surface: #1f1e1b;
-  --r-field: #2a2925;
-  --r-field-hover: #312f2b;
+  --r-field: #2c2b27;
+  --r-field-hover: #33322d;
   --r-fill: rgba(255, 255, 255, 0.07);
   --r-fill-hover: rgba(255, 255, 255, 0.11);
   --r-fill-active: rgba(255, 255, 255, 0.15);
@@ -1008,8 +1009,9 @@ html:root body .import-section-title {
   transform: scale(0.985);
 }
 
-/* Dans le profil, l’action n’occupe plus toute la largeur de la colonne. */
-:root .profile-page .account-form button {
+/* Dans le profil et l’administration, l’action n’occupe plus toute la largeur de la colonne. */
+:root .profile-page .account-form button,
+:root .admin-page .account-form button {
   align-self: flex-start;
 }
 
@@ -1648,6 +1650,13 @@ html:root body .import-section-title {
 
 /* Panneaux génériques : fond neutre au lieu du blanc bleuté. */
 :root .panel {
+  border-color: var(--r-line);
+  background: var(--r-surface);
+}
+
+/* Administration en sombre : carte unie, comme les autres surfaces, au lieu du dégradé brun
+   dont le haut se confondait avec les champs. */
+:root[data-theme="dark"] body.admin-page .account-card {
   border-color: var(--r-line);
   background: var(--r-surface);
 }

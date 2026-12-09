@@ -92,6 +92,22 @@ body.mac-app-page .site-breadcrumb,
   filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.6));
 }
 
+/* Icône claire ou sombre selon le thème du site, comme l’icône de l’app sur macOS et iPadOS.
+   Le conteneur reste un seul enfant de l’en-tête, pour ne pas décaler les délais d’animation. */
+.mac-icon-set {
+  display: block;
+  line-height: 0;
+}
+
+.mac-icon-dark,
+[data-theme="dark"] .mac-icon-light {
+  display: none;
+}
+
+[data-theme="dark"] .mac-icon-dark {
+  display: inline-block;
+}
+
 .mac-kicker {
   margin: 0 0 12px;
   color: var(--heading-ink);
