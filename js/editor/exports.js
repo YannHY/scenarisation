@@ -296,6 +296,7 @@ function buildStudentInstructionsData(sessionIds = null) {
       title: session.title || `Séance ${sessionIndex + 1}`,
       activities: session.activities.map((activity, activityIndex) => ({
         number: `${sessionIndex + 1}.${activityIndex + 1}`,
+        title: String(activity.title || "").trim(),
         instructions: activity.instructions || ""
       }))
     }))
@@ -309,7 +310,7 @@ function buildStudentMarkdownExport(sessionIds = null) {
     lines.push(`## ${session.number}. ${session.title}`);
     lines.push("");
     session.activities.forEach((activity) => {
-      lines.push(`### Activité ${activity.number}`);
+      lines.push(activity.title ? `### Activité ${activity.number} — ${activity.title}` : `### Activité ${activity.number}`);
       lines.push(activity.instructions || "-");
       lines.push("");
     });
@@ -392,6 +393,7 @@ function buildMarkdownExport(scope = "full", sessionIds = null) {
     lines.push("");
     session.activities.forEach((activity, activityIndex) => {
       lines.push(`### ${sessionIndex + 1}.${activityIndex + 1} ${labelForType(activity.type)}`);
+      if (activity.title) lines.push(`- Titre: ${activity.title}`);
       lines.push(`- Durée: ${activity.duration} min`);
       lines.push(`- Groupe: ${labelForGroupMode(activity.groupMode)}`);
       lines.push(`- Enseignement: ${labelForTeachingMode(activity.teachingMode)}`);
@@ -422,7 +424,7 @@ function buildStudentHtmlExportDocument(sessionIds = null) {
       const activities = session.activities
         .map((activity) => `
           <li>
-            <h3>Activité ${escapeHtml(activity.number)}</h3>
+            <h3>Activité ${escapeHtml(activity.number)}${activity.title ? ` — ${escapeHtml(activity.title)}` : ""}</h3>
             <div class="instructions">${htmlContent(activity.instructions || "-")}</div>
           </li>`)
         .join("");
@@ -467,6 +469,7 @@ function buildHtmlExportDocument(scope = "full", sessionIds = null) {
           (activity, activityIndex) => `
           <li>
             <h4>${sessionIndex + 1}.${activityIndex + 1} ${escapeHtml(labelForType(activity.type))}</h4>
+            ${activity.title ? `<p><strong>Titre:</strong> ${escapeHtml(activity.title)}</p>` : ""}
             <p><strong>Durée:</strong> ${escapeHtml(activity.duration)} min</p>
             <p><strong>Groupe:</strong> ${escapeHtml(labelForGroupMode(activity.groupMode))}</p>
             <p><strong>Enseignement:</strong> ${escapeHtml(labelForTeachingMode(activity.teachingMode))}</p>
@@ -938,7 +941,7 @@ function buildStudentWordBody(sessionIds = null) {
   studentExport.sessions.forEach((session) => {
     body.push(wordParagraph(`${session.number}. ${session.title}`, "Heading2"));
     session.activities.forEach((activity) => {
-      body.push(wordParagraph(`Activité ${activity.number}`, "Heading3"));
+      body.push(wordParagraph(activity.title ? `Activité ${activity.number} — ${activity.title}` : `Activité ${activity.number}`, "Heading3"));
       body.push(wordMarkdownBlocks(activity.instructions || "-", { style: "BodyText" }));
       body.push(wordSpacer(90));
     });
@@ -1022,6 +1025,7 @@ function buildFullWordBody(sessionIds = null) {
       }
       body.push(wordParagraph(`${sessionIndex + 1}.${activityIndex + 1} ${labelForType(activity.type)}`, "Heading3"));
       body.push(wordFieldTable([
+        ...(activity.title ? [["Titre", activity.title]] : []),
         ["Durée", `${activity.duration} min`],
         ["Groupe", labelForGroupMode(activity.groupMode)],
         ["Enseignement", labelForTeachingMode(activity.teachingMode)],
@@ -1137,7 +1141,7 @@ function buildStudentSpreadsheetRows(sessionIds = null) {
   const studentExport = buildStudentInstructionsData(sessionIds);
   studentExport.sessions.forEach((session) => {
     if (!session.activities.length) {
-      rows.push([studentExport.title, session.number, session.title, "", ""]);
+      rows.push([studentExport.title, session.number, session.title, "", "", ""]);
       return;
     }
     session.activities.forEach((activity) => {
@@ -1146,6 +1150,7 @@ function buildStudentSpreadsheetRows(sessionIds = null) {
         session.number,
         session.title,
         activity.number,
+        activity.title,
         activity.instructions
       ]);
     });
@@ -1174,6 +1179,7 @@ function buildSpreadsheetRows(scope = "full", sessionIds = null) {
           session.objectives || "",
           session.intentions || "",
           session.notes || "",
+          "",
           "",
           "",
           "",
@@ -1216,6 +1222,7 @@ function buildSpreadsheetRows(scope = "full", sessionIds = null) {
           session.intentions || "",
           session.notes || "",
           activityIndex + 1,
+          activity.title || "",
           labelForType(activity.type),
           activity.duration,
           labelForGroupMode(activity.groupMode),
@@ -1263,6 +1270,7 @@ const SPREADSHEET_COLUMNS = [
   { key: "session_intentions", label: "Choix pédagogiques de la séance", width: 34 },
   { key: "session_notes", label: "Notes de la séance", width: 24 },
   { key: "activity_index", label: "N° d'activité", width: 12 },
+  { key: "activity_title", label: "Titre de l'activité", width: 26 },
   { key: "learning_type", label: "Type d'apprentissage", width: 18 },
   { key: "duration_minutes", label: "Durée (minutes)", width: 16 },
   { key: "group_size", label: "Organisation du groupe", width: 18 },
@@ -1297,6 +1305,7 @@ const STUDENT_SPREADSHEET_COLUMNS = [
   { key: "session_index", label: "N° de séance", width: 12 },
   { key: "session_title", label: "Titre de la séance", width: 24 },
   { key: "activity_index", label: "N° d’activité", width: 12 },
+  { key: "activity_title", label: "Titre de l’activité", width: 28 },
   { key: "activity_instructions", label: "Consignes pour les élèves", width: 60 }
 ];
 

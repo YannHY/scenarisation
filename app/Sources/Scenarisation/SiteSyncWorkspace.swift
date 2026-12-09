@@ -5,18 +5,21 @@ import Combine
 final class SiteSyncWorkspace: ObservableObject {
     let account: SiteSyncAccount
     let service: any SiteSyncService
+    let organization: OrganizationStore
     private let disk: SiteSyncDisk?
     @Published private(set) var records: [SiteSyncRecord]
     @Published private(set) var remoteDesigns: [SiteDesignSummary] = []
     @Published private(set) var syncing: Set<UUID> = []
     @Published private(set) var refreshing = false
     private var queuedAutomatic: Set<UUID> = []
+    private var scheduledOrganizationSync: Task<Void, Never>?
     /// Appelé quand un scénario supprimé sur le site vient d’être retiré de ce Mac,
     /// pour fermer sa fenêtre et retirer le fichier correspondant.
     var onRemovedFromSite: ((SyncDocumentIdentity, URL?) -> Void)?
 
-    init(account: SiteSyncAccount, service: any SiteSyncService, disk: SiteSyncDisk? = nil) throws {
-        self.account = account; self.service = service; self.disk = disk
+    init(account: SiteSyncAccount, service: any SiteSyncService, disk: SiteSyncDisk? = nil,
+         organization: OrganizationStore = .shared) throws {
+        self.account = account; self.service = service; self.disk = disk; self.organization = organization
         records = try disk?.read(account) ?? []
     }
 
@@ -58,10 +61,31 @@ final class SiteSyncWorkspace: ObservableObject {
     func refresh() async throws {
         guard !refreshing else { return }
         refreshing = true; defer { refreshing = false }
-        let designs = try await service.list()
+        let payload = try await service.listWithFolders()
         try Task.checkCancellation()
-        remoteDesigns = designs
-        await forgetScenariosDeletedOnSite(listed: Set(designs.map(\.id)))
+        remoteDesigns = payload.items
+        for record in records {
+            if let remoteID = record.remoteID {
+                organization.promoteKey(
+                    from: OrganizationStore.syncKey(accountKey: account.key, id: record.id),
+                    to: OrganizationStore.remoteKey(accountKey: account.key, remoteID: remoteID)
+                )
+            }
+        }
+        if let folders = payload.folders {
+            await organization.synchronize(accountKey: account.key, items: payload.items, remoteFolders: folders, service: service)
+        }
+        await forgetScenariosDeletedOnSite(listed: Set(payload.items.map(\.id)))
+    }
+
+    /// Programme une synchronisation du classement après une modification locale (dossiers, favoris, étiquettes).
+    func scheduleOrganizationSync() {
+        scheduledOrganizationSync?.cancel()
+        scheduledOrganizationSync = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1200))
+            guard !Task.isCancelled, let self else { return }
+            try? await self.refresh()
+        }
     }
 
     /// Les scénarios absents de la liste du compte sont relus un par un : seule une réponse
@@ -157,6 +181,11 @@ final class SiteSyncWorkspace: ObservableObject {
                     $0.base = remote.document; $0.lastSyncedAt = Date()
                     if remote.document != sent && $0.local != remote.document { $0.remoteConflict = remote }
                 }
+                organization.promoteKey(
+                    from: OrganizationStore.syncKey(accountKey: account.key, id: id),
+                    to: OrganizationStore.remoteKey(accountKey: account.key, remoteID: remote.id)
+                )
+                scheduleOrganizationSync()
             }
         } catch SiteSyncError.conflict {
             guard let remoteID = record(id)?.remoteID else { throw SiteSyncError.invalidResponse }
@@ -273,7 +302,7 @@ final class SiteSyncWorkspace: ObservableObject {
             throw SiteSyncError.invalidResponse
         }
         var copy = original.local
-        copy.meta["name"] = .string((copy.name.isEmpty ? "Sans titre" : copy.name) + " — copie \(Platform.deviceName)")
+        copy.meta["name"] = .string((copy.name.isEmpty ? L10n.tr("Sans titre") : copy.name) + L10n.fmt(" — copie %@", Platform.deviceName))
         let duplicate = SiteSyncRecord(id: UUID(), local: copy)
         var next = records
         let index = next.firstIndex { $0.id == id }!

@@ -275,11 +275,11 @@ struct ScenarioBoard: View {
     /// pour que la bascule apparaisse sans attendre.
     @State private var settledLayout: String?
     @Environment(\.scenarioReadOnly) private var readOnly
-    private var hideIntentions: Bool { scenario.fields["intentionsCollapsed"] == .bool(true) }
+    private var hideDetails: Bool { scenario.fields["intentionsCollapsed"] == .bool(true) }
     private var grid: Bool { layout == "grid" }
     private var columns: Bool { layout != "list" && !grid }
     /// Le tableau occupe la largeur visible, et défile horizontalement s’il n’y tient pas.
-    private var gridWidth: CGFloat { max(GridColumns.minimumWidth, viewport - 56) }
+    private var gridWidth: CGFloat { max(GridColumns.minimumWidth(hideDetails: hideDetails), viewport - 56) }
 
     var body: some View {
         Group {
@@ -290,9 +290,9 @@ struct ScenarioBoard: View {
                     Text("Ajoutez un moment, partez d’un modèle ou construisez-le avec l’assistant.")
                 } actions: {
                     HStack(spacing: 10) {
-                        Button(action: addMoment) { ActionLabel(title: "Créer un moment", icon: "plus") }.studioButtons(prominent: true)
-                        Button(action: openModels) { ActionLabel(title: "Modèles", icon: "layers") }.studioButtons()
-                        Button(action: askAI) { ActionLabel(title: "Assistant IA", icon: "wand") }.studioButtons()
+                        Button(action: addMoment) { ActionLabel(title: L10n.tr("Créer un moment"), icon: "plus") }.studioButtons(prominent: true)
+                        Button(action: openModels) { ActionLabel(title: L10n.tr("Modèles"), icon: "layers") }.studioButtons()
+                        Button(action: askAI) { ActionLabel(title: L10n.tr("Assistant IA"), icon: "wand") }.studioButtons()
                     }.controlSize(.large).disabled(readOnly)
                 }.frame(maxWidth: .infinity).padding(.vertical, 40)
             } else {
@@ -305,7 +305,7 @@ struct ScenarioBoard: View {
                                 if layout == cardMode || mountedLayouts.contains(cardMode) {
                                     // En liste, les cartes prennent la largeur visible ; en colonnes, elles défilent.
                                     let width = cardMode != "list" || viewport == 0 ? nil : max(0, viewport - 56)
-                                    StableLayer(key: CardsKey(moments: scenario.fields["sessions"], hideIntentions: hideIntentions, mode: cardMode, width: width)) {
+                                    StableLayer(key: CardsKey(moments: scenario.fields["sessions"], hideDetails: hideDetails, mode: cardMode, width: width)) {
                                         BoardLayout(mode: cardMode) {
                                             ForEach(Array(scenario.moments.enumerated()), id: \.element.id) { index, _ in card(index, mode: cardMode) }
                                             addCard.layoutValue(key: BoardColumnWidth.self, value: 220)
@@ -317,8 +317,8 @@ struct ScenarioBoard: View {
                                 }
                             }
                             if grid || mountedLayouts.contains("grid") {
-                                StableLayer(key: GridKey(moments: scenario.fields["sessions"], width: gridWidth)) {
-                                    ScenarioGrid(scenario: $scenario, width: gridWidth, addMoment: addMoment,
+                                StableLayer(key: GridKey(moments: scenario.fields["sessions"], hideDetails: hideDetails, width: gridWidth)) {
+                                    ScenarioGrid(scenario: $scenario, hideDetails: hideDetails, width: gridWidth, addMoment: addMoment,
                                                  duplicateMoment: duplicateMoment, moveMoment: moveMoment,
                                                  removeMoment: { deleteID = scenario.moments[$0].id })
                                 }
@@ -375,9 +375,12 @@ struct ScenarioBoard: View {
             }
     }
     private func card(_ index: Int, mode: String) -> some View {
-        MomentCard(moment: $scenario.moments[index], hideIntentions: hideIntentions, remove: { deleteID = scenario.moments[index].id },
-                   duplicate: { duplicateMoment(index) }, move: { delta in moveMoment(index, delta) },
-                   canMoveUp: index > 0, canMoveDown: index + 1 < scenario.moments.count)
+        StableLayer(key: CardKey(value: scenario.moments[index], index: index, count: scenario.moments.count, hideDetails: hideDetails)) {
+            MomentCard(moment: $scenario.moments[index], hideDetails: hideDetails, remove: { deleteID = scenario.moments[index].id },
+                       duplicate: { duplicateMoment(index) }, move: { delta in moveMoment(index, delta) },
+                       canMoveUp: index > 0, canMoveDown: index + 1 < scenario.moments.count)
+        }
+        .equatable()
             .id(mode + "-moment-" + scenario.moments[index].id)
             .boardDrop(moment: scenario.moments[index].id, target: .moment, horizontal: mode == "columns")
     }
@@ -385,12 +388,12 @@ struct ScenarioBoard: View {
         AddMomentCard(action: addMoment)
     }
     private func addMoment() {
-        let moment = Moment.blank(title: "Moment \(scenario.moments.count + 1)")
+        let moment = Moment.blank(title: L10n.fmt("Moment %lld", scenario.moments.count + 1))
         scenario.moments.append(moment); focusMoment = moment.id
     }
     private func duplicateMoment(_ index: Int) {
         var copy = scenario.moments[index]
-        copy["id"] = UUID().uuidString; copy["title"] += " — copie"
+        copy["id"] = UUID().uuidString; copy["title"] += L10n.tr(" — copie")
         copy.activities = copy.activities.map { activity in
             var item = activity; item["id"] = UUID().uuidString; return item
         }
@@ -403,29 +406,41 @@ struct ScenarioBoard: View {
     }
 }
 
-/// Ce dont dépendent les cartes : les moments, l’affichage des intentions et la géométrie.
+/// Ce dont dépendent les cartes : les moments, l’affichage des détails et la géométrie.
 /// Le reste du document (dont la disposition enregistrée juste après un changement de vue) est ignoré.
 private struct CardsKey: Equatable, Sendable {
     let moments: JSONValue?
-    let hideIntentions: Bool
+    let hideDetails: Bool
     let mode: String
     let width: CGFloat?
 }
 
 private struct GridKey: Equatable, Sendable {
     let moments: JSONValue?
+    let hideDetails: Bool
     let width: CGFloat
 }
 
 /// Ne réévalue son contenu que si sa clé change. Les fermetures et liaisons passées aux cartes
 /// et au tableau ne sont jamais égales pour SwiftUI : sans cette clé, changer de vue recalculerait
 /// aussi toute la disposition masquée.
-private struct StableLayer<Key: Equatable & Sendable, Content: View>: View, Equatable {
+struct StableLayer<Key: Equatable & Sendable, Content: View>: View, Equatable {
     /// Hors de l’acteur principal : SwiftUI compare les clés depuis n’importe quel contexte.
     nonisolated let key: Key
     @ViewBuilder let content: () -> Content
     var body: some View { content() }
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool { lhs.key == rhs.key }
+}
+
+/// Ce dont dépend une carte (ou une ligne de la grille) : son contenu, sa place et l’affichage.
+/// Les liaisons et actions qu’elle reçoit lisent le document au moment où elles servent :
+/// une carte inchangée garde donc sa vue, et seule celle que l’on modifie se redessine.
+struct CardKey<Value: Equatable & Sendable>: Equatable, Sendable {
+    let value: Value
+    let index: Int
+    let count: Int
+    let hideDetails: Bool
+    var width: CGFloat = 0
 }
 
 private extension View {
@@ -518,7 +533,7 @@ struct AddMomentCard: View {
 
 struct MomentCard: View {
     @Binding var moment: Moment
-    let hideIntentions: Bool
+    let hideDetails: Bool
     let remove: () -> Void
     let duplicate: () -> Void
     let move: (Int) -> Void
@@ -531,7 +546,7 @@ struct MomentCard: View {
         Binding(get: { moment[key] }, set: { moment[key] = $0 })
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: hideDetails ? 12 : 16) {
             TypeStrip(activities: moment.activities, height: 6)
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
@@ -550,10 +565,10 @@ struct MomentCard: View {
                     .help("Déplacer, dupliquer ou supprimer le moment").accessibilityLabel("Actions du moment")
             }
             .help("Glisser pour déplacer le moment")
-            ExpandableText(label: "Objectifs du moment", text: field("objectives"), aiPurpose: .objectives,
-                           focus: "moment:\(moment.id):objectives")
-            if !hideIntentions {
-                ExpandableText(label: "Intentions pédagogiques", text: field("intentions"), focus: "moment:\(moment.id):intentions")
+            if !hideDetails {
+                ExpandableText(label: L10n.tr("Objectifs du moment"), text: field("objectives"), aiPurpose: .objectives,
+                               focus: "moment:\(moment.id):objectives")
+                ExpandableText(label: L10n.tr("Intentions pédagogiques"), text: field("intentions"), focus: "moment:\(moment.id):intentions")
             }
             Divider()
             HStack {
@@ -561,27 +576,30 @@ struct MomentCard: View {
                 Spacer()
                 Label("\(moment.duration.formatted()) min", systemImage: "clock").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             }
-            VStack(spacing: 12) {
-                ForEach(Array(moment.activities.enumerated()), id: \.element.id) { index, _ in
-                    ActivityCard(activity: $moment.activities[index], momentID: moment.id,
-                        duplicate: { duplicateActivity(index) }, remove: { deleteActivity = moment.activities[index].id },
-                        move: { offset in
-                            let target = index + offset
-                            if moment.activities.indices.contains(target) { withAnimation(.snappy) { moment.activities.swapAt(index, target) } }
-                        }, canMoveUp: index > 0, canMoveDown: index + 1 < moment.activities.count)
-                        .boardDrop(moment: moment.id, target: .activity(moment.activities[index].id))
+            VStack(spacing: hideDetails ? 8 : 12) {
+                ForEach(Array(moment.activities.enumerated()), id: \.element.id) { index, item in
+                    StableLayer(key: CardKey(value: item, index: index, count: moment.activities.count, hideDetails: hideDetails)) {
+                        ActivityCard(activity: $moment.activities[index], momentID: moment.id, hideDetails: hideDetails,
+                            duplicate: { duplicateActivity(index) }, remove: { deleteActivity = moment.activities[index].id },
+                            move: { offset in
+                                let target = index + offset
+                                if moment.activities.indices.contains(target) { withAnimation(.snappy) { moment.activities.swapAt(index, target) } }
+                            }, canMoveUp: index > 0, canMoveDown: index + 1 < moment.activities.count)
+                    }
+                    .equatable()
+                        .boardDrop(moment: moment.id, target: .activity(item.id))
                 }
             }
             HStack(spacing: 8) {
-                Button { withAnimation(.snappy) { moment.activities.append(.blank()) } } label: { ActionLabel(title: "Activité", icon: "plus") }
+                Button { withAnimation(.snappy) { moment.activities.append(.blank()) } } label: { ActionLabel(title: L10n.tr("Activité"), icon: "plus") }
                     .studioButtons().controlSize(.small)
                     .boardDrop(moment: moment.id, target: .end)
                     .help("Déposer une activité ici pour la placer à la fin de ce moment")
-                Button { withAnimation(.snappy) { notes.toggle() } } label: { ActionLabel(title: "Notes", icon: "doc") }
+                Button { withAnimation(.snappy) { notes.toggle() } } label: { ActionLabel(title: L10n.tr("Notes"), icon: "doc") }
                     .buttonStyle(.borderless).foregroundStyle(notes ? Color.accentColor : .secondary).controlSize(.small)
                 Spacer()
             }
-            if notes { ExpandableText(label: "Notes de l’enseignant", text: field("notes"), focus: "moment:\(moment.id):notes") }
+            if notes { ExpandableText(label: L10n.tr("Notes de l’enseignant"), text: field("notes"), focus: "moment:\(moment.id):notes") }
         }
         .environment(\.fieldAIMoment, moment)
         .padding(16)
@@ -610,12 +628,14 @@ struct MomentCard: View {
 struct ActivityCard: View {
     @Binding var activity: Activity
     let momentID: String
+    let hideDetails: Bool
     let duplicate: () -> Void
     let remove: () -> Void
     let move: (Int) -> Void
     let canMoveUp: Bool
     let canMoveDown: Bool
     @State private var showCompetencies = false
+    @State private var editingTitle = false
     private var tint: Color { StudioStyle.color(activity["type"]) }
     private func field(_ key: String) -> Binding<String> {
         Binding(get: { activity[key] }, set: { activity[key] = $0 })
@@ -635,11 +655,11 @@ struct ActivityCard: View {
                     Text("min").font(.caption).foregroundStyle(.secondary)
                 }.padding(.horizontal, 7).frame(height: 26)
                     .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous)).help("Durée en minutes")
-                mode("groupMode", title: "Groupe", choices: Pedagogy.groups)
-                mode("teachingMode", title: "Enseignement", choices: Pedagogy.teaching)
-                mode("syncMode", title: "Rythme", choices: Pedagogy.rhythms)
-                mode("locationMode", title: "Modalité", choices: Pedagogy.locations)
-                mode("evaluationMode", title: "Évaluation", choices: Pedagogy.evaluations)
+                mode("groupMode", title: L10n.tr("Groupe"), choices: Pedagogy.groups)
+                mode("teachingMode", title: L10n.tr("Enseignement"), choices: Pedagogy.teaching)
+                mode("syncMode", title: L10n.tr("Rythme"), choices: Pedagogy.rhythms)
+                mode("locationMode", title: L10n.tr("Modalité"), choices: Pedagogy.locations)
+                mode("evaluationMode", title: L10n.tr("Évaluation"), choices: Pedagogy.evaluations)
                 aiasMenu
                 Button { showCompetencies = true } label: { chipIcon(FA(name: "tools", size: 12)) }
                     .buttonStyle(.plain).help("Choisir les compétences").accessibilityLabel("Choisir les compétences")
@@ -649,18 +669,22 @@ struct ActivityCard: View {
                     .help("Déplacer, dupliquer ou supprimer l’activité").accessibilityLabel("Actions de l’activité")
             }.padding(.horizontal, 9).padding(.vertical, 8)
                 .background(tint.opacity(0.21))
-            VStack(alignment: .leading, spacing: 12) {
-                if case .array(let tools) = activity.fields["tools"], !tools.isEmpty {
+            VStack(alignment: .leading, spacing: hideDetails ? 8 : 12) {
+                LazyTextField(placeholder: L10n.tr("Titre de l’activité"), text: field("title"),
+                              font: .callout.weight(.semibold), editingLines: 1...3, restingLines: 3, editing: $editingTitle)
+                if !hideDetails, case .array(let tools) = activity.fields["tools"], !tools.isEmpty {
                     CompetencyTags(activity: $activity)
                 }
-                ExpandableText(label: "Description de l’activité", text: field("description"), aiPurpose: .activityDescription,
-                               focus: "activity:\(activity.id):description")
-                ExpandableText(label: "Consignes pour les élèves", text: field("instructions"), aiPurpose: .instructions,
-                               focus: "activity:\(activity.id):instructions")
-                if !activity["notes"].isEmpty {
-                    ExpandableText(label: "Notes de l’activité", text: field("notes"), focus: "activity:\(activity.id):notes")
+                if !hideDetails {
+                    ExpandableText(label: L10n.tr("Description de l’activité"), text: field("description"), aiPurpose: .activityDescription,
+                                   focus: "activity:\(activity.id):description")
+                    ExpandableText(label: L10n.tr("Consignes pour les élèves"), text: field("instructions"), aiPurpose: .instructions,
+                                   focus: "activity:\(activity.id):instructions")
+                    if !activity["notes"].isEmpty {
+                        ExpandableText(label: L10n.tr("Notes de l’activité"), text: field("notes"), focus: "activity:\(activity.id):notes")
+                    }
                 }
-            }.padding(12)
+            }.padding(.horizontal, 12).padding(.vertical, hideDetails ? 10 : 12)
         }
         .environment(\.fieldAIActivity, activity)
         .background(StudioStyle.surface)
@@ -691,8 +715,8 @@ struct ActivityCard: View {
             }.pickerStyle(.inline)
         } label: { TypeBadge(type: activity["type"], size: 26) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-            .help("Type d’apprentissage : " + Pedagogy.label(activity["type"], in: Pedagogy.types))
-            .accessibilityLabel("Type d’apprentissage : " + Pedagogy.label(activity["type"], in: Pedagogy.types))
+            .help(L10n.fmt("Type d’apprentissage : %@", Pedagogy.label(activity["type"], in: Pedagogy.types)))
+            .accessibilityLabel(L10n.fmt("Type d’apprentissage : %@", Pedagogy.label(activity["type"], in: Pedagogy.types)))
     }
     private var aiasMenu: some View {
         Menu {
@@ -722,8 +746,8 @@ struct ActivityCard: View {
             }.pickerStyle(.inline)
         } label: { chipIcon(FA(name: activity[key], size: 12)) }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help(title + " : " + Pedagogy.label(activity[key], in: choices))
-        .accessibilityLabel(title + " : " + Pedagogy.label(activity[key], in: choices))
+        .help(L10n.fmt("%@ : %@", title, Pedagogy.label(activity[key], in: choices)))
+        .accessibilityLabel(L10n.fmt("%@ : %@", title, Pedagogy.label(activity[key], in: choices)))
     }
 }
 
@@ -742,17 +766,17 @@ struct CompetencyTags: View {
                         Text(item.flatMap { catalog?.shortLabel(for: $0) } ?? value.string).lineLimit(1)
                     }
                     .padding(.leading, 9).padding(.vertical, 4).contentShape(Rectangle())
-                    .help(item.map { "\(catalog?.context(for: $0) ?? $0.frameworkId)\n\($0.code) · \($0.labelFr)" } ?? value.string)
+                    .help(item.map { "\(catalog?.context(for: $0) ?? $0.frameworkId)\n\($0.code) · \($0.localizedLabel)" } ?? value.string)
                     Button { activity.fields["tools"] = .array(selected.filter { $0 != value }) } label: {
                         FA(name: "close", size: 8).padding(.trailing, 9).padding(.vertical, 4).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary)
-                    .help("Retirer cette compétence").accessibilityLabel("Retirer \(item?.labelFr ?? value.string)")
+                    .help("Retirer cette compétence").accessibilityLabel(L10n.fmt("Retirer %@", item?.localizedLabel ?? value.string))
                 }
                 .font(.system(size: 11, weight: .medium))
                 .background(Color.primary.opacity(0.06), in: Capsule())
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel(item?.labelFr ?? value.string)
+                .accessibilityLabel(item?.localizedLabel ?? value.string)
             }
         }
     }

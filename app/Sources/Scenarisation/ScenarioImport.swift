@@ -11,12 +11,12 @@ enum ScenarioImporter {
 
     static func read(_ url: URL) throws -> Scenario {
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-        guard size <= limit else { throw ScenarioError.invalid("Le document dépasse 20 Mo.") }
+        guard size <= limit else { throw ScenarioError.invalid(L10n.tr("Le document dépasse 20 Mo.")) }
         return try decode(Data(contentsOf: url), filename: url.lastPathComponent)
     }
 
     static func decode(_ data: Data, filename: String) throws -> Scenario {
-        guard data.count <= limit else { throw ScenarioError.invalid("Le document dépasse 20 Mo.") }
+        guard data.count <= limit else { throw ScenarioError.invalid(L10n.tr("Le document dépasse 20 Mo.")) }
         let ext = (filename as NSString).pathExtension.lowercased()
         let scenario: Scenario
         switch ext {
@@ -29,7 +29,7 @@ enum ScenarioImporter {
             let source = try text(data)
             scenario = try ExportPayload.html(source) ?? ScenarioTextReader.markdown(ScenarioOfficeReader.html(source))
         case "docx": scenario = try ExportPayload.word(data) ?? ScenarioTextReader.markdown(ScenarioOfficeReader.word(data))
-        default: throw ScenarioError.invalid("Format non pris en charge. Choisissez un fichier JSON, LDJ, Markdown, CSV, Excel (.xlsx), HTML ou Word (.docx).")
+        default: throw ScenarioError.invalid(L10n.tr("Format non pris en charge. Choisissez un fichier JSON, LDJ, Markdown, CSV, Excel (.xlsx), HTML ou Word (.docx)."))
         }
         // The common validator also repairs missing or duplicated identifiers.
         return try Scenario.decode(scenario.encoded())
@@ -42,7 +42,7 @@ enum ScenarioImporter {
         } else {
             value = String(data: data, encoding: .utf8)
         }
-        guard let value else { throw ScenarioError.invalid("Le fichier texte doit être encodé en UTF-8 ou UTF-16.") }
+        guard let value else { throw ScenarioError.invalid(L10n.tr("Le fichier texte doit être encodé en UTF-8 ou UTF-16.")) }
         return (value.hasPrefix("\u{feff}") ? String(value.dropFirst()) : value)
             .replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     }
@@ -52,14 +52,14 @@ enum ScenarioImporter {
         if root["sessions"] != nil, root["meta"] != nil { return try Scenario.decode(data) }
         if root["exportType"]?.string == "student_instructions", case .array(let sessions) = root["sessions"] {
             var result = Scenario.blank()
-            result.meta["name"] = root["title"] ?? .string("Sans titre")
+            result.meta["name"] = root["title"] ?? .string(L10n.tr("Sans titre"))
             result.moments = try sessions.map { item in
                 guard case .object(let fields) = item, case .array(let activities) = fields["activities"] else {
-                    throw ScenarioError.invalid("Le fichier de consignes contient une séance invalide.")
+                    throw ScenarioError.invalid(L10n.tr("Le fichier de consignes contient une séance invalide."))
                 }
-                var moment = Moment.blank(title: fields["title"]?.string ?? "Sans titre")
+                var moment = Moment.blank(title: fields["title"]?.string ?? L10n.tr("Sans titre"))
                 moment.activities = try activities.map { item in
-                    guard case .object(let fields) = item else { throw ScenarioError.invalid("Activité invalide.") }
+                    guard case .object(let fields) = item else { throw ScenarioError.invalid(L10n.tr("Activité invalide.")) }
                     var activity = Activity.blank()
                     activity["instructions"] = fields["instructions"]?.string ?? ""
                     return activity
@@ -69,7 +69,7 @@ enum ScenarioImporter {
             return result
         }
         guard case .array(let sessions) = root["activities"] else {
-            throw ScenarioError.invalid("Ce fichier ne contient pas de scénario JSON ou LDJ reconnu.")
+            throw ScenarioError.invalid(L10n.tr("Ce fichier ne contient pas de scénario JSON ou LDJ reconnu."))
         }
         var result = Scenario.blank()
         func string(_ fields: [String: JSONValue], _ key: String) -> String {
@@ -87,17 +87,17 @@ enum ScenarioImporter {
             .object(ImportValues.outcome(string(value.object, "details"), verb: string(value.object, "verb")))
         })
         result.moments = try sessions.enumerated().map { index, value in
-            guard case .object(let fields) = value else { throw ScenarioError.invalid("Séance LDJ invalide.") }
+            guard case .object(let fields) = value else { throw ScenarioError.invalid(L10n.tr("Séance LDJ invalide.")) }
             let title = string(fields, "title")
-            var moment = Moment.blank(title: title.isEmpty ? "Séance \(index + 1)" : title)
+            var moment = Moment.blank(title: title.isEmpty ? L10n.fmt("Séance %lld", index + 1) : title)
             moment["intentions"] = string(fields, "teachingMethod")
             moment["notes"] = ([string(fields, "notes")] + (fields["resources"]?.array ?? []).map(\.string))
                 .filter { !$0.isEmpty }.joined(separator: "\n\n")
             if let slas = fields["slas"] {
-                guard case .array = slas else { throw ScenarioError.invalid("La séance LDJ doit contenir une liste d’activités.") }
+                guard case .array = slas else { throw ScenarioError.invalid(L10n.tr("La séance LDJ doit contenir une liste d’activités.")) }
             }
             moment.activities = try (fields["slas"]?.array ?? []).map { value in
-                guard case .object(let item) = value else { throw ScenarioError.invalid("Activité LDJ invalide.") }
+                guard case .object(let item) = value else { throw ScenarioError.invalid(L10n.tr("Activité LDJ invalide.")) }
                 var activity = Activity.blank()
                 activity["type"] = ImportValues.choice(string(item, "type"), key: "type")
                 activity.duration = try ImportValues.duration(string(item, "duration"))
@@ -141,22 +141,26 @@ enum ImportValues {
         if clean(value).isEmpty { return 10 }
         guard let match = captures("^\\s*([0-9]+(?:[.,][0-9]+)?)\\s*(?:min(?:utes?)?)?\\s*$", value),
               let number = Double(match[0].replacingOccurrences(of: ",", with: ".")), number > 0, number <= 100_000 else {
-            throw ScenarioError.invalid("Durée d’activité invalide : « \(value) ». Indiquez un nombre positif de minutes.")
+            throw ScenarioError.invalid(L10n.fmt("Durée d’activité invalide : « %@ ». Indiquez un nombre positif de minutes.", value))
         }
         return number
     }
     static func choice(_ value: String, key: String) -> String {
-        let choices: [Choice]
-        switch key {
-        case "type": choices = Pedagogy.types
-        case "groupMode": choices = Pedagogy.groups
-        case "teachingMode": choices = Pedagogy.teaching
-        case "syncMode": choices = Pedagogy.rhythms
-        case "locationMode": choices = Pedagogy.locations
-        default: choices = Pedagogy.evaluations
+        func choicesForCurrentLanguage() -> [Choice] {
+            switch key {
+            case "type": return Pedagogy.types
+            case "groupMode": return Pedagogy.groups
+            case "teachingMode": return Pedagogy.teaching
+            case "syncMode": return Pedagogy.rhythms
+            case "locationMode": return Pedagogy.locations
+            default: return Pedagogy.evaluations
+            }
         }
+        let frenchChoices = L10n.$languageOverride.withValue("fr") { choicesForCurrentLanguage() }
+        let englishChoices = L10n.$languageOverride.withValue("en") { choicesForCurrentLanguage() }
         let normalized = token(value)
-        if let match = choices.first(where: { token($0.id) == normalized || token($0.label) == normalized }) { return match.id }
+        if let match = frenchChoices.first(where: { token($0.id) == normalized || token($0.label) == normalized }) { return match.id }
+        if let match = englishChoices.first(where: { token($0.id) == normalized || token($0.label) == normalized }) { return match.id }
         let aliases: [String: [String]] = [
             "read": ["acquisition", "read / watch / listen", "read, watch, listen", "lire, regarder, ecouter"],
             "investigate": ["investigation", "investigate"], "practice": ["practice"], "produce": ["production", "produce"],
@@ -173,7 +177,7 @@ enum ImportValues {
             "online": ["distanciel", "distance"], "hybrid": ["blended", "blended learning"], "other": ["other"],
             "none": ["no assessment", "aucune evaluation", "none"], "diagnostic": ["diagnostic"],
             "formative": ["formative"], "summative": ["summative"], "certificative": ["certifying", "certificative"]]
-        return choices.first { (aliases[$0.id] ?? []).contains(normalized) }?.id ?? choices[0].id
+        return frenchChoices.first { (aliases[$0.id] ?? []).contains(normalized) }?.id ?? frenchChoices[0].id
     }
     static func school(_ value: String, system: String? = nil) -> String {
         guard let catalog = try? SchoolCatalog.bundled.get() else { return value }

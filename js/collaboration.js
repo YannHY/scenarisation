@@ -27,6 +27,7 @@
 
   /* Champs éditables, nommés comme dans le format JSON partagé avec l’app. */
   const FIELD_CLASSES = {
+    "activity-title": "title",
     "activity-description": "description",
     "activity-instructions": "instructions",
     "activity-duration": "duration",

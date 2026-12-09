@@ -46,6 +46,8 @@ final class AISettingsStore: ObservableObject {
     @Published private(set) var subscriptionServices: Set<AIProvider>
     /// Contexte d’enseignement transmis avec chaque demande, quel que soit le service choisi.
     @Published private(set) var teacherProfile: String
+    /// Configurations prêtes à l’emploi, mises en cache pour éviter de relire `UserDefaults` à chaque rendu.
+    private(set) var savedConfigurations: [AIConfiguration] = []
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -57,6 +59,7 @@ final class AISettingsStore: ObservableObject {
         let provider = saved.availableOnThisDevice ? saved : .platformDefault
         configuration = Self.load(provider, defaults: defaults)
         models = Self.loadModels(configuration, defaults: defaults)
+        refreshSavedConfigurations()
     }
 
     private static func load(_ provider: AIProvider, defaults: UserDefaults) -> AIConfiguration {
@@ -73,8 +76,8 @@ final class AISettingsStore: ObservableObject {
         return models
     }
 
-    var savedConfigurations: [AIConfiguration] {
-        ([configuration] + AIProvider.allCases.filter { $0 != configuration.service }.map { Self.load($0, defaults: defaults) })
+    private func refreshSavedConfigurations() {
+        savedConfigurations = ([configuration] + AIProvider.allCases.filter { $0 != configuration.service }.map { Self.load($0, defaults: defaults) })
             .filter(\.isReady)
     }
 
@@ -102,6 +105,7 @@ final class AISettingsStore: ObservableObject {
         defaults.set(provider.rawValue, forKey: "ai.provider")
         configuration = Self.load(provider, defaults: defaults)
         models = Self.loadModels(configuration, defaults: defaults)
+        refreshSavedConfigurations()
     }
 
     func setEndpoint(_ endpoint: String) {
@@ -118,6 +122,7 @@ final class AISettingsStore: ObservableObject {
         guard effort != configuration.effort else { return }
         defaults.set(effort.rawValue, forKey: "ai.\(configuration.provider).effort")
         configuration.effort = effort
+        refreshSavedConfigurations()
     }
 
     func resetModels() {
@@ -159,6 +164,7 @@ final class AISettingsStore: ObservableObject {
         defaults.set(endpoint, forKey: "ai.\(provider).endpoint")
         defaults.set(model, forKey: "ai.\(provider).model")
         configuration = AIConfiguration(provider: provider, endpoint: endpoint, model: model, effort: configuration.effort)
+        refreshSavedConfigurations()
     }
 }
 
@@ -203,7 +209,7 @@ final class AISetupModel: ObservableObject {
         guard !configuration.service.isAccountConnection else { return nil }
         let credential = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !configuration.service.requiresKey || !credential.isEmpty else {
-            message = "Collez votre clé API pour connecter ce service."; failure = true; return nil
+            message = L10n.tr("Collez votre clé API pour connecter ce service."); failure = true; return nil
         }
         busy = true
         let id = requestID
@@ -225,13 +231,13 @@ final class AISetupModel: ObservableObject {
                 }
                 if !manually { settings.acceptModels(models, for: configuration) }
                 if manually {
-                    message = "Connexion vérifiée. Votre modèle est prêt."
+                    message = L10n.tr("Connexion vérifiée. Votre modèle est prêt.")
                 } else if models.isEmpty {
                     message = configuration.service.isLocal
-                        ? "Aucun modèle disponible. Téléchargez et chargez un modèle dans \(configuration.service.label), puis actualisez."
-                        : "Aucun modèle de conversation disponible. Vérifiez les accès de votre compte ou saisissez un modèle dans les options avancées."
+                        ? L10n.fmt("Aucun modèle disponible. Téléchargez et chargez un modèle dans %@, puis actualisez.", configuration.service.label)
+                        : L10n.tr("Aucun modèle de conversation disponible. Vérifiez les accès de votre compte ou saisissez un modèle dans les options avancées.")
                 } else {
-                    message = settings.configuration.model.isEmpty ? "Service connecté. Choisissez votre modèle." : "Service connecté. Votre modèle est sélectionné."
+                    message = settings.configuration.model.isEmpty ? L10n.tr("Service connecté. Choisissez votre modèle.") : L10n.tr("Service connecté. Votre modèle est sélectionné.")
                 }
             } catch {
                 guard id == requestID, !Task.isCancelled else { return }
@@ -245,7 +251,7 @@ final class AISetupModel: ObservableObject {
         cancel()
         do {
             try saveKey("", settings.configuration.credentialAccount)
-            key = ""; message = "Clé supprimée du Trousseau."; failure = false
+            key = ""; message = L10n.tr("Clé supprimée du Trousseau."); failure = false
         } catch { message = error.localizedDescription; failure = true }
     }
 

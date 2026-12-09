@@ -8,19 +8,22 @@ enum AssistantTools {
         case "analyze": return analysis(scenario)
         case "validate":
             _ = try validated(scenario, reference: reference)
-            return .object(["valid": .bool(true), "scope": .string("Structure et identifiants ; la qualité pédagogique reste à apprécier.")])
+            return .object(["valid": .bool(true), "scope": .string(L10n.tr("Structure et identifiants ; la qualité pédagogique reste à apprécier."))])
         case "add_outcome":
             let category = arguments["category"]?.string ?? ""
             let verb = arguments["verb"]?.string ?? ""
             let text = (arguments["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let bloom = try BloomCategory.bundled.get().first(where: { $0.id == category }),
-                  bloom.verbs.contains(verb), !text.isEmpty else {
-                throw ScenarioError.invalid("Choisissez une catégorie et un verbe du catalogue Bloom et formulez un acquis observable.")
+            guard let bloom = try BloomCategory.bundled.get().first(where: { $0.matches(id: category) }),
+                  bloom.allVerbs.contains(verb), !text.isEmpty else {
+                throw ScenarioError.invalid(L10n.tr("Choisissez une catégorie et un verbe du catalogue Bloom et formulez un acquis observable."))
             }
+            let useEnglish = bloomUsesEnglish(bloom, verb: verb)
             let id = UUID().uuidString
             var candidate = scenario
             var outcomes = candidate.meta["sliders"]?.array ?? []
-            outcomes.append(.object(["id": .string(id), "category": .string(category), "categoryLabel": .string(bloom.label),
+            outcomes.append(.object(["id": .string(id),
+                "category": .string(useEnglish ? (bloom.idEn ?? bloom.id) : bloom.id),
+                "categoryLabel": .string(useEnglish ? (bloom.labelEn ?? bloom.label) : bloom.label),
                 "verb": .string(verb), "text": .string(text)]))
             candidate.meta["sliders"] = .array(outcomes)
             // Outcomes may be prepared before the first moment/activity exists.
@@ -31,13 +34,13 @@ enum AssistantTools {
             guard case .object(let fields) = arguments["moment"],
                   !(fields["title"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   case .array(let entries) = fields["activities"], !entries.isEmpty else {
-                throw ScenarioError.invalid("Le nouveau moment doit avoir un titre et des activités complètes.")
+                throw ScenarioError.invalid(L10n.tr("Le nouveau moment doit avoir un titre et des activités complètes."))
             }
             var moment = Moment.blank()
             moment.fields.merge(fields) { _, new in new }
             moment["id"] = UUID().uuidString
             moment.activities = try entries.map { value in
-                guard case .object(let fields) = value else { throw ScenarioError.invalid("Activité invalide.") }
+                guard case .object(let fields) = value else { throw ScenarioError.invalid(L10n.tr("Activité invalide.")) }
                 var activity = Activity.blank()
                 activity.fields.merge(fields) { _, new in new }
                 activity["id"] = UUID().uuidString
@@ -54,17 +57,17 @@ enum AssistantTools {
                 "activity_ids": .array(moment.activities.map { .string($0.id) })])
         case "update_activity":
             let id = arguments["activity_id"]?.string ?? ""
-            let allowed: Set<String> = ["description", "instructions", "notes", "duration", "type", "groupMode",
+            let allowed: Set<String> = ["title", "description", "instructions", "notes", "duration", "type", "groupMode",
                 "teachingMode", "syncMode", "locationMode", "evaluationMode", "aias", "tools"]
             guard !id.isEmpty, case .object(let changes) = arguments["changes"], !changes.isEmpty,
                   Set(changes.keys).isSubset(of: allowed) else {
-                throw ScenarioError.invalid("Précisez l’activité et uniquement les champs modifiables ; son identifiant doit être conservé.")
+                throw ScenarioError.invalid(L10n.tr("Précisez l’activité et uniquement les champs modifiables ; son identifiant doit être conservé."))
             }
             var candidate = scenario
             var moments = candidate.moments
             guard let momentIndex = moments.firstIndex(where: { $0.activities.contains { $0.id == id } }),
                   let activityIndex = moments[momentIndex].activities.firstIndex(where: { $0.id == id }) else {
-                throw ScenarioError.invalid("Cette activité n’existe pas dans le scénario préparé.")
+                throw ScenarioError.invalid(L10n.tr("Cette activité n’existe pas dans le scénario préparé."))
             }
             var activities = moments[momentIndex].activities
             activities[activityIndex].fields.merge(changes) { _, new in new }
@@ -73,7 +76,7 @@ enum AssistantTools {
             scenario = try validated(candidate, reference: reference)
             return .object(["activity_id": .string(id), "updated": .bool(true)])
         default:
-            throw ScenarioError.invalid("Cet outil n’est pas disponible dans Scénarisation.")
+            throw ScenarioError.invalid(L10n.tr("Cet outil n’est pas disponible dans Scénarisation."))
         }
     }
 
@@ -83,7 +86,7 @@ enum AssistantTools {
               activity.aiasSelection != "undecided",
               !activity["description"].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               !activity["instructions"].trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ScenarioError.invalid("Définissez le type, l’enseignement, AIAS, la description et les consignes des nouvelles activités.")
+            throw ScenarioError.invalid(L10n.tr("Définissez le type, l’enseignement, AIAS, la description et les consignes des nouvelles activités."))
         }
     }
 
@@ -106,9 +109,11 @@ enum AssistantTools {
                     // obligerait le modèle à réécrire tout le scénario pour ce seul détail.
                     if outcome["verb"] != nil || outcome["category"] != nil,
                        case let (category, verb)? = bloomMatch(category: result["category"]?.string ?? "", verb: result["verb"]?.string ?? "", in: bloom) {
-                        result["category"] = .string(category.id); result["verb"] = .string(verb)
-                        if outcome["categoryLabel"] == nil || category.id != outcome["category"]?.string {
-                            result["categoryLabel"] = .string(category.label)
+                        let useEnglish = bloomUsesEnglish(category, verb: verb)
+                        let canonicalID = useEnglish ? (category.idEn ?? category.id) : category.id
+                        result["category"] = .string(canonicalID); result["verb"] = .string(verb)
+                        if outcome["categoryLabel"] == nil || !category.matches(id: outcome["category"]?.string ?? "") {
+                            result["categoryLabel"] = .string(useEnglish ? (category.labelEn ?? category.label) : category.label)
                         }
                     }
                     return .object(result)
@@ -138,7 +143,7 @@ enum AssistantTools {
 
     private static let momentDefaults: [String: JSONValue] = ["objectives": .string(""), "intentions": .string(""),
         "notes": .string(""), "notesExpanded": .bool(false)]
-    private static let activityDefaults: [String: JSONValue] = ["groupMode": .string("whole"), "syncMode": .string("sync"),
+    private static let activityDefaults: [String: JSONValue] = ["title": .string(""), "groupMode": .string("whole"), "syncMode": .string("sync"),
         "locationMode": .string("onsite"), "evaluationMode": .string("none"), "notes": .string(""), "tools": .array([])]
 
     private static func records(_ values: [JSONValue]) -> [String: [String: JSONValue]] {
@@ -158,10 +163,20 @@ enum AssistantTools {
     /// première catégorie qui le contient ; nil pour un verbe absent du catalogue.
     private static func bloomMatch(category: String, verb: String, in bloom: [BloomCategory]) -> (BloomCategory, String)? {
         func spelling(in category: BloomCategory) -> String? {
-            category.verbs.first { $0.compare(verb, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
+            let preferred = category.localizedVerbs
+            if let hit = preferred.first(where: { $0.compare(verb, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+                return hit
+            }
+            return category.allVerbs.first { $0.compare(verb, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }
         }
-        if let stated = bloom.first(where: { $0.id == category }), let exact = spelling(in: stated) { return (stated, exact) }
+        if let stated = bloom.first(where: { $0.matches(id: category) }), let exact = spelling(in: stated) { return (stated, exact) }
         return bloom.lazy.compactMap { category in spelling(in: category).map { (category, $0) } }.first
+    }
+
+    private static func bloomUsesEnglish(_ category: BloomCategory, verb: String) -> Bool {
+        let inEnglish = category.verbsEn?.contains(where: { $0.compare(verb, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) == true
+        let inFrench = category.verbs.contains(where: { $0.compare(verb, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame })
+        return (L10n.isEnglish && inEnglish) || (!inFrench && inEnglish)
     }
 
     /// aias peut s’écrire en abrégé : un niveau de 1 à 5 ou un statut.
@@ -186,7 +201,7 @@ enum AssistantTools {
         for activity in result.moments.flatMap(\.activities) {
             for value in activity.fields["tools"]?.array ?? [] {
                 guard case .string(let id) = value, existing.contains(id) || known.contains(id) else {
-                    throw ScenarioError.invalid("Une compétence ajoutée est inconnue. Consultez le catalogue et utilisez son identifiant exact.")
+                    throw ScenarioError.invalid(L10n.tr("Une compétence ajoutée est inconnue. Consultez le catalogue et utilisez son identifiant exact."))
                 }
             }
         }
@@ -194,15 +209,15 @@ enum AssistantTools {
         let previous = reference.meta["sliders"]?.array ?? []
         if let value = result.meta["sliders"], value != reference.meta["sliders"] {
             guard case .array = value else {
-                throw ScenarioError.invalid("Les acquis d’apprentissage doivent être une liste.")
+                throw ScenarioError.invalid(L10n.tr("Les acquis d’apprentissage doivent être une liste."))
             }
         }
         for value in result.meta["sliders"]?.array ?? [] where !previous.contains(value) {
             let outcome = value.object
-            guard let category = bloom.first(where: { $0.id == outcome["category"]?.string }),
-                  category.verbs.contains(outcome["verb"]?.string ?? ""),
+            guard let category = bloom.first(where: { $0.matches(id: outcome["category"]?.string ?? "") }),
+                  category.allVerbs.contains(outcome["verb"]?.string ?? ""),
                   !(outcome["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                throw ScenarioError.invalid("Acquis refusé (catégorie « \(outcome["category"]?.string ?? "") », verbe « \(outcome["verb"]?.string ?? "") ») : un acquis ajouté ou modifié doit utiliser une catégorie et un verbe de Bloom connus et un texte observable.")
+                throw ScenarioError.invalid(L10n.fmt("Acquis refusé (catégorie « %@ », verbe « %@ ») : un acquis ajouté ou modifié doit utiliser une catégorie et un verbe de Bloom connus et un texte observable.", outcome["category"]?.string ?? "", outcome["verb"]?.string ?? ""))
             }
         }
         let system = result.meta["schoolSystem"]?.string ?? ""
@@ -212,7 +227,7 @@ enum AssistantTools {
             guard (system.isEmpty && level.isEmpty) ||
                     (schools.systems.contains { $0.value == system } && (level.isEmpty ||
                         (schools.levels[system] ?? []).contains { $0.value == level })) else {
-                throw ScenarioError.invalid("Le système scolaire et le niveau doivent correspondre aux identifiants du catalogue.")
+                throw ScenarioError.invalid(L10n.tr("Le système scolaire et le niveau doivent correspondre aux identifiants du catalogue."))
             }
         }
         return result
@@ -239,22 +254,22 @@ enum AssistantTools {
         switch topic {
         case "frameworks":
             items = try CompetencyCatalog.bundled.get().frameworks.map {
-                .object(["id": .string($0.id), "label": .string($0.labelFr),
-                         "groups": .array($0.groups.map { .object(["id": .string($0.id), "label": .string($0.labelFr)]) })])
+                .object(["id": .string($0.id), "label": .string($0.localizedLabel),
+                         "groups": .array($0.groups.map { .object(["id": .string($0.id), "label": .string($0.localizedLabel)]) })])
             }
         case "competencies":
             let catalog = try CompetencyCatalog.bundled.get()
             let framework = arguments["framework"]?.string ?? ""
             guard catalog.frameworks.contains(where: { $0.id == framework }) else {
-                throw ScenarioError.invalid("Choisissez un référentiel du catalogue frameworks avant de chercher ses compétences.")
+                throw ScenarioError.invalid(L10n.tr("Choisissez un référentiel du catalogue frameworks avant de chercher ses compétences."))
             }
             let group = arguments["group"]?.string ?? ""
             guard group.isEmpty || catalog.frameworks.first(where: { $0.id == framework })?.groups.contains(where: { $0.id == group }) == true else {
-                throw ScenarioError.invalid("Choisissez un domaine appartenant au référentiel sélectionné.")
+                throw ScenarioError.invalid(L10n.tr("Choisissez un domaine appartenant au référentiel sélectionné."))
             }
             items = catalog.matching(frameworkID: framework, groupID: group, search: search).map {
-                .object(["id": .string($0.id), "code": .string($0.code), "label": .string($0.labelFr),
-                    "description": .string($0.descriptionFr), "groupId": .string($0.groupId),
+                .object(["id": .string($0.id), "code": .string($0.code), "label": .string($0.localizedLabel),
+                    "description": .string($0.localizedDescription), "groupId": .string($0.groupId),
                     "context": .string(catalog.context(for: $0))])
             }
         case "school_systems":
@@ -263,14 +278,14 @@ enum AssistantTools {
             let catalog = try SchoolCatalog.bundled.get()
             let system = arguments["system"]?.string ?? ""
             guard catalog.systems.contains(where: { $0.value == system }) else {
-                throw ScenarioError.invalid("Choisissez un système scolaire du catalogue school_systems.")
+                throw ScenarioError.invalid(L10n.tr("Choisissez un système scolaire du catalogue school_systems."))
             }
             items = (catalog.levels[system] ?? []).map { .object(["id": .string($0.value), "label": .string($0.choice.label)]) }
         case "bloom":
             items = try BloomCategory.bundled.get().map {
-                .object(["id": .string($0.id), "label": .string($0.label), "verbs": .array($0.verbs.map { .string($0) })])
+                .object(["id": .string($0.localizedID), "label": .string($0.localizedLabel), "verbs": .array($0.localizedVerbs.map { .string($0) })])
             }
-        default: throw ScenarioError.invalid("Catalogue inconnu. Utilisez frameworks, competencies, school_systems, school_levels ou bloom.")
+        default: throw ScenarioError.invalid(L10n.tr("Catalogue inconnu. Utilisez frameworks, competencies, school_systems, school_levels ou bloom."))
         }
         let filtered = topic == "competencies" ? items : items.filter { search.isEmpty || searchable($0).localizedStandardContains(search) }
         let offset = try integer(arguments["offset"], fallback: 0, maximum: filtered.count)
@@ -291,7 +306,7 @@ enum AssistantTools {
     private static func integer(_ value: JSONValue?, fallback: Int, maximum: Int) throws -> Int {
         guard let value else { return fallback }
         guard case .number(let number) = value, number.isFinite, number >= 0, number <= Double(maximum), number.rounded() == number else {
-            throw ScenarioError.invalid("La position demandée est invalide.")
+            throw ScenarioError.invalid(L10n.tr("La position demandée est invalide."))
         }
         return Int(number)
     }

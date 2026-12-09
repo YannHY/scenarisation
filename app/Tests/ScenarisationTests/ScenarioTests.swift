@@ -27,6 +27,20 @@ struct ScenarioTests {
         #expect(scenario.duration == 30)
     }
 
+    @Test func activityBlankHasTitleAndGridHidesDetailsCleanly() throws {
+        let blank = Activity.blank()
+        #expect(blank.fields["title"] == .string(""))
+        let expanded = GridColumns(width: 1800, hideDetails: false)
+        let collapsed = GridColumns(width: 1800, hideDetails: true)
+        #expect(expanded.title >= GridColumns.minimumTitle)
+        #expect(expanded.description >= GridColumns.minimumDescription)
+        #expect(expanded.instructions >= GridColumns.minimumInstructions)
+        #expect(collapsed.title >= GridColumns.minimumTitle)
+        #expect(collapsed.description == 0)
+        #expect(collapsed.instructions == 0)
+        #expect(GridColumns.minimumWidth(hideDetails: true) < GridColumns.minimumWidth(hideDetails: false))
+    }
+
     @Test func duplicateIDsAreRepairedOnImportButRejectedFromAI() throws {
         var scenario = Scenario.template()
         scenario.moments[0].activities[0]["id"] = scenario.moments[0].id

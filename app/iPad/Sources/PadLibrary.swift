@@ -41,7 +41,7 @@ private actor PadLibraryIndex {
             }
             guard var scenario = try? ScenarioImporter.read(url) else { continue }
             let identity = ScenarioDocument.extractIdentity(from: &scenario)
-            let item = PadLibraryItem(url: url, title: scenario.name.isEmpty ? "Sans titre" : scenario.name,
+            let item = PadLibraryItem(url: url, title: scenario.name.isEmpty ? L10n.tr("Sans titre") : scenario.name,
                 modified: modified, minutes: scenario.duration, moments: scenario.moments, identity: identity)
             next[url] = Entry(modified: modified, size: size, item: item)
         }
@@ -95,13 +95,15 @@ final class PadLibrary: ObservableObject {
     }
 
     /// Crée le fichier JSON du scénario dans la bibliothèque, puis l’ouvre.
-    func create(_ scenario: Scenario, startWithAI: Bool = false) {
-        guard let folder else { message = "La bibliothèque de l’iPad est indisponible."; return }
+    @discardableResult
+    func create(_ scenario: Scenario, startWithAI: Bool = false) -> URL? {
+        guard let folder else { message = L10n.tr("La bibliothèque de l’iPad est indisponible."); return nil }
         do {
             let url = try ScenarioFolder.save(scenario, startWithAI: startWithAI, in: folder)
             reload()
             open(url)
-        } catch { message = error.localizedDescription }
+            return url
+        } catch { message = error.localizedDescription; return nil }
     }
 
     /// Un fichier partagé (JSON, Markdown, Excel, CSV, Word, HTML, LDJ) devient un nouveau scénario JSON de la bibliothèque.
@@ -115,7 +117,7 @@ final class PadLibrary: ObservableObject {
                url.pathExtension.lowercased() == "json" {
                 open(url); return
             }
-            var coordinated: Result<Scenario, Error> = .failure(ScenarioError.invalid("Impossible de lire ce fichier."))
+            var coordinated: Result<Scenario, Error> = .failure(ScenarioError.invalid(L10n.tr("Impossible de lire ce fichier.")))
             var coordinationError: NSError?
             NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &coordinationError) { readable in
                 coordinated = Result { try ScenarioImporter.read(readable) }
@@ -131,7 +133,7 @@ final class PadLibrary: ObservableObject {
             _ = ScenarioDocument.extractIdentity(from: &scenario)
             _ = ScenarioFolder.extractAssistantStart(from: &scenario)
             _ = ScenarioFolder.extractPendingUpload(from: &scenario)
-            scenario.meta["name"] = .string((scenario.name.isEmpty ? "Sans titre" : scenario.name) + " (copie)")
+            scenario.meta["name"] = .string((scenario.name.isEmpty ? L10n.tr("Sans titre") : scenario.name) + L10n.tr(" (copie)"))
             guard let folder else { return }
             _ = try ScenarioFolder.save(scenario, in: folder)
             reload()
@@ -152,7 +154,7 @@ final class PadLibrary: ObservableObject {
         let working = workingFile?.standardizedFileURL
         if let current = session?.url.standardizedFileURL, current == working || files.contains(current) { session = nil }
         guard let folder else { return }
-        let bin = folder.appendingPathComponent("Supprimés sur le site", isDirectory: true)
+        let bin = folder.appendingPathComponent(L10n.tr("Supprimés sur le site"), isDirectory: true)
         for url in files where url != working {
             try? FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
             var target = bin.appendingPathComponent(url.lastPathComponent)

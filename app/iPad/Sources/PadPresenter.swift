@@ -10,10 +10,10 @@ enum PadPresenter {
     static func open(_ id: String) {
         switch id {
         case "welcome": dismissAll(); PadLibrary.shared.close()
-        case "help": present(title: "Aide de Scénarisation", style: .pageSheet, largest: true) { HelpWindow() }
-        case "license": present(title: "Licence et crédits", style: .formSheet) { LicenseWindow() }
-        case "site-account": present(title: "Mon compte et mes scénarios", style: .pageSheet) { SiteAccountView() }
-        case "settings": present(title: "Réglages de l’assistant", style: .formSheet) { AISettingsView() }
+        case "help": present(title: L10n.tr("Aide de Scénarisation"), style: .pageSheet, largest: true) { HelpWindow() }
+        case "license": present(title: L10n.tr("Licence et crédits"), style: .formSheet) { LicenseWindow() }
+        case "site-account": present(title: L10n.tr("Mon compte et mes scénarios"), style: .pageSheet) { SiteAccountView() }
+        case "settings": present(title: L10n.tr("Réglages de l’assistant"), style: .formSheet) { AISettingsView() }
         default: break
         }
     }

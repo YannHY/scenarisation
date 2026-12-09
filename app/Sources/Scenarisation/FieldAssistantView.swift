@@ -118,7 +118,7 @@ struct FieldAssistantSheet: View {
                     if !model.proposal.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Proposition").font(.headline)
-                            StudioField(label: "Texte proposé", text: $model.proposal, multiline: true)
+                            StudioField(label: L10n.tr("Texte proposé"), text: $model.proposal, multiline: true)
                             if stale {
                                 Text("Le champ a changé. Générez une nouvelle proposition.").font(.caption).foregroundStyle(.orange)
                             }
@@ -126,14 +126,14 @@ struct FieldAssistantSheet: View {
                     }
                 }.padding(.vertical, 2)
             }.frame(minHeight: 190, maxHeight: 400)
-            Text(configuration.isOnThisMac ? "Texte et contexte pédagogique · traités sur ce Mac." :
-                "Texte et contexte pédagogique · transmis à \(configuration.service.label).")
+            Text(configuration.isOnThisMac ? L10n.tr("Texte et contexte pédagogique · traités sur ce Mac.") :
+                L10n.fmt("Texte et contexte pédagogique · transmis à %@.", configuration.service.label))
                 .font(.caption2).foregroundStyle(.secondary)
             HStack {
                 Button("Réglages") { showSettings = true }.buttonStyle(.borderless)
                 Spacer()
                 Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction).studioButtons()
-                Button(text.isEmpty ? "Insérer" : "Remplacer") {
+                Button(text.isEmpty ? LocalizedStringKey("Insérer") : LocalizedStringKey("Remplacer")) {
                     if model.apply(to: text, replace: { text = $0 }) { dismiss() }
                 }.studioButtons(prominent: true).disabled(!ready || !model.canApply(to: text))
             }

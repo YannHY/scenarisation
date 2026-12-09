@@ -1,5 +1,6 @@
 // Navigation et interactions de l’aide embarquée, sans dépendance réseau.
 (() => {
+  const isEnglish = (document.documentElement.lang || '').toLowerCase().startsWith('en');
   const appearance = matchMedia('(prefers-color-scheme: dark)');
   function syncAppearance() {
     document.documentElement.dataset.theme = appearance.matches ? 'dark' : 'light';
@@ -31,7 +32,7 @@
       details.className = 'help-chapter';
       details.open = true;
       const summary = document.createElement('summary');
-      summary.setAttribute('aria-label', 'Afficher ou réduire le chapitre : ' + title);
+      summary.setAttribute('aria-label', (isEnglish ? 'Expand or collapse chapter: ' : 'Afficher ou réduire le chapitre : ') + title);
       summary.innerHTML = '<i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
       const content = document.createElement('div');
       content.className = 'help-section-body';
@@ -72,7 +73,7 @@
     }
     const original = button.innerHTML;
     button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i>';
-    button.title = 'Copié';
-    setTimeout(() => { button.innerHTML = original; button.title = 'Copier'; }, 1300);
+    button.title = isEnglish ? 'Copied' : 'Copié';
+    setTimeout(() => { button.innerHTML = original; button.title = isEnglish ? 'Copy' : 'Copier'; }, 1300);
   });
 })();

@@ -44,16 +44,16 @@ struct ParametersView: View {
     private var mainColumn: some View {
         VStack(alignment: .leading, spacing: 24) {
             parameterCard {
-                ExpandableText(label: "Description", text: text("description"), focus: "scenario::description")
+                ExpandableText(label: L10n.tr("Description"), text: text("description"), focus: "scenario::description")
             }
             parameterCard {
-                ExpandableText(label: "Commande institutionnelle", text: text("command"), focus: "scenario::command")
+                ExpandableText(label: L10n.tr("Commande institutionnelle"), text: text("command"), focus: "scenario::command")
             }
             parameterCard {
-                ExpandableText(label: "Objectifs de la formation", text: text("personas"), aiPurpose: .objectives,
+                ExpandableText(label: L10n.tr("Objectifs de la formation"), text: text("personas"), aiPurpose: .objectives,
                                focus: "scenario::personas")
             }
-            parameterCard("Acquis d’apprentissage") {
+            parameterCard(L10n.tr("Acquis d’apprentissage")) {
                 BloomOutcomes(scenario: $scenario)
             }
         }
@@ -61,43 +61,43 @@ struct ParametersView: View {
 
     private var detailsColumn: some View {
         VStack(alignment: .leading, spacing: 24) {
-            parameterCard("Durée") {
+            parameterCard(L10n.tr("Durée")) {
                 VStack(alignment: .leading, spacing: 8) {
-                    fieldLabel("Durée prévue")
+                    fieldLabel(L10n.tr("Durée prévue"))
                     HStack(spacing: 12) {
-                        timeInput("Jours prévus", value: number("learningDays"), unit: "j")
-                        timeInput("Heures prévues", value: number("learningHours"), unit: "h")
-                        timeInput("Minutes prévues", value: number("learningMinutes"), unit: "min")
+                        timeInput(L10n.tr("Jours prévus"), value: number("learningDays"), unit: L10n.tr("j"))
+                        timeInput(L10n.tr("Heures prévues"), value: number("learningHours"), unit: "h")
+                        timeInput(L10n.tr("Minutes prévues"), value: number("learningMinutes"), unit: "min")
                     }
                 }
                 Divider()
                 LabeledContent("Durée conçue") {
                     let dayMinutes = max(60, (scenario.meta["dayHours"]?.number ?? 7) * 60)
                     let total = scenario.duration
-                    Text("\(Int(total / dayMinutes)) j  \(Int(total.truncatingRemainder(dividingBy: dayMinutes) / 60)) h  \(Int(total.truncatingRemainder(dividingBy: 60))) min")
+                    Text("\(Int(total / dayMinutes)) \(L10n.tr("j"))  \(Int(total.truncatingRemainder(dividingBy: dayMinutes) / 60)) h  \(Int(total.truncatingRemainder(dividingBy: 60))) min")
                         .foregroundStyle(.secondary).monospacedDigit()
                 }
                 LabeledContent("1 jour =") {
-                    timeInput("Heures par jour", value: number("dayHours", fallback: 7, minimum: 1), unit: "heures")
+                    timeInput(L10n.tr("Heures par jour"), value: number("dayHours", fallback: 7, minimum: 1), unit: L10n.tr("heures"))
                 }
             }
-            parameterCard("Contexte") {
-                select("Mode", selection: text("modeDelivery"), choices: [Choice("", "À définir"), Choice("onsite", "Présentiel"), Choice("online", "Distanciel"), Choice("hybrid", "Hybride")])
+            parameterCard(L10n.tr("Contexte")) {
+                select(L10n.tr("Mode"), selection: text("modeDelivery"), choices: [Choice("", L10n.tr("À définir")), Choice("onsite", L10n.tr("Présentiel")), Choice("online", L10n.tr("Distanciel")), Choice("hybrid", L10n.tr("Hybride"))])
                 if case .success(let catalog) = SchoolCatalog.bundled {
-                    select("Système / classification", selection: Binding(get: { text("schoolSystem").wrappedValue }, set: {
+                    select(L10n.tr("Système / classification"), selection: Binding(get: { text("schoolSystem").wrappedValue }, set: {
                         scenario.meta["schoolSystem"] = .string($0); scenario.meta["schoolLevel"] = .string("")
-                    }), choices: [Choice("", "À définir")] + catalog.systems.map(\.choice))
-                    select("Niveau", selection: text("schoolLevel"), choices: [Choice("", "À définir")] +
+                    }), choices: [Choice("", L10n.tr("À définir"))] + catalog.systems.map(\.choice))
+                    select(L10n.tr("Niveau"), selection: text("schoolLevel"), choices: [Choice("", L10n.tr("À définir"))] +
                         (catalog.levels[text("schoolSystem").wrappedValue] ?? []).map(\.choice))
                         .disabled(text("schoolSystem").wrappedValue.isEmpty)
                 }
                 Divider()
-                contextField("Taille du groupe", key: "sizeClass", prompt: "Ex. 24 élèves")
-                contextField("Concepteur(s)", key: "designers", prompt: "Facultatif")
-                contextField("Enseignant(s)", key: "trainers", prompt: "Facultatif")
+                contextField(L10n.tr("Taille du groupe"), key: "sizeClass", prompt: L10n.tr("Ex. 24 élèves"))
+                contextField(L10n.tr("Concepteur(s)"), key: "designers", prompt: L10n.tr("Facultatif"))
+                contextField(L10n.tr("Enseignant(s)"), key: "trainers", prompt: L10n.tr("Facultatif"))
             }
             parameterCard {
-                ExpandableText(label: "Matériel enseignant", text: text("teacherMaterials"), focus: "scenario::teacherMaterials")
+                ExpandableText(label: L10n.tr("Matériel enseignant"), text: text("teacherMaterials"), focus: "scenario::teacherMaterials")
             }
         }
     }
@@ -156,7 +156,7 @@ struct ChoicePicker: View {
             Text(title)
             Spacer()
             Picker(title, selection: $selection) {
-                if !choices.contains(where: { $0.id == selection }) { Text(selection.isEmpty ? "À définir" : selection).tag(selection) }
+                if !choices.contains(where: { $0.id == selection }) { Text(selection.isEmpty ? L10n.tr("À définir") : selection).tag(selection) }
                 ForEach(choices) { Text($0.label).tag($0.id) }
             }.labelsHidden().frame(width: 245)
         }
@@ -165,10 +165,23 @@ struct ChoicePicker: View {
 
 struct BloomCategory: Decodable, Identifiable, Sendable {
     let id: String
+    let idEn: String?
     let label: String
+    let labelEn: String?
     let verbs: [String]
+    let verbsEn: [String]?
+
+    var localizedID: String { L10n.pick(fr: id, en: idEn) }
+    var localizedLabel: String { L10n.pick(fr: label, en: labelEn) }
+    var localizedVerbs: [String] { L10n.isEnglish ? (verbsEn ?? verbs) : verbs }
+    var allVerbs: [String] { verbs + (verbsEn ?? []) }
+
+    func matches(id value: String) -> Bool {
+        id == value || idEn == value
+    }
+
     static let bundled: Result<[BloomCategory], Error> = Result {
-        guard let url = Bundle.module.url(forResource: "bloom", withExtension: "json") else { throw ScenarioError.invalid("Taxonomie de Bloom absente.") }
+        guard let url = Bundle.module.url(forResource: "bloom", withExtension: "json") else { throw ScenarioError.invalid(L10n.tr("Taxonomie de Bloom absente.")) }
         return try JSONDecoder().decode([BloomCategory].self, from: Data(contentsOf: url))
     }
 }
@@ -203,12 +216,12 @@ struct BloomOutcomes: View {
                     }.buttonStyle(.plain).help("Modifier le niveau de Bloom et le verbe")
                     TextField("L’élève sera capable de…", text: outcomeText(index), axis: .vertical)
                         .textFieldStyle(.plain).multilineTextAlignment(.leading)
-                    IconButton(title: "Retirer l’acquis", icon: "close", size: 10) {
+                    IconButton(title: L10n.tr("Retirer l’acquis"), icon: "close", size: 10) {
                         var values = outcomes; values.remove(at: index); scenario.meta["sliders"] = .array(values)
                     }
                 }
             }
-            Button { editing = nil; showEditor = true } label: { ActionLabel(title: "Ajouter un acquis", icon: "plus") }
+            Button { editing = nil; showEditor = true } label: { ActionLabel(title: L10n.tr("Ajouter un acquis"), icon: "plus") }
                 .buttonStyle(.borderless)
         }
         .sheet(isPresented: $showEditor) {
@@ -231,7 +244,9 @@ struct BloomEditor: View {
     @State private var text: String
     init(original: [String: JSONValue]?, save: @escaping ([String: JSONValue]) -> Void) {
         self.original = original; self.save = save
-        _category = State(initialValue: original?["category"]?.string ?? "comprendre")
+        let rawCategory = original?["category"]?.string ?? "comprendre"
+        let canonical = (try? BloomCategory.bundled.get().first { $0.matches(id: rawCategory) }?.id) ?? "comprendre"
+        _category = State(initialValue: canonical)
         _verb = State(initialValue: original?["verb"]?.string ?? "")
         _text = State(initialValue: original?["text"]?.string ?? "")
     }
@@ -240,10 +255,10 @@ struct BloomEditor: View {
             Text("Acquis d’apprentissage").font(.title2.bold())
             if case .success(let categories) = BloomCategory.bundled {
                 Picker("Niveau de Bloom", selection: $category) {
-                    ForEach(categories) { Text($0.label).tag($0.id) }
+                    ForEach(categories) { Text($0.localizedLabel).tag($0.id) }
                 }.pickerStyle(.segmented).labelsHidden()
                 Text("Choisir un verbe").font(.headline)
-                let verbs = categories.first { $0.id == category }?.verbs ?? []
+                let verbs = categories.first { $0.id == category }?.localizedVerbs ?? []
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(verbs, id: \.self) { value in
                         Button { verb = value } label: {
@@ -255,16 +270,17 @@ struct BloomEditor: View {
                         }.buttonStyle(.plain)
                     }
                 }
-                StudioField(label: "Verbe", text: $verb)
-                ExpandableText(label: "L’élève sera capable de…", text: $text, aiPurpose: .outcome(
-                    category: categories.first { $0.id == category }?.label ?? category, verb: verb))
+                StudioField(label: L10n.tr("Verbe"), text: $verb)
+                ExpandableText(label: L10n.tr("L’élève sera capable de…"), text: $text, aiPurpose: .outcome(
+                    category: categories.first { $0.id == category }?.localizedLabel ?? category, verb: verb))
                 HStack {
                     Button("Annuler") { dismiss() }.keyboardShortcut(.cancelAction).studioButtons()
                     Spacer()
                     Button("Enregistrer") {
+                        let chosen = categories.first { $0.id == category }
                         var object = original ?? ["id": .string(UUID().uuidString)]
-                        object["category"] = .string(category)
-                        object["categoryLabel"] = .string(categories.first { $0.id == category }?.label ?? "")
+                        object["category"] = .string(chosen?.localizedID ?? category)
+                        object["categoryLabel"] = .string(chosen?.localizedLabel ?? "")
                         object["verb"] = .string(verb); object["text"] = .string(text)
                         save(object)
                     }.disabled(verb.isEmpty || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

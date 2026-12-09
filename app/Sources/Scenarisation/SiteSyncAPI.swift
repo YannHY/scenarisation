@@ -38,11 +38,25 @@ struct SiteSyncAPI: SiteSyncService {
     }
 
     func list() async throws -> [SiteDesignSummary] {
-        struct Response: Decodable { let success: Bool; let items: [SiteDesignSummary] }
+        try await listWithFolders().items
+    }
+
+    func listWithFolders() async throws -> SiteListPayload {
+        struct Response: Decodable {
+            let success: Bool
+            let items: [SiteDesignSummary]
+            let folders: [SiteRemoteFolder]?
+        }
         let response: Response = try await request("list_designs.php")
         guard response.success, response.items.allSatisfy({ $0.id > 0 && $0.revision > 0 }),
               Set(response.items.map(\.id)).count == response.items.count else { throw SiteSyncError.invalidResponse }
-        return response.items
+        return SiteListPayload(items: response.items, folders: response.folders)
+    }
+
+    func organize(_ value: SiteOrganizationRequest) async throws -> SiteOrganizationResponse {
+        let response: SiteOrganizationResponse = try await request("organize_designs.php", body: JSONEncoder().encode(value))
+        guard response.success else { throw SiteSyncError.invalidResponse }
+        return response
     }
 
     func download(_ id: Int) async throws -> SiteDesign {

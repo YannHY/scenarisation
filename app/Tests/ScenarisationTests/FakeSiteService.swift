@@ -11,6 +11,10 @@ actor FakeSiteService: SiteSyncService {
         var sharedWithCaller: Set<Int> = []
         /// Parmi eux, ceux que le compte de test peut seulement consulter.
         var viewOnly: Set<Int> = []
+        var folders: [SiteRemoteFolder] = []
+        var nextFolderID = 1
+        var organization: [Int: RemoteItemOrganization] = [:]
+        var supportsOrganization = false
     }
     private var state = State(designs: ["Découvrir et s’entraîner", "Préparer un débat"].enumerated().map { index, name in
         var document = Scenario.template()
@@ -24,9 +28,66 @@ actor FakeSiteService: SiteSyncService {
         try Task.checkCancellation()
         if offline { throw URLError(.notConnectedToInternet) }
     }
+    func enableOrganization() { state.supportsOrganization = true }
+    func seedFolder(name: String, color: String = "slate") -> SiteRemoteFolder {
+        state.supportsOrganization = true
+        let folder = SiteRemoteFolder(id: state.nextFolderID, name: name, color: color)
+        state.nextFolderID += 1
+        state.folders.append(folder)
+        return folder
+    }
+    func seedOrganization(designID: Int, folderId: Int? = nil, isFavorite: Bool = false, tags: [String] = []) {
+        state.supportsOrganization = true
+        state.organization[designID] = RemoteItemOrganization(folderId: folderId, isFavorite: isFavorite, tags: tags)
+    }
+    func remoteFolders() -> [SiteRemoteFolder] { state.folders }
+    func remoteOrganization(for designID: Int) -> RemoteItemOrganization? { state.organization[designID] }
+
     func list() async throws -> [SiteDesignSummary] {
         try checkConnection()
         return state.designs.map(summary)
+    }
+    func listWithFolders() async throws -> SiteListPayload {
+        try checkConnection()
+        return SiteListPayload(items: state.designs.map(summary), folders: state.supportsOrganization ? state.folders : nil)
+    }
+    func organize(_ request: SiteOrganizationRequest) async throws -> SiteOrganizationResponse {
+        try checkConnection()
+        guard state.supportsOrganization else { throw SiteSyncError.organizationUnavailable }
+        switch request.action {
+        case "create_folder":
+            let name = OrganizationText.folderName(request.name ?? "", allowDefault: request.autoNumber == true)
+            let folder = SiteRemoteFolder(id: state.nextFolderID, name: name, color: FolderColor(key: request.color).rawValue)
+            state.nextFolderID += 1
+            state.folders.append(folder)
+            return SiteOrganizationResponse(success: true, folder: folder)
+        case "update_folder":
+            guard let id = request.id, let idx = state.folders.firstIndex(where: { $0.id == id }) else { throw SiteSyncError.missing }
+            let current = state.folders[idx]
+            let updated = SiteRemoteFolder(id: id,
+                                           name: request.name.map { OrganizationText.folderName($0, allowDefault: false) } ?? current.name,
+                                           color: request.color.map { FolderColor(key: $0).rawValue } ?? current.color)
+            state.folders[idx] = updated
+            return SiteOrganizationResponse(success: true, folder: updated)
+        case "delete_folder":
+            guard let id = request.id else { throw SiteSyncError.missing }
+            state.folders.removeAll { $0.id == id }
+            for (designID, org) in state.organization where org.folderId == id {
+                state.organization[designID]?.folderId = nil
+            }
+            return SiteOrganizationResponse(success: true, id: id)
+        case "set_organization":
+            guard let designID = request.designId else { throw SiteSyncError.missing }
+            var current = state.organization[designID] ?? RemoteItemOrganization()
+            if request.includeFolderId { current.folderId = request.folderId }
+            if let fav = request.favorite { current.isFavorite = fav }
+            if let tags = request.tags { current.tags = OrganizationText.tags(tags) }
+            state.organization[designID] = current
+            return SiteOrganizationResponse(success: true, organization: SiteRemoteOrganization(
+                designId: designID, folderId: current.folderId, isFavorite: current.isFavorite, tags: current.tags))
+        default:
+            throw SiteSyncError.invalidResponse
+        }
     }
     func download(_ id: Int) async throws -> SiteDesign {
         try checkConnection()
@@ -103,6 +164,12 @@ actor FakeSiteService: SiteSyncService {
         var summary = Self.summary(design)
         if state.sharedWithCaller.contains(design.id) {
             summary.role = state.viewOnly.contains(design.id) ? "viewer" : "editor"; summary.owner = "Collègue"; summary.shared = true
+        }
+        if state.supportsOrganization {
+            let org = state.organization[design.id] ?? RemoteItemOrganization()
+            summary.folderId = org.folderId
+            summary.isFavorite = org.isFavorite
+            summary.tags = org.tags
         }
         return summary
     }

@@ -295,7 +295,7 @@ enum RichPage {
     static func document(body: String, fontSize: CGFloat, padding: CGFloat, extraStyle: String = "", extraScript: String = "",
                          math: Bool = true) -> String {
         """
-        <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\(math ? KaTeX.head : "<script>\(KaTeX.renderCall)</script>")
+        <!doctype html><html lang="\(L10n.language)"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\(math ? KaTeX.head : "<script>\(KaTeX.renderCall)</script>")
         <style>\(style)\(extraStyle)</style></head>
         <body style="--size:\(Int(fontSize))px;--pad:\(Int(padding))px"><main id="content">\(body)</main>
         <script>
@@ -469,7 +469,7 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 struct MarkdownPreview: View {
     let text: String
     var fontSize: CGFloat = 13.5
-    var placeholder = "Rien à afficher."
+    var placeholder: String = L10n.tr("Rien à afficher.")
     var body: some View {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Text(placeholder).font(.system(size: fontSize)).foregroundStyle(.tertiary)

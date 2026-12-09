@@ -9,14 +9,14 @@ enum SiteAuthError: LocalizedError {
     case invalidCallback, denied, invalidResponse, reconnect, unavailable, keychain, busy, identityChanged
     var errorDescription: String? {
         switch self {
-        case .invalidCallback: "Le retour de connexion n’est pas valide. Recommencez depuis l’application."
-        case .denied: "La connexion au compte a été annulée."
-        case .invalidResponse: "Le site a renvoyé une réponse de connexion inattendue."
-        case .reconnect: "Votre session du site a expiré ou a été révoquée. Reconnectez-vous ; vos copies locales sont conservées."
-        case .unavailable: "La connexion au site est temporairement indisponible. Réessayez."
-        case .keychain: "La session du site n’a pas pu être enregistrée dans le Trousseau. Réessayez avant de synchroniser."
-        case .busy: "Une opération de connexion est déjà en cours."
-        case .identityChanged: "L’identité du compte a changé pendant la connexion. Reconnectez-vous."
+        case .invalidCallback: L10n.tr("Le retour de connexion n’est pas valide. Recommencez depuis l’application.")
+        case .denied: L10n.tr("La connexion au compte a été annulée.")
+        case .invalidResponse: L10n.tr("Le site a renvoyé une réponse de connexion inattendue.")
+        case .reconnect: L10n.tr("Votre session du site a expiré ou a été révoquée. Reconnectez-vous ; vos copies locales sont conservées.")
+        case .unavailable: L10n.tr("La connexion au site est temporairement indisponible. Réessayez.")
+        case .keychain: L10n.tr("La session du site n’a pas pu être enregistrée dans le Trousseau. Réessayez avant de synchroniser.")
+        case .busy: L10n.tr("Une opération de connexion est déjà en cours.")
+        case .identityChanged: L10n.tr("L’identité du compte a changé pendant la connexion. Reconnectez-vous.")
         }
     }
 }

@@ -22,9 +22,9 @@ enum ScenarioFolder {
     @MainActor @discardableResult
     static func choose() -> URL? {
         let panel = NSOpenPanel()
-        panel.title = "Dossier des scénarios"
-        panel.message = "Choisissez le dossier où vos scénarios seront enregistrés automatiquement."
-        panel.prompt = "Choisir"
+        panel.title = L10n.tr("Dossier des scénarios")
+        panel.message = L10n.tr("Choisissez le dossier où vos scénarios seront enregistrés automatiquement.")
+        panel.prompt = L10n.tr("Choisir")
         panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
         panel.directoryURL = current ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
@@ -50,7 +50,7 @@ enum ScenarioFolder {
         var name = title.components(separatedBy: forbidden).joined(separator: "-")
         name = String(name.trimmingCharacters(in: .whitespaces).prefix(80)).trimmingCharacters(in: .whitespaces)
         while name.hasPrefix(".") { name.removeFirst() }
-        return name.isEmpty ? "Sans titre" : name
+        return name.isEmpty ? L10n.tr("Sans titre") : name
     }
 
     /// Premier nom libre du dossier : « Titre.json », puis « Titre 2.json »…
@@ -90,8 +90,9 @@ enum ScenarioFolder {
         let name = url.deletingPathExtension().lastPathComponent
         let unnumbered = name.replacingOccurrences(of: #" \d+$"#, with: "", options: .regularExpression)
         let target = fileName(title: title)
-        let follows = [name, unnumbered].contains { $0 == "Sans titre" || $0 == fileName(title: previousTitle) }
-        guard follows, target != "Sans titre", target != name, target != unnumbered else { return nil }
+        let untitledNames = Set(["Sans titre", "Untitled", L10n.tr("Sans titre")])
+        let follows = [name, unnumbered].contains { untitledNames.contains($0) || $0 == fileName(title: previousTitle) }
+        guard follows, !untitledNames.contains(target), target != name, target != unnumbered else { return nil }
         return availableURL(target, in: url.deletingLastPathComponent(), excluding: url)
     }
 
@@ -101,7 +102,7 @@ enum ScenarioFolder {
 
     /// Un scénario vide, juste créé, n’est pas encore envoyé : le compte ne reçoit pas de brouillons abandonnés.
     static func hasContent(_ scenario: Scenario) -> Bool {
-        !scenario.moments.isEmpty || !["", "Sans titre"].contains(scenario.name.trimmingCharacters(in: .whitespaces))
+        !scenario.moments.isEmpty || !["", "Sans titre", "Untitled", L10n.tr("Sans titre")].contains(scenario.name.trimmingCharacters(in: .whitespaces))
     }
 
     static func extractAssistantStart(from scenario: inout Scenario) -> Bool {
@@ -152,7 +153,7 @@ struct ScenarioFolderSection: View {
     var body: some View {
         Section {
             LabeledContent("Dossier") {
-                Text(path.isEmpty ? "Non choisi" : (path as NSString).abbreviatingWithTildeInPath)
+                Text(path.isEmpty ? L10n.tr("Non choisi") : (path as NSString).abbreviatingWithTildeInPath)
                     .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             HStack {
@@ -160,7 +161,7 @@ struct ScenarioFolderSection: View {
                 if !path.isEmpty, let url = ScenarioFolder.current {
                     Button("Afficher dans le Finder") { NSWorkspace.shared.open(url) }
                 }
-                Button(path.isEmpty ? "Choisir…" : "Modifier…") { ScenarioFolder.choose() }
+                Button(path.isEmpty ? L10n.tr("Choisir…") : L10n.tr("Modifier…")) { ScenarioFolder.choose() }
             }
         } header: {
             Text("Scénarios")

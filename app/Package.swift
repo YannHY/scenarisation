@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Scenarisation",
+    defaultLocalization: "fr",
     platforms: [.macOS(.v15)],
     products: [.executable(name: "Scenarisation", targets: ["Scenarisation"])],
     // Sparkle : mises à jour de l’app Mac distribuée hors App Store (voir AppUpdater.swift).

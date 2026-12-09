@@ -655,7 +655,7 @@ function ensureMarkdownPreviews(root = document) {
   });
 }
 
-const AUTO_RESIZE_SELECTOR = ".session-title, .session-objectives, .session-intentions, .activity-description, .activity-instructions, .session-notes-input, .panel-textarea, .outcome-text";
+const AUTO_RESIZE_SELECTOR = ".session-title, .session-objectives, .session-intentions, .activity-title, .activity-description, .activity-instructions, .session-notes-input, .panel-textarea, .outcome-text";
 
 /* scrollHeight excludes the border, but these textareas are border-box, so
    assigning it directly left the last line clipped by the border width. */

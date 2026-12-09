@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/native-oauth.php';
 require_once __DIR__ . '/native-collaboration.php';
+require_once __DIR__ . '/design-organization.php';
 
 function native_api_user(string $scope): array
 {
@@ -11,7 +12,7 @@ function native_api_user(string $scope): array
 /** Scénarios du compte, suivis de ceux qui lui sont partagés ; le rôle distingue les deux. */
 function native_api_list(PDO $db, int $userId): array
 {
-    $query = $db->prepare('SELECT d.id, d.title, d.revision, d.updated_at, d.owner_user_id, u.username AS owner_name,
+    $query = $db->prepare('SELECT d.id, d.title, d.revision, d.updated_at, d.created_at, d.owner_user_id, u.username AS owner_name,
             mine.role AS member_role
         FROM learning_designs d JOIN users u ON u.id = d.owner_user_id
         LEFT JOIN design_collaborators mine ON mine.design_id = d.id AND mine.user_id = ?
@@ -19,24 +20,37 @@ function native_api_list(PDO $db, int $userId): array
         ORDER BY d.updated_at DESC, d.id DESC');
     $query->execute([$userId, $userId]);
     $shared = native_shared_design_ids($db, $userId);
+    $folders = design_org_folders($db, $userId);
+    $orgMap = design_org_map($db, $userId);
     $items = [];
     foreach ($query->fetchAll() as $row) {
         $owned = (int)$row['owner_user_id'] === $userId;
         // Une invitation n’est visible que tant que le compte invité reste actif et vérifié.
         if (!$owned && !isset($shared[(int)$row['id']])) continue;
+        $designId = (int)$row['id'];
+        $org = $orgMap[$designId] ?? ['folderId' => null, 'isFavorite' => false, 'tags' => []];
         $items[] = [
-            'id' => (int)$row['id'], 'title' => (string)$row['title'],
+            'id' => $designId, 'title' => (string)$row['title'],
             'revision' => (int)$row['revision'], 'updatedAt' => (string)$row['updated_at'],
+            'createdAt' => (string)$row['created_at'],
             'role' => $owned ? 'owner' : native_collaborator_role($row['member_role']), 'owner' => (string)$row['owner_name'],
-            'shared' => isset($shared[(int)$row['id']]),
+            'shared' => isset($shared[$designId]),
+            'folderId' => $org['folderId'],
+            'isFavorite' => $org['isFavorite'],
+            'tags' => $org['tags'],
         ];
     }
     $deleted = $db->prepare('SELECT design_id, deleted_at FROM native_design_deletions
         WHERE owner_user_id = ? ORDER BY deleted_at, design_id');
     $deleted->execute([$userId]);
-    return ['success' => true, 'items' => $items, 'deleted' => array_map(static fn($row) => [
+    return ['success' => true, 'items' => $items, 'folders' => $folders, 'deleted' => array_map(static fn($row) => [
         'id' => (int)$row['design_id'], 'deletedAt' => (int)$row['deleted_at'],
     ], $deleted->fetchAll())];
+}
+
+function native_api_organize(PDO $db, int $userId, array $input): array
+{
+    return design_org_execute($db, $userId, $input);
 }
 
 function native_api_get(PDO $db, int $userId, int $designId): array

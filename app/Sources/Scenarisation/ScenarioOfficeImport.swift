@@ -5,10 +5,10 @@ enum ScenarioOfficeReader {
     static func xml(_ data: Data) throws -> XMLDocument {
         let text = try ScenarioImporter.text(data).uppercased()
         guard !text.contains("<!DOCTYPE"), !text.contains("<!ENTITY") else {
-            throw ScenarioError.invalid("Les déclarations d’entités XML ne sont pas acceptées.")
+            throw ScenarioError.invalid(L10n.tr("Les déclarations d’entités XML ne sont pas acceptées."))
         }
         do { return try XMLDocument(data: data, options: [.nodeLoadExternalEntitiesNever]) }
-        catch { throw ScenarioError.invalid("Le document contient un fichier XML invalide.") }
+        catch { throw ScenarioError.invalid(L10n.tr("Le document contient un fichier XML invalide.")) }
     }
     static func children(_ node: XMLNode, _ name: String) -> [XMLNode] {
         (node.children ?? []).filter { $0.kind == .element && $0.localName == name }
@@ -28,7 +28,7 @@ enum ScenarioOfficeReader {
     static func spreadsheet(_ data: Data) throws -> [[String]] {
         let files = try ImportZip.files(data)
         guard let workbookData = files["xl/workbook.xml"], let relationshipsData = files["xl/_rels/workbook.xml.rels"] else {
-            throw ScenarioError.invalid("Ce fichier n’est pas un classeur Excel .xlsx reconnu.")
+            throw ScenarioError.invalid(L10n.tr("Ce fichier n’est pas un classeur Excel .xlsx reconnu."))
         }
         let workbook = try xml(workbookData); let relationships = try xml(relationshipsData)
         let shared: [String]
@@ -48,30 +48,30 @@ enum ScenarioOfficeReader {
             var rows: [[String]] = []
             for row in descendants(document, "sheetData").flatMap({ children($0, "row") }) {
                 visitedRows += 1
-                guard visitedRows <= 100_000 else { throw ScenarioError.invalid("Le classeur contient trop de lignes.") }
+                guard visitedRows <= 100_000 else { throw ScenarioError.invalid(L10n.tr("Le classeur contient trop de lignes.")) }
                 var values: [String] = []
                 for cell in children(row, "c") {
                     let reference = attribute(cell, "r")
                     var column = values.count
                     if !reference.isEmpty {
                         guard let letters = ImportValues.captures("^([A-Z]+)[1-9][0-9]*$", reference)?.first, letters.count <= 3 else {
-                            throw ScenarioError.invalid("Référence de cellule Excel invalide.")
+                            throw ScenarioError.invalid(L10n.tr("Référence de cellule Excel invalide."))
                         }
                         column = letters.uppercased().utf8.reduce(0) { $0 * 26 + Int($1) - 64 } - 1
                     }
-                    guard column >= values.count, column < 4096 else { throw ScenarioError.invalid("Colonnes Excel invalides ou trop nombreuses.") }
+                    guard column >= values.count, column < 4096 else { throw ScenarioError.invalid(L10n.tr("Colonnes Excel invalides ou trop nombreuses.")) }
                     materializedCells += column + 1 - values.count
                     guard materializedCells <= 1_000_000 else {
-                        throw ScenarioError.invalid("Le classeur contient trop de cellules, y compris les cellules vides intermédiaires.")
+                        throw ScenarioError.invalid(L10n.tr("Le classeur contient trop de cellules, y compris les cellules vides intermédiaires."))
                     }
                     while values.count <= column { values.append("") }
                     let type = attribute(cell, "t")
                     let raw = children(cell, "v").first?.stringValue ?? ""
                     if type == "s" {
-                        guard let index = Int(raw), shared.indices.contains(index) else { throw ScenarioError.invalid("Texte partagé Excel introuvable.") }
+                        guard let index = Int(raw), shared.indices.contains(index) else { throw ScenarioError.invalid(L10n.tr("Texte partagé Excel introuvable.")) }
                         values[column] = shared[index]
                     } else if type == "inlineStr" { values[column] = textRuns(cell) }
-                    else if type == "e" { throw ScenarioError.invalid("Le classeur contient une cellule en erreur (\(reference)).") }
+                    else if type == "e" { throw ScenarioError.invalid(L10n.fmt("Le classeur contient une cellule en erreur (%@).", reference)) }
                     else { values[column] = raw }
                 }
                 if !values.allSatisfy({ ImportValues.clean($0).isEmpty }) { rows.append(values) }
@@ -79,18 +79,18 @@ enum ScenarioOfficeReader {
             // A workbook can have a cover sheet before the actual scenario sheet.
             if let header = rows.first {
                 let normalized = Set(header.map(ImportValues.token))
-                if (!normalized.isDisjoint(with: ["session_index", ImportValues.token("N° de séance")])) &&
-                   (!normalized.isDisjoint(with: ["session_title", ImportValues.token("Titre de la séance")])) { return rows }
+                if (!normalized.isDisjoint(with: ["session_index", ImportValues.token("N° de séance"), ImportValues.token("Session #")])) &&
+                   (!normalized.isDisjoint(with: ["session_title", ImportValues.token("Titre de la séance"), ImportValues.token("Session title")])) { return rows }
             }
         }
-        throw ScenarioError.invalid("Aucune feuille ne contient les colonnes d’un scénario Scénarisation.")
+        throw ScenarioError.invalid(L10n.tr("Aucune feuille ne contient les colonnes d’un scénario Scénarisation."))
     }
 
     static func html(_ source: String) throws -> String {
         // Read a DOM without executing scripts or loading any external resources.
         let source = source.replacingOccurrences(of: "(?i)<!doctype\\s+html\\s*>", with: "", options: .regularExpression)
         guard !source.uppercased().contains("<!DOCTYPE"), !source.uppercased().contains("<!ENTITY") else {
-            throw ScenarioError.invalid("Ce document HTML contient des déclarations non prises en charge.")
+            throw ScenarioError.invalid(L10n.tr("Ce document HTML contient des déclarations non prises en charge."))
         }
         let document = try XMLDocument(xmlString: source, options: [.documentTidyHTML, .nodeLoadExternalEntitiesNever])
         var lines: [String] = []; var inMoment = false; var inActivity = false
@@ -116,11 +116,13 @@ enum ScenarioOfficeReader {
                 if name == "h1" { lines.append("# " + value) }
                 else if name == "h2" {
                     lines.append("## " + value)
-                    inMoment = !["parametres", "seances", "consignes pour les eleves", "description", "commande institutionnelle", "materiel enseignant", "objectifs", "acquis d'apprentissage"].contains(ImportValues.token(value))
+                    inMoment = !["parametres", "settings", "seances", "sessions", "consignes pour les eleves", "instructions for students", "instructions for learners", "student instructions",
+                                 "description", "commande institutionnelle", "institutional brief", "institutional mandate", "materiel enseignant", "teacher materials",
+                                 "objectifs", "objectives", "acquis d'apprentissage", "learning outcomes"].contains(ImportValues.token(value))
                     inActivity = false
                 } else {
                     lines.append("### " + value)
-                    inActivity = ImportValues.captures("^(?:\\d+\\.\\d+|Activit[eé]\\s+\\d+)", value) != nil
+                    inActivity = ImportValues.captures("^(?:\\d+\\.\\d+|(?:Activit[eé]|Activity)\\s+\\d+)", value) != nil
                 }
                 lines.append(""); return
             }
@@ -134,15 +136,15 @@ enum ScenarioOfficeReader {
                 let value = ImportValues.clean(content(node))
                 if let strong = (node.children ?? []).first(where: { $0.name == "strong" }),
                    let label = strong.stringValue {
-                    if ImportValues.clean(label) == "1 jour =" {
+                    if ["1 jour =", "1 day ="].contains(ImportValues.clean(label)) {
                         lines.append("- 1 jour = " + ImportValues.clean(String(value.dropFirst(label.count))))
                     } else if label.trimmingCharacters(in: .whitespaces).hasSuffix(":") {
                         let field = label.trimmingCharacters(in: .whitespacesAndNewlines).dropLast()
                         let rest = ImportValues.clean(String(value.dropFirst(label.count)))
-                        if inMoment && !inActivity && ["objectifs", "choix pedagogiques", "notes"].contains(ImportValues.token(String(field))) {
+                        if inMoment && !inActivity && ["objectifs", "objectives", "choix pedagogiques", "pedagogical choices", "pedagogical intentions", "notes"].contains(ImportValues.token(String(field))) {
                             lines.append("> \(field):"); lines.append(contentsOf: rest.components(separatedBy: "\n").map { "> " + $0 })
                         } else { lines.append("- \(field): \(rest)") }
-                    } else if inActivity && ["consignes pour les eleves", "notes"].contains(ImportValues.token(label)) {
+                    } else if inActivity && ["consignes pour les eleves", "instructions for students", "instructions for learners", "student instructions", "notes"].contains(ImportValues.token(label)) {
                         lines.append("**" + label + "**")
                         let rest = ImportValues.clean(String(value.dropFirst(label.count)))
                         if !rest.isEmpty { lines.append(rest) }
@@ -159,9 +161,9 @@ enum ScenarioOfficeReader {
 
     static func word(_ data: Data) throws -> String {
         let files = try ImportZip.files(data)
-        guard let data = files["word/document.xml"] else { throw ScenarioError.invalid("Ce fichier n’est pas un document Word .docx reconnu.") }
+        guard let data = files["word/document.xml"] else { throw ScenarioError.invalid(L10n.tr("Ce fichier n’est pas un document Word .docx reconnu.")) }
         let document = try xml(data)
-        guard let body = descendants(document, "body").first else { throw ScenarioError.invalid("Le document Word est vide.") }
+        guard let body = descendants(document, "body").first else { throw ScenarioError.invalid(L10n.tr("Le document Word est vide.")) }
         var lines: [String] = []; var inMoment = false; var inActivity = false
         func paragraph(_ node: XMLNode) -> String {
             func content(_ node: XMLNode) -> String {
@@ -173,7 +175,8 @@ enum ScenarioOfficeReader {
             return content(node)
         }
         // Intitulés des fiches d’activité des exports de l’app (ligne d’intitulés, puis ligne de valeurs).
-        let ficheLabels: Set<String> = ["", "duree", "groupe", "enseignement", "rythme", "modalite", "evaluation", "aias", "competences"]
+        let ficheLabels: Set<String> = ["", "duree", "duration", "groupe", "group", "enseignement", "teaching", "rythme", "pacing",
+                                        "modalite", "mode of delivery", "delivery mode", "evaluation", "assessment", "aias", "competences", "competencies"]
         func cellText(_ cell: XMLNode) -> String {
             ImportValues.clean(descendants(cell, "p").map { p in (!descendants(p, "numPr").isEmpty ? "- " : "") + paragraph(p) }.joined(separator: "\n"))
         }
@@ -194,14 +197,14 @@ enum ScenarioOfficeReader {
                 switch style {
                 case "Title": heading = 1
                 case "Heading1", "Heading2", "Heading3":
-                    if ["parametres", "seances", "consignes pour les eleves"].contains(ImportValues.token(value)) { heading = 2 }
+                    if ["parametres", "settings", "seances", "sessions", "consignes pour les eleves", "instructions for students", "instructions for learners", "student instructions"].contains(ImportValues.token(value)) { heading = 2 }
                     else if ImportValues.captures("^\\d+\\.\\s", value) != nil { heading = 2; inMoment = true; inActivity = false }
                     else { heading = 3 }
                 default: heading = size == "32" ? 1 : size == "26" ? 2 : size == "23" ? 3 : nil
                 }
                 if let heading {
                     lines.append(String(repeating: "#", count: heading) + " " + value)
-                    if heading == 3 && ImportValues.captures("^(?:\\d+\\.\\d+|Activit[eé]\\s+\\d+)", value) != nil { inActivity = true }
+                    if heading == 3 && ImportValues.captures("^(?:\\d+\\.\\d+|(?:Activit[eé]|Activity)\\s+\\d+)", value) != nil { inActivity = true }
                 } else {
                     let list = !descendants(child, "numPr").isEmpty
                     lines.append((list ? "- " : "") + value)
@@ -239,7 +242,7 @@ enum ScenarioOfficeReader {
 /// Supports the site's stored entries and Excel/Word's raw DEFLATE entries.
 enum ImportZip {
     static func files(_ data: Data) throws -> [String: Data] {
-        func invalid() -> ScenarioError { .invalid("Archive Office invalide, corrompue ou non prise en charge.") }
+        func invalid() -> ScenarioError { .invalid(L10n.tr("Archive Office invalide, corrompue ou non prise en charge.")) }
         func number(_ offset: Int, _ count: Int) throws -> Int {
             guard offset >= 0, offset <= data.count - count else { throw invalid() }
             return (0..<count).reduce(0) { $0 | (Int(data[offset + $1]) << (8 * $1)) }
@@ -265,7 +268,7 @@ enum ImportZip {
             guard flags & 1 == 0, [0, 8].contains(method), expanded <= ScenarioImporter.limit,
                   offset + 46 + nameLength + extra + comment <= end else { throw invalid() }
             totalSize += expanded
-            guard totalSize <= 80_000_000 else { throw ScenarioError.invalid("Le contenu décompressé du fichier Office dépasse 80 Mo.") }
+            guard totalSize <= 80_000_000 else { throw ScenarioError.invalid(L10n.tr("Le contenu décompressé du fichier Office dépasse 80 Mo.")) }
             guard let name = String(data: data.subdata(in: (offset + 46)..<(offset + 46 + nameLength)), encoding: .utf8), files[name] == nil else { throw invalid() }
             guard try number(local, 4) == 0x04034b50, try number(local + 8, 2) == method else { throw invalid() }
             let start = try local + 30 + number(local + 26, 2) + number(local + 28, 2)

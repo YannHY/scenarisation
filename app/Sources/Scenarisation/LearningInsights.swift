@@ -20,7 +20,7 @@ enum LearningStatistics {
         }
     }
     static func aias(_ scenario: Scenario) -> [LearningSlice] {
-        let choices = [Choice("undecided", "À définir"), Choice("not_applicable", "Non pertinent")] +
+        let choices = [Choice("undecided", L10n.tr("À définir")), Choice("not_applicable", L10n.tr("Non pertinent"))] +
             (1...5).map { Choice(String($0), "AIAS \($0)") }
         return choices.enumerated().compactMap { index, choice in
             let minutes = scenario.moments.flatMap(\.activities).filter { $0.aiasSelection == choice.id }.reduce(0) { $0 + $1.duration }
@@ -35,7 +35,7 @@ struct LearningAnalysis: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 32) {
             HStack(alignment: .firstTextBaseline) {
-                SectionTitle(text: "Expérience d’apprentissage")
+                SectionTitle(text: L10n.tr("Expérience d’apprentissage"))
                 Spacer()
                 Label("\(scenario.duration.formatted()) min", systemImage: "clock").foregroundStyle(.secondary)
             }
@@ -48,14 +48,14 @@ struct LearningAnalysis: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
-                    pie("Type d’apprentissage", key: "type", choices: Pedagogy.types)
-                    pie("Modalité", key: "locationMode", choices: Pedagogy.locations)
-                    pie("Enseignement", key: "teachingMode", choices: Pedagogy.teaching)
-                    pie("Rythme", key: "syncMode", choices: Pedagogy.rhythms)
-                    pie("Évaluation", key: "evaluationMode", choices: Pedagogy.evaluations)
+                    pie(L10n.tr("Type d’apprentissage"), key: "type", choices: Pedagogy.types)
+                    pie(L10n.tr("Modalité"), key: "locationMode", choices: Pedagogy.locations)
+                    pie(L10n.tr("Enseignement"), key: "teachingMode", choices: Pedagogy.teaching)
+                    pie(L10n.tr("Rythme"), key: "syncMode", choices: Pedagogy.rhythms)
+                    pie(L10n.tr("Évaluation"), key: "evaluationMode", choices: Pedagogy.evaluations)
                 }
-                DistributionBar(title: "Groupe", slices: LearningStatistics.slices(scenario, key: "groupMode", choices: Pedagogy.groups))
-                DistributionBar(title: "AIAS · Répartition pondérée par la durée", slices: LearningStatistics.aias(scenario))
+                DistributionBar(title: L10n.tr("Groupe"), slices: LearningStatistics.slices(scenario, key: "groupMode", choices: Pedagogy.groups))
+                DistributionBar(title: L10n.tr("AIAS · Répartition pondérée par la durée"), slices: LearningStatistics.aias(scenario))
             }
         }.padding(.vertical, 8)
     }
@@ -136,9 +136,9 @@ struct ChronologyView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             HStack(alignment: .firstTextBaseline) {
-                SectionTitle(text: "Chronologie des activités")
+                SectionTitle(text: L10n.tr("Chronologie des activités"))
                 Spacer()
-                Button { configure = true } label: { ActionLabel(title: "Configurer les lignes", icon: "settings") }
+                Button { configure = true } label: { ActionLabel(title: L10n.tr("Configurer les lignes"), icon: "settings") }
                     .studioButtons()
             }
             if scenario.activityCount == 0 {
@@ -148,7 +148,7 @@ struct ChronologyView: View {
             ForEach(scenario.moments) { moment in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(moment["title"].isEmpty ? "Sans titre" : moment["title"]).font(.headline)
+                        Text(moment["title"].isEmpty ? L10n.tr("Sans titre") : moment["title"]).font(.headline)
                         Spacer()
                         Text("\(moment.duration.formatted()) min").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     }.padding(.bottom, 6)
@@ -167,7 +167,7 @@ struct ChronologyView: View {
                                                     .frame(width: max(0, width - 2), height: 28).foregroundStyle(.black.opacity(0.75))
                                                     .background(StudioStyle.color(activity["type"]), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                                                     .frame(width: width)
-                                            }.buttonStyle(.plain).help(activity["description"])
+                                            }.buttonStyle(.plain).help(activity["title"].isEmpty ? activity["description"] : activity["title"])
                                         } else { Color.clear.frame(width: width, height: 28) }
                                     }
                                 }
@@ -188,9 +188,9 @@ struct TimelineConfiguration: View {
     @Environment(\.dismiss) private var dismiss
     @State private var category = "locationMode"
     private var groups: [(String, String, [Choice])] {
-        [("locationMode", "Modalité", Pedagogy.locations), ("groupMode", "Groupe", Pedagogy.groups),
-         ("teachingMode", "Enseignement", Pedagogy.teaching), ("syncMode", "Rythme", Pedagogy.rhythms),
-         ("evaluationMode", "Évaluation", Pedagogy.evaluations)]
+        [("locationMode", L10n.tr("Modalité"), Pedagogy.locations), ("groupMode", L10n.tr("Groupe"), Pedagogy.groups),
+         ("teachingMode", L10n.tr("Enseignement"), Pedagogy.teaching), ("syncMode", L10n.tr("Rythme"), Pedagogy.rhythms),
+         ("evaluationMode", L10n.tr("Évaluation"), Pedagogy.evaluations)]
     }
     private var stored: [JSONValue] {
         scenario.fields["partitionLineConfig"]?.array ?? Pedagogy.locations.map {

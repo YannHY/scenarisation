@@ -901,6 +901,7 @@ def command_add_activity(args: argparse.Namespace) -> None:
     session["activities"].append(
         {
             "id": now_id("activity"),
+            "title": (args.title or "").strip(),
             "type": activity_type,
             "duration": max(1, int(args.duration)),
             "groupMode": normalize(args.group, GROUP_ALIASES, "group"),
@@ -999,9 +1000,10 @@ def summarize_document(document: dict[str, Any]) -> str:
             teaching_mode = activity.get("teachingMode")
             if not teaching_mode:
                 teaching_mode = "independent" if activity.get("teacherPresence") == "absent" else "undefined"
+            title_prefix = f"{activity['title']} — " if activity.get("title") else ""
             lines.append(
                 "   "
-                f"{session_index}.{activity_index} {type_label}, "
+                f"{session_index}.{activity_index} {title_prefix}{type_label}, "
                 f"{activity.get('duration')} min, "
                 f"group={activity.get('groupMode')}, "
                 f"teaching={teaching_mode}, "
@@ -1564,6 +1566,7 @@ def build_parser(language: str = "fr") -> argparse.ArgumentParser:
         "--aias", "--aias-level", required=True,
         help=localized(language, "1-5, non-applicable ou indécis ; choix obligatoire", "1-5, not-applicable, or undecided; required"),
     )
+    activity.add_argument("--title", "--titre", default="", help=localized(language, "Titre de l’activité", "Activity title"))
     activity.add_argument("--description", default="")
     activity.add_argument("--instructions", "--consignes", default="")
     activity.add_argument("--notes", default="")

@@ -52,7 +52,7 @@ final class NativeProcessRun {
                         run.timedOut = true; run.stop()
                     }
                 } catch {
-                    run.continuation?.resume(throwing: ScenarioError.invalid("Impossible de lancer \(serviceName). Vérifiez son installation."))
+                    run.continuation?.resume(throwing: ScenarioError.invalid(L10n.fmt("Impossible de lancer %@. Vérifiez son installation.", serviceName)))
                     run.continuation = nil
                 }
             }
@@ -75,14 +75,14 @@ final class NativeProcessRun {
         guard let continuation else { return }
         self.continuation = nil
         if timedOut {
-            continuation.resume(throwing: ScenarioError.invalid("\(serviceName) met trop de temps à répondre. Réessayez.")); return
+            continuation.resume(throwing: ScenarioError.invalid(L10n.fmt("%@ met trop de temps à répondre. Réessayez.", serviceName))); return
         }
         if stopped { continuation.resume(throwing: CancellationError()); return }
         do {
             guard let outputURL,
                   let size = try FileManager.default.attributesOfItem(atPath: outputURL.path)[.size] as? NSNumber,
                   size.intValue <= 20_000_000 else {
-                throw ScenarioError.invalid("La réponse de \(serviceName) est trop volumineuse." )
+                throw ScenarioError.invalid(L10n.fmt("La réponse de %@ est trop volumineuse.", serviceName))
             }
             continuation.resume(returning: NativeProcessResult(status: process.terminationStatus,
                 output: try Data(contentsOf: outputURL)))
@@ -92,7 +92,7 @@ final class NativeProcessRun {
 
 struct ClaudeCodeAccount: Equatable, Sendable {
     let email: String?
-    var label: String { email ?? "Compte Claude" }
+    var label: String { email ?? L10n.tr("Compte Claude") }
 }
 
 @MainActor
@@ -106,7 +106,7 @@ enum ClaudeCodeClient {
             home.appendingPathComponent(".claude/local/claude")
         ]
         guard let executable = candidates.first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else {
-            throw ScenarioError.invalid("Installez Claude Code pour connecter votre compte Claude, puis réessayez.")
+            throw ScenarioError.invalid(L10n.tr("Installez Claude Code pour connecter votre compte Claude, puis réessayez."))
         }
         return executable
     }
@@ -129,18 +129,18 @@ enum ClaudeCodeClient {
     }
     static func account(from result: NativeProcessResult) throws -> ClaudeCodeAccount? {
         guard let root = (try? JSONSerialization.jsonObject(with: result.output)) as? [String: Any] else {
-            throw ScenarioError.invalid("Claude Code n’a pas renvoyé son état de connexion. Mettez-le à jour, puis réessayez.")
+            throw ScenarioError.invalid(L10n.tr("Claude Code n’a pas renvoyé son état de connexion. Mettez-le à jour, puis réessayez."))
         }
         guard result.status == 0, root["loggedIn"] as? Bool == true else { return nil }
         guard ["claude.ai", "oauth_token"].contains(root["authMethod"] as? String ?? "") else {
-            throw ScenarioError.invalid("Claude Code utilise une clé API ou un fournisseur externe. Connectez votre compte Claude pour utiliser cette option.")
+            throw ScenarioError.invalid(L10n.tr("Claude Code utilise une clé API ou un fournisseur externe. Connectez votre compte Claude pour utiliser cette option."))
         }
         return ClaudeCodeAccount(email: root["email"] as? String)
     }
     static func signIn() async throws -> ClaudeCodeAccount {
         let result = try await NativeProcessRun.run(executable: executable(), arguments: ["auth", "login"], timeout: 600)
         guard result.status == 0, let account = try await account() else {
-            throw ScenarioError.invalid("La connexion Claude n’a pas été terminée. Réessayez dans les réglages.")
+            throw ScenarioError.invalid(L10n.tr("La connexion Claude n’a pas été terminée. Réessayez dans les réglages."))
         }
         return account
     }
@@ -163,7 +163,7 @@ enum ClaudeCodeClient {
     }
 
     static func generate(model: String, effort: AIEffort = .low, system: String, prompt: String) async throws -> String {
-        guard try await account() != nil else { throw ScenarioError.invalid("Connectez votre compte Claude dans les réglages de l’assistant.") }
+        guard try await account() != nil else { throw ScenarioError.invalid(L10n.tr("Connectez votre compte Claude dans les réglages de l’assistant.")) }
         let executable = try executable()
         let level = await supportsEffort(executable) ? effort.rawValue : nil
         let result = try await NativeProcessRun.run(executable: executable,
@@ -176,7 +176,7 @@ enum ClaudeCodeClient {
               let root = (try? JSONSerialization.jsonObject(with: result.output)) as? [String: Any],
               root["is_error"] as? Bool == false, root["subtype"] as? String == "success",
               let text = root["result"] as? String, !text.isEmpty else {
-            throw ScenarioError.invalid("Claude Code n’a pas pu préparer la proposition. Vérifiez votre connexion et votre quota, ou mettez Claude Code à jour.")
+            throw ScenarioError.invalid(L10n.tr("Claude Code n’a pas pu préparer la proposition. Vérifiez votre connexion et votre quota, ou mettez Claude Code à jour."))
         }
         return text
     }

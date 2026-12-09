@@ -11,7 +11,7 @@ enum SubscriptionCLIClient {
             + (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
         guard let path = directories.filter({ $0.hasPrefix("/") }).map({ $0 + "/" + name })
             .first(where: { FileManager.default.isExecutableFile(atPath: $0) }) else {
-            throw ScenarioError.invalid("Installez \(provider.cliName), puis réessayez.")
+            throw ScenarioError.invalid(L10n.fmt("Installez %@, puis réessayez.", provider.cliName))
         }
         return URL(fileURLWithPath: path)
     }
@@ -35,7 +35,7 @@ enum SubscriptionCLIClient {
         if signIn && provider == .grok {
             let result = try await NativeProcessRun.run(executable: executable(provider: provider), arguments: ["login"],
                 timeout: 600, environment: environment(ProcessInfo.processInfo.environment), serviceName: provider.cliName)
-            guard result.status == 0 else { throw ScenarioError.invalid("La connexion Grok n’a pas été terminée.") }
+            guard result.status == 0 else { throw ScenarioError.invalid(L10n.tr("La connexion Grok n’a pas été terminée.")) }
         }
         let connection = try ACPConnection(provider: provider)
         defer { connection.close() }
@@ -49,7 +49,7 @@ enum SubscriptionCLIClient {
         let session = try await connection.openSession()
         let selection = try ACPModelSelection(session: session)
         guard selection.models.contains(where: { $0.id == model }) else {
-            throw ScenarioError.invalid("Ce modèle n’est plus disponible. Actualisez les modèles dans les réglages.")
+            throw ScenarioError.invalid(L10n.tr("Ce modèle n’est plus disponible. Actualisez les modèles dans les réglages."))
         }
         var options = session["configOptions"] as? [[String: Any]] ?? []
         if let option = selection.configID {
@@ -66,12 +66,15 @@ enum SubscriptionCLIClient {
                 ["sessionId": connection.sessionID, "configId": config, "value": effort.rawValue])
         }
         // All conversation context travels in stdin, never command-line arguments.
-        let input = "Consignes de l’application :\n" + system
-            + "\nRéponds directement dans la conversation. N’utilise aucun outil, fichier, terminal, recherche ou sous-agent.\n\nDemande :\n" + prompt
+        let input = L10n.isEnglish
+            ? "Application instructions:\n" + system
+                + "\nReply directly in the conversation. Do not use any tool, file, terminal, search or subagent.\n\nRequest:\n" + prompt
+            : "Consignes de l’application :\n" + system
+                + "\nRéponds directement dans la conversation. N’utilise aucun outil, fichier, terminal, recherche ou sous-agent.\n\nDemande :\n" + prompt
         let result = try await connection.request("session/prompt", ["sessionId": connection.sessionID,
             "prompt": [["type": "text", "text": input]]], timeout: 240 * effort.patience)
         guard result["stopReason"] as? String == "end_turn", !connection.answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ScenarioError.invalid("La réponse de \(provider.cliName) est incomplète. Vérifiez votre quota, puis réessayez.")
+            throw ScenarioError.invalid(L10n.fmt("La réponse de %@ est incomplète. Vérifiez votre quota, puis réessayez.", provider.cliName))
         }
         return connection.answer
     }
@@ -116,7 +119,7 @@ struct ACPModelSelection {
             })
         }
         guard !models.isEmpty else {
-            throw ScenarioError.invalid("Aucun modèle fourni par le compte. Mettez l’outil officiel à jour et vérifiez votre abonnement.")
+            throw ScenarioError.invalid(L10n.tr("Aucun modèle fourni par le compte. Mettez l’outil officiel à jour et vérifiez votre abonnement."))
         }
     }
 
@@ -130,8 +133,8 @@ struct ACPRemoteError: LocalizedError {
     let code: Int
     let service: String
     var errorDescription: String? {
-        if code == -32000 { return "Connectez votre compte dans les réglages de l’assistant (\(service))." }
-        return "\(service) a refusé la demande (code \(code)). Vérifiez votre connexion, votre quota et la version de l’outil."
+        if code == -32000 { return L10n.fmt("Connectez votre compte dans les réglages de l’assistant (%@).", service) }
+        return L10n.fmt("%@ a refusé la demande (code %lld). Vérifiez votre connexion, votre quota et la version de l’outil.", service, code)
     }
 }
 
@@ -191,18 +194,18 @@ final class ACPConnection {
             "clientInfo": ["name": "scenarisation", "title": "Scénarisation", "version": "1.0"],
             "clientCapabilities": ["fs": ["readTextFile": false, "writeTextFile": false], "terminal": false]])
         guard initialized["protocolVersion"] as? Int == 1 else {
-            throw ScenarioError.invalid("Version ACP incompatible. Mettez \(provider.cliName) à jour.")
+            throw ScenarioError.invalid(L10n.fmt("Version ACP incompatible. Mettez %@ à jour.", provider.cliName))
         }
         let method = provider == .antigravity ? "oauth-personal" : "cached_token"
         let methods = initialized["authMethods"] as? [[String: Any]] ?? []
         guard methods.contains(where: { $0["id"] as? String == method }) else {
-            throw ScenarioError.invalid("\(provider.cliName) ne propose pas la connexion par compte attendue. Mettez-le à jour et connectez-vous dans son interface officielle.")
+            throw ScenarioError.invalid(L10n.fmt("%@ ne propose pas la connexion par compte attendue. Mettez-le à jour et connectez-vous dans son interface officielle.", provider.cliName))
         }
         // Explicitly select account authentication, even when a CLI has a saved API preference.
         _ = try await request("authenticate", ["methodId": method, "_meta": ["headless": !signIn]], timeout: signIn ? 600 : 30)
         let session = try await request("session/new", ["cwd": directory.path, "mcpServers": []])
         guard let id = session["sessionId"] as? String, !id.isEmpty else {
-            throw ScenarioError.invalid("\(provider.cliName) n’a pas ouvert de conversation.")
+            throw ScenarioError.invalid(L10n.fmt("%@ n’a pas ouvert de conversation.", provider.cliName))
         }
         sessionID = id
         return session
@@ -220,14 +223,14 @@ final class ACPConnection {
                     try send(["jsonrpc": "2.0", "id": id, "method": method, "params": params])
                     timers[id] = Task { [weak self] in
                         do { try await Task.sleep(for: .seconds(timeout)) } catch { return }
-                        self?.fail(ScenarioError.invalid("\(self?.provider.cliName ?? "Le service") met trop de temps à répondre. Réessayez."))
+                        self?.fail(ScenarioError.invalid(L10n.fmt("%@ met trop de temps à répondre. Réessayez.", self?.provider.cliName ?? L10n.tr("Le service"))))
                     }
                 } catch { fail(error) }
             }
         } onCancel: { Task { @MainActor [weak self] in self?.close() } }
         try Task.checkCancellation()
         guard let result = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ScenarioError.invalid("Réponse ACP invalide.")
+            throw ScenarioError.invalid(L10n.tr("Réponse ACP invalide."))
         }
         return result
     }
@@ -246,7 +249,7 @@ final class ACPConnection {
     private func receive(_ data: Data) {
         guard !closed else { return }
         receivedBytes += data.count
-        guard receivedBytes <= 20_000_000 else { fail(ScenarioError.invalid("La réponse du service est trop volumineuse.")); return }
+        guard receivedBytes <= 20_000_000 else { fail(ScenarioError.invalid(L10n.tr("La réponse du service est trop volumineuse."))); return }
         buffer.append(data)
         while let end = buffer.firstIndex(of: 0x0a) {
             let line = buffer.subdata(in: buffer.startIndex..<end)
@@ -285,12 +288,12 @@ final class ACPConnection {
             do { continuation.resume(returning: try JSONSerialization.data(withJSONObject: result)) }
             catch { continuation.resume(throwing: error) }
         } else {
-            continuation.resume(throwing: ScenarioError.invalid("Réponse ACP invalide."))
+            continuation.resume(throwing: ScenarioError.invalid(L10n.tr("Réponse ACP invalide.")))
         }
     }
 
     private func ended() {
-        fail(ScenarioError.invalid("\(provider.cliName) s’est arrêté. Vérifiez son installation et votre connexion."))
+        fail(ScenarioError.invalid(L10n.fmt("%@ s’est arrêté. Vérifiez son installation et votre connexion.", provider.cliName)))
     }
 
     private func fail(_ error: Error) {

@@ -208,3 +208,135 @@ test('CRCN includes official level indicators and retains existing competency ID
   }
   assert.equal(byCode.get('5.2.N5.3').sourceUrl.endsWith('#page=18'), true);
 });
+
+test('activity title exports across formats and round-trips through Markdown and CSV imports', () => {
+  const context = loadModules();
+  const modules = context.window.LearningDesignerModules;
+  const config = modules.config;
+  assert.equal(config.I18N.fr.details, 'Détails');
+  assert.equal(config.I18N.en.details, 'Details');
+  assert.equal(config.I18N.fr.activityTitlePlaceholder, 'Titre de l’activité');
+  assert.equal(config.I18N.en.activityTitlePlaceholder, 'Activity title');
+
+  const state = {
+    meta: {
+      name: 'Scénario synoptique',
+      modeDelivery: 'onsite',
+      schoolSystem: '',
+      schoolLevel: '',
+      sizeClass: '24',
+      designers: '',
+      trainers: '',
+      learningDays: 0,
+      learningHours: 1,
+      learningMinutes: 0,
+      dayHours: 7,
+      description: '',
+      command: '',
+      teacherMaterials: '',
+      personas: '',
+      sliders: []
+    },
+    sessions: [
+      {
+        id: 's1',
+        title: 'Découverte',
+        objectives: 'Identifier les étapes.',
+        intentions: 'Mise en activité rapide.',
+        notes: '',
+        activities: [
+          {
+            id: 'a1',
+            title: 'Observation guidée',
+            type: 'investigate',
+            duration: 15,
+            groupMode: 'subgroups',
+            teachingMode: 'guided',
+            syncMode: 'sync',
+            locationMode: 'onsite',
+            evaluationMode: 'formative',
+            aias: { version: '2.1', status: 'specified', level: 2 },
+            description: 'Analyser le corpus.',
+            instructions: 'Notez trois indices.',
+            notes: '',
+            tools: []
+          }
+        ]
+      }
+    ]
+  };
+
+  const escapeHtml = (text) => String(text ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');
+  const exporter = modules.createExports({
+    escapeHtml,
+    getState: () => state,
+    totalSessionMinutes: (session) => session.activities.reduce((sum, a) => sum + a.duration, 0),
+    splitMinutesToPedagogicalTime: (m) => ({ days: 0, hours: Math.floor(m / 60), minutes: m % 60 }),
+    getDayHours: () => 7,
+    labelForDeliveryMode: (v) => v,
+    labelForSchoolSystem: (v) => v,
+    labelForSchoolLevel: (v) => v,
+    labelForType: (v) => config.I18N.fr[`lt_${v}`] || v,
+    labelForGroupMode: (v) => config.I18N.fr[`group_${v}`] || v,
+    labelForTeachingMode: (v) => config.I18N.fr[`teaching_${v}`] || v,
+    labelForSyncMode: (v) => config.I18N.fr[`sync_${v}`] || v,
+    labelForLocationMode: (v) => v,
+    labelForEvaluationMode: (v) => config.I18N.fr[`eval_${v}`] || v,
+    aiasSummary: () => 'AIAS 2',
+    SELECTABLE_TOOLS_DATA: [],
+    formatCompetencyLabel: (t) => t.id,
+    defaultSessionTitle: (n) => `Séance ${n}`,
+    slidersToString: () => '',
+    formatCompetencyShortCode: (t) => t.id
+  });
+
+  const mdFull = exporter.buildMarkdownExport('full');
+  const mdStudents = exporter.buildMarkdownExport('students');
+  const htmlFull = exporter.buildHtmlExportDocument('full');
+  const htmlStudents = exporter.buildHtmlExportDocument('students');
+  const wordFull = new TextDecoder().decode(exporter.buildWordExportDocument('full'));
+  const wordStudents = new TextDecoder().decode(exporter.buildWordExportDocument('students'));
+  const excelFull = new TextDecoder().decode(exporter.buildExcelExportDocument('full'));
+  const excelStudents = new TextDecoder().decode(exporter.buildExcelExportDocument('students'));
+
+  for (const output of [mdFull, mdStudents, htmlFull, htmlStudents, wordFull, wordStudents, excelFull, excelStudents]) {
+    assert.match(output, /Observation guidée/);
+  }
+  assert.match(mdFull, /- Titre: Observation guidée/);
+  assert.match(mdStudents, /### Activité 1\.1 — Observation guidée/);
+
+  let idSeq = 1;
+  const importer = modules.createImports({
+    normalizeToken: config.normalizeToken,
+    SPREADSHEET_COLUMNS: exporter.SPREADSHEET_COLUMNS,
+    I18N: config.I18N,
+    SCHOOL_SYSTEM_OPTIONS: config.SCHOOL_SYSTEM_OPTIONS,
+    SCHOOL_LEVEL_OPTIONS: config.SCHOOL_LEVEL_OPTIONS,
+    DEFAULT_DAY_HOURS: config.DEFAULT_DAY_HOURS,
+    normalizePedagogicalTime: (d, h, m) => ({ days: d, hours: h, minutes: m }),
+    createNewDesignState: () => ({ meta: { uiLanguage: 'fr' }, sessions: [] }),
+    toPlainTextareaValue: (v) => String(v ?? ''),
+    nextId: () => `id_${idSeq++}`,
+    currentLang: () => 'fr',
+    defaultSessionTitle: (n) => `Séance ${n}`,
+    normalizeActivity: () => {},
+    hydrateState: (parsed) => parsed,
+    parseAiasValue: () => ({ version: '2.1', status: 'undecided', level: null }),
+    defaultAiasState: () => ({ version: '2.1', status: 'undecided', level: null })
+  });
+
+  const importedMd = importer.buildStateFromMarkdown(mdFull);
+  assert.equal(importedMd.sessions[0].activities[0].title, 'Observation guidée');
+  assert.equal(importedMd.sessions[0].activities[0].description, 'Analyser le corpus.');
+
+  const csv = [
+    'session_index,session_title,activity_index,activity_title,learning_type,duration_minutes,activity_description,activity_instructions',
+    '1,Découverte,1,Observation guidée,Investiguer,15,Analyser le corpus.,Notez trois indices.'
+  ].join('\n');
+  const importedCsv = importer.buildStateFromCsv(csv);
+  assert.equal(importedCsv.sessions[0].activities[0].title, 'Observation guidée');
+  assert.equal(importedCsv.sessions[0].activities[0].instructions, 'Notez trois indices.');
+});

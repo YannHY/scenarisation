@@ -108,6 +108,56 @@ function ensure_native_collaboration_schema(PDO $db): void
     ]);
 }
 
+/**
+ * Classement personnel des scénarios (schéma 12) : dossiers, étiquettes et favoris par compte.
+ * Additive et idempotente ; ne modifie ni les révisions ni les dates de modification des scénarios.
+ */
+function ensure_design_organization_schema(PDO $db): void
+{
+    $sqlite = $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
+    $userId = $sqlite ? 'INTEGER' : 'INT UNSIGNED';
+    $designId = $sqlite ? 'INTEGER' : 'BIGINT UNSIGNED';
+    $folderPk = $sqlite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY';
+    $folderRef = $sqlite ? 'INTEGER' : 'BIGINT UNSIGNED';
+    $boolType = $sqlite ? 'INTEGER' : 'TINYINT(1)';
+    $suffix = $sqlite ? '' : ' ENGINE=InnoDB';
+
+    $db->exec("CREATE TABLE IF NOT EXISTS design_folders (
+        id $folderPk,
+        owner_user_id $userId NOT NULL,
+        name VARCHAR(80) NOT NULL,
+        color VARCHAR(24) NOT NULL DEFAULT 'slate',
+        created_at BIGINT NOT NULL,
+        updated_at BIGINT NOT NULL,
+        FOREIGN KEY (owner_user_id) REFERENCES users(id) ON DELETE CASCADE
+    )$suffix");
+
+    $organization = static fn(bool $designForeignKey): string => "CREATE TABLE IF NOT EXISTS design_organization (
+        user_id $userId NOT NULL,
+        design_id $designId NOT NULL,
+        folder_id $folderRef NULL,
+        is_favorite $boolType NOT NULL DEFAULT 0,
+        tags_json TEXT NULL,
+        updated_at BIGINT NOT NULL,
+        PRIMARY KEY (user_id, design_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE"
+        . ($designForeignKey ? ",
+        FOREIGN KEY (design_id) REFERENCES learning_designs(id) ON DELETE CASCADE" : '') . "
+    )$suffix";
+    try {
+        $db->exec($organization(true));
+    } catch (PDOException $error) {
+        if ($sqlite) throw $error;
+        $db->exec($organization(false));
+    }
+
+    native_schema_indexes($db, [
+        ['design_folders', 'idx_design_folders_owner', 'owner_user_id'],
+        ['design_organization', 'idx_design_organization_user_folder', 'user_id, folder_id'],
+        ['design_organization', 'idx_design_organization_design', 'design_id'],
+    ]);
+}
+
 /** Crée les index manquants ; un index créé en parallèle par une autre requête est accepté. */
 function native_schema_indexes(PDO $db, array $indexes): void
 {

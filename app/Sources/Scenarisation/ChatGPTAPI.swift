@@ -18,13 +18,13 @@ struct ChatGPTEventStream {
             let data = dataLines.joined(separator: "\n")
             if data == "[DONE]" { return }
             guard let root = try JSONSerialization.jsonObject(with: Data(data.utf8)) as? [String: Any] else {
-                throw ScenarioError.invalid("Le flux ChatGPT est invalide.")
+                throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT est invalide."))
             }
             let kind = root["type"] as? String ?? eventName
             switch kind {
             case "response.output_text.delta":
                 text += root["delta"] as? String ?? ""
-                guard text.utf8.count <= 20_000_000 else { throw ScenarioError.invalid("La proposition ChatGPT est trop volumineuse.") }
+                guard text.utf8.count <= 20_000_000 else { throw ScenarioError.invalid(L10n.tr("La proposition ChatGPT est trop volumineuse.")) }
             case "response.completed":
                 let response = root["response"] as? [String: Any]
                 if text.isEmpty, let output = response?["output"] as? [[String: Any]] {
@@ -42,13 +42,13 @@ struct ChatGPTEventStream {
                     ?? (root["error"] as? [String: Any]) ?? root
                 throw OAuthServiceError(status: 200, code: error["code"] as? String)
             case "response.incomplete":
-                throw ScenarioError.invalid("ChatGPT a interrompu la proposition. Réessayez avec une demande plus courte.")
+                throw ScenarioError.invalid(L10n.tr("ChatGPT a interrompu la proposition. Réessayez avec une demande plus courte."))
             default: break
             }
         } else if line.hasPrefix("data:") {
             let value = String(line.dropFirst(5)).removingPrefixSpace
             pendingSize += value.utf8.count
-            guard pendingSize <= 20_000_000 else { throw ScenarioError.invalid("Le flux ChatGPT est trop volumineux.") }
+            guard pendingSize <= 20_000_000 else { throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT est trop volumineux.")) }
             dataLines.append(value)
         } else if line.hasPrefix("event:") {
             eventName = String(line.dropFirst(6)).trimmingCharacters(in: .whitespaces)
@@ -57,7 +57,7 @@ struct ChatGPTEventStream {
 
     func result() throws -> String {
         guard completed, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ScenarioError.invalid("La réponse ChatGPT est incomplète. Aucune proposition n’a été appliquée.")
+            throw ScenarioError.invalid(L10n.tr("La réponse ChatGPT est incomplète. Aucune proposition n’a été appliquée."))
         }
         return text
     }
@@ -67,7 +67,6 @@ private extension String {
     var removingPrefixSpace: String { hasPrefix(" ") ? String(dropFirst()) : self }
 }
 
-@MainActor
 enum ChatGPTAPI {
     static func models(token: String, sessionConfiguration: URLSessionConfiguration = .ephemeral) async throws -> [AIModel] {
         var request = URLRequest(url: URL(string: ChatGPTProtocol.resource + "/models")!)
@@ -75,7 +74,7 @@ enum ChatGPTAPI {
         let data = try await ChatGPTOAuthClient(sessionConfiguration: sessionConfiguration).data(request)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let entries = root["models"] as? [[String: Any]] else {
-            throw ScenarioError.invalid("ChatGPT n’a pas renvoyé les modèles disponibles pour ce compte.")
+            throw ScenarioError.invalid(L10n.tr("ChatGPT n’a pas renvoyé les modèles disponibles pour ce compte."))
         }
         var seen = Set<String>()
         return entries.compactMap { entry in
@@ -86,12 +85,13 @@ enum ChatGPTAPI {
     }
 
     /// Modèles qui ont refusé le réglage du raisonnement pendant cette session.
-    private static var withoutReasoning = Set<String>()
+    private static let withoutReasoning = OSAllocatedUnfairLock(initialState: Set<String>())
 
     static func response(model: String, effort: AIEffort = .low, system: String, prompt: String, token: String,
                          sessionConfiguration: URLSessionConfiguration = .ephemeral) async throws -> String {
         let patience = effort.patience
-        guard !withoutReasoning.contains(model) else {
+        let refusesReasoning = withoutReasoning.withLock { $0.contains(model) }
+        guard !refusesReasoning else {
             return try await response(model: model, system: system, prompt: prompt, token: token, effort: nil,
                 patience: patience, sessionConfiguration: sessionConfiguration)
         }
@@ -102,7 +102,7 @@ enum ChatGPTAPI {
             // Un modèle sans raisonnement réglable refuse ce paramètre : on réessaie sans lui, une fois.
             let text = try await response(model: model, system: system, prompt: prompt, token: token, effort: nil,
                 patience: patience, sessionConfiguration: sessionConfiguration)
-            withoutReasoning.insert(model)
+            _ = withoutReasoning.withLock { $0.insert(model) }
             Logger(subsystem: "eu.scenarisation.mac", category: "assistant")
                 .notice("ChatGPT : le modèle \(model, privacy: .public) refuse l’effort de raisonnement \(effort.rawValue, privacy: .public) ; réglage par défaut conservé")
             return text
@@ -123,17 +123,18 @@ enum ChatGPTAPI {
         ]
         if let effort { body["reasoning"] = ["effort": effort] }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let session = URLSession(configuration: sessionConfiguration, delegate: NoRedirect(), delegateQueue: nil)
-        defer { session.invalidateAndCancel() }
         // Le premier texte arrive quand la réflexion du modèle est finie : le reste est le temps d’écriture.
         let clock = ContinuousClock(), sent = clock.now
         var firstByte: Duration?, firstText: Duration?
-        let (bytes, response) = try await session.bytes(for: request)
-        guard let http = response as? HTTPURLResponse else { throw ScenarioError.invalid("Réponse ChatGPT invalide.") }
+        let transfer = try await BoundedResponse.openStream(for: request, sessionConfiguration: sessionConfiguration)
+        defer { transfer.cancel() }
+        guard let http = transfer.response as? HTTPURLResponse else { throw ScenarioError.invalid(L10n.tr("Réponse ChatGPT invalide.")) }
         guard (200..<300).contains(http.statusCode) else {
             var data = Data()
-            for try await byte in bytes {
-                data.append(byte)
+            for try await chunk in transfer.chunks {
+                let remaining = 16_384 - data.count
+                guard remaining > 0 else { break }
+                data.append(chunk.prefix(remaining))
                 if data.count >= 16_384 { break }
             }
             let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
@@ -143,19 +144,19 @@ enum ChatGPTAPI {
         // Some gateways return JSON, or omit/mislabel the SSE content type.
         // Inspect that body before deciding whether inference failed.
         if http.value(forHTTPHeaderField: "Content-Type")?.lowercased().contains("text/event-stream") != true {
-            var data = Data(), lineStart = 0
-            for try await byte in bytes {
-                if firstByte == nil { firstByte = sent.duration(to: clock.now) }
-                data.append(byte)
-                // Un flux mal étiqueté arrive tout de même ligne par ligne : on repère son premier texte.
-                if byte == 10 {
-                    if firstText == nil, data[lineStart...].range(of: Data("output_text.delta".utf8)) != nil {
-                        firstText = sent.duration(to: clock.now)
-                    }
-                    lineStart = data.count
+            var data = Data()
+            let marker = Data("output_text.delta".utf8)
+            for try await chunk in transfer.chunks {
+                try Task.checkCancellation()
+                if firstByte == nil, !chunk.isEmpty { firstByte = sent.duration(to: clock.now) }
+                guard data.count + chunk.count <= 20_000_000 else {
+                    throw ScenarioError.invalid(L10n.tr("La réponse ChatGPT est trop volumineuse."))
                 }
-                if data.count % 4096 == 0 { try Task.checkCancellation() }
-                guard data.count <= 20_000_000 else { throw ScenarioError.invalid("La réponse ChatGPT est trop volumineuse.") }
+                let scanFrom = max(0, data.count - marker.count)
+                data.append(chunk)
+                if firstText == nil, data[scanFrom...].range(of: marker) != nil {
+                    firstText = sent.duration(to: clock.now)
+                }
             }
             try Task.checkCancellation()
             let stream = try nonStreamingResult(data, response: http)
@@ -167,27 +168,50 @@ enum ChatGPTAPI {
         var line = Data()
         // AsyncBytes.lines skips blank lines on some macOS versions. SSE needs
         // those delimiters to distinguish complete events from partial data.
-        for try await byte in bytes {
-            if firstByte == nil { firstByte = sent.duration(to: clock.now) }
-            if byte == 10 {
-                if line.last == 13 { line.removeLast() }
-                guard let text = String(data: line, encoding: .utf8) else {
-                    throw ScenarioError.invalid("Le flux ChatGPT n’est pas encodé correctement.")
+        for try await chunk in transfer.chunks {
+            try Task.checkCancellation()
+            if firstByte == nil, !chunk.isEmpty { firstByte = sent.duration(to: clock.now) }
+            var cursor = chunk.startIndex
+            while let newline = chunk[cursor...].firstIndex(of: 10) {
+                var slice = chunk[cursor..<newline]
+                let text: String
+                if line.isEmpty {
+                    if slice.last == 13 { slice = slice.dropLast() }
+                    guard slice.count <= 20_000_000 else { throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT est trop volumineux.")) }
+                    guard let decoded = String(data: slice, encoding: .utf8) else {
+                        throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT n’est pas encodé correctement."))
+                    }
+                    text = decoded
+                } else {
+                    guard line.count + slice.count <= 20_000_000 else {
+                        throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT est trop volumineux."))
+                    }
+                    line.append(contentsOf: slice)
+                    if line.last == 13 { line.removeLast() }
+                    guard let decoded = String(data: line, encoding: .utf8) else {
+                        throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT n’est pas encodé correctement."))
+                    }
+                    text = decoded
+                    line.removeAll(keepingCapacity: true)
                 }
-                try Task.checkCancellation()
                 try stream.consume(text)
                 if firstText == nil, !stream.text.isEmpty { firstText = sent.duration(to: clock.now) }
-                line.removeAll(keepingCapacity: true)
                 if stream.completed { break }
-            } else {
-                line.append(byte)
-                if line.count % 4096 == 0 { try Task.checkCancellation() }
-                guard line.count <= 20_000_000 else { throw ScenarioError.invalid("Le flux ChatGPT est trop volumineux.") }
+                cursor = chunk.index(after: newline)
+            }
+            if stream.completed { break }
+            if cursor < chunk.endIndex {
+                let tail = chunk[cursor...]
+                guard line.count + tail.count <= 20_000_000 else {
+                    throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT est trop volumineux."))
+                }
+                line.append(contentsOf: tail)
             }
         }
         if !stream.completed {
             if !line.isEmpty {
-                guard let text = String(data: line, encoding: .utf8) else { throw ScenarioError.invalid("Le flux ChatGPT est invalide.") }
+                if line.last == 13 { line.removeLast() }
+                guard let text = String(data: line, encoding: .utf8) else { throw ScenarioError.invalid(L10n.tr("Le flux ChatGPT est invalide.")) }
                 try stream.consume(text)
             }
             try stream.consume("")
@@ -226,7 +250,7 @@ enum ChatGPTAPI {
             // A buffered response is usable only if it explicitly finished.
             // A JSON-shaped scenario alone is never evidence of completion.
             guard root["object"] as? String == "response", root["status"] as? String == "completed" else {
-                throw ScenarioError.invalid("La réponse ChatGPT est incomplète. Aucune proposition n’a été appliquée.")
+                throw ScenarioError.invalid(L10n.tr("La réponse ChatGPT est incomplète. Aucune proposition n’a été appliquée."))
             }
             var stream = ChatGPTEventStream()
             let event = try JSONSerialization.data(withJSONObject: ["type": "response.completed", "response": root])
@@ -250,6 +274,6 @@ enum ChatGPTAPI {
         }
         // Never expose the response body: it may contain account information
         // or content from the user's scenario.
-        throw ScenarioError.invalid("ChatGPT a renvoyé une réponse illisible (HTTP \(response.statusCode)). Réessayez ; si le problème persiste, vérifiez votre connexion réseau et l’accès à votre abonnement dans « Gérer l’utilisation ».")
+        throw ScenarioError.invalid(L10n.fmt("ChatGPT a renvoyé une réponse illisible (HTTP %lld). Réessayez ; si le problème persiste, vérifiez votre connexion réseau et l’accès à votre abonnement dans « Gérer l’utilisation ».", response.statusCode))
     }
 }

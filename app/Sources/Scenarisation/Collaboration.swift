@@ -116,13 +116,16 @@ extension SiteParticipant {
     var initial: String { username.first.map { String($0).uppercased() } ?? "?" }
     /// « Modifie les consignes d’une activité », pour les infobulles et VoiceOver.
     var activityDescription: String {
-        guard let focus else { return "Consulte le scénario" }
+        guard let focus else { return L10n.tr("Consulte le scénario") }
         let parts = focus.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
         let field = parts.count == 3 ? CollaborationStyle.fieldNames[parts[2]] : nil
         switch parts.first {
-        case "activity": return "Modifie " + (field.map { "\($0) d’une activité" } ?? "une activité")
-        case "moment": return "Modifie " + (field.map { "\($0) d’un moment" } ?? "un moment")
-        default: return "Modifie " + (field ?? "les paramètres du scénario")
+        case "activity":
+            return field.map { L10n.fmt("Modifie %@ d’une activité", $0) } ?? L10n.tr("Modifie une activité")
+        case "moment":
+            return field.map { L10n.fmt("Modifie %@ d’un moment", $0) } ?? L10n.tr("Modifie un moment")
+        default:
+            return field.map { L10n.fmt("Modifie %@", $0) } ?? L10n.tr("Modifie les paramètres du scénario")
         }
     }
 }
@@ -130,16 +133,18 @@ extension SiteParticipant {
 enum CollaborationStyle {
     static let palette: [Color] = [.orange, .pink, .purple, .teal, .green, .indigo, .red, .mint]
     static func color(for userID: Int) -> Color { palette[abs(userID) % palette.count] }
-    static let fieldNames = [
-        "description": "la description", "instructions": "les consignes", "notes": "les notes", "objectives": "les objectifs",
-        "intentions": "les intentions", "title": "le titre", "duration": "la durée", "type": "le type", "tools": "les compétences",
-        "name": "le titre", "command": "la commande institutionnelle", "personas": "les objectifs de la formation",
-        "teacherMaterials": "le matériel enseignant",
-    ]
+    static var fieldNames: [String: String] {
+        [
+            "description": L10n.tr("la description"), "instructions": L10n.tr("les consignes"), "notes": L10n.tr("les notes"), "objectives": L10n.tr("les objectifs"),
+            "intentions": L10n.tr("les intentions"), "title": L10n.tr("le titre"), "duration": L10n.tr("la durée"), "type": L10n.tr("le type"), "tools": L10n.tr("les compétences"),
+            "name": L10n.tr("le titre"), "command": L10n.tr("la commande institutionnelle"), "personas": L10n.tr("les objectifs de la formation"),
+            "teacherMaterials": L10n.tr("le matériel enseignant"),
+        ]
+    }
     static func names(_ participants: [SiteParticipant]) -> String {
         var seen = Set<Int>()
         let names = participants.filter { seen.insert($0.userId).inserted }.map(\.username)
-        return names.count <= 1 ? names.first ?? "" : names.dropLast().joined(separator: ", ") + " et " + names.last!
+        return names.count <= 1 ? names.first ?? "" : names.dropLast().joined(separator: ", ") + L10n.tr(" et ") + names.last!
     }
 }
 
@@ -187,7 +192,7 @@ struct CollaborationToolbarLabel: View {
     static func help(_ session: CollaborationSession) -> String {
         let people = session.people
         guard !people.isEmpty else {
-            return session.shared ? "Scénario partagé · gérer les enseignants invités" : "Partager ce scénario avec des collègues"
+            return session.shared ? L10n.tr("Scénario partagé · gérer les enseignants invités") : L10n.tr("Partager ce scénario avec des collègues")
         }
         return people.map { "\($0.username) · \($0.activityDescription.lowercased())" }.joined(separator: "\n")
     }
@@ -255,7 +260,9 @@ struct CollaborationFieldBanner: View {
         if let first = others.first {
             HStack(alignment: .top, spacing: 10) {
                 HStack(spacing: -6) { ForEach(PresenceNames.unique(others)) { ParticipantAvatar(participant: $0, size: 22) } }
-                Text("\(CollaborationStyle.names(others)) \(PresenceNames.unique(others).count > 1 ? "modifient" : "modifie") aussi ce texte. Les modifications de chacun sont fusionnées\u{00A0}; sur une même phrase, la dernière enregistrée l’emporte.")
+                Text(PresenceNames.unique(others).count > 1
+                     ? L10n.fmt("%@ modifient aussi ce texte. Les modifications de chacun sont fusionnées\u{00A0}; sur une même phrase, la dernière enregistrée l’emporte.", CollaborationStyle.names(others))
+                     : L10n.fmt("%@ modifie aussi ce texte. Les modifications de chacun sont fusionnées\u{00A0}; sur une même phrase, la dernière enregistrée l’emporte.", CollaborationStyle.names(others)))
                     .font(.callout).fixedSize(horizontal: false, vertical: true)
             }
             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -312,7 +319,7 @@ struct ScenarioShareSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Partager le scénario").font(.title2.bold())
-                    Text(document.scenario.name.isEmpty ? "Sans titre" : document.scenario.name).foregroundStyle(.secondary).lineLimit(1)
+                    Text(document.scenario.name.isEmpty ? L10n.tr("Sans titre") : document.scenario.name).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer()
                 Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -361,7 +368,7 @@ struct ScenarioShareSheet: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 6) {
-                            Text(member.username + (member.id == me ? " (vous)" : "")).fontWeight(.medium).lineLimit(1)
+                            Text(member.username + (member.id == me ? L10n.tr(" (vous)") : "")).fontWeight(.medium).lineLimit(1)
                             if session.participants.contains(where: { $0.userId == member.id }) {
                                 Label("présent", systemImage: "circle.fill").labelStyle(.titleAndIcon)
                                     .font(.caption).foregroundStyle(.green).imageScale(.small)
@@ -406,8 +413,8 @@ struct ScenarioShareSheet: View {
                 Button("Inviter") { invite(email) }.studioButtons(prominent: true).disabled(!validEmail)
             }
             Text(inviteRole == .editor
-                 ? "L’enseignant pourra modifier le scénario avec vous. Vous seul pouvez inviter, changer les droits, retirer ou supprimer."
-                 : "L’enseignant pourra parcourir et exporter le scénario, sans le modifier. Vous seul pouvez inviter, changer les droits, retirer ou supprimer.")
+                 ? LocalizedStringKey("L’enseignant pourra modifier le scénario avec vous. Vous seul pouvez inviter, changer les droits, retirer ou supprimer.")
+                 : LocalizedStringKey("L’enseignant pourra parcourir et exporter le scénario, sans le modifier. Vous seul pouvez inviter, changer les droits, retirer ou supprimer."))
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -415,8 +422,8 @@ struct ScenarioShareSheet: View {
     private func leaveButton(_ sharing: SiteSharing) -> some View {
         let role = sharing.members.first { $0.id == me }?.shareRole
         return HStack {
-            Text(role == .viewer ? "Scénario partagé avec vous en consultation par son propriétaire."
-                                 : "Scénario partagé avec vous par son propriétaire.")
+            Text(role == .viewer ? LocalizedStringKey("Scénario partagé avec vous en consultation par son propriétaire.")
+                                 : LocalizedStringKey("Scénario partagé avec vous par son propriétaire."))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer()
             Button("Quitter le partage…", role: .destructive) { confirmLeave = true }
@@ -479,7 +486,7 @@ struct ScenarioShareSheet: View {
 
     private func describe(_ error: Error) -> String {
         if case SiteSyncError.missing = error {
-            return "Ce scénario n’est pas disponible pour le partage, ou le site n’a pas encore été mis à jour."
+            return L10n.tr("Ce scénario n’est pas disponible pour le partage, ou le site n’a pas encore été mis à jour.")
         }
         return error.localizedDescription
     }

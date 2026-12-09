@@ -1,0 +1,77 @@
+<section>
+<h1>Privacy Policy</h1>
+<p><strong>Last updated: <time datetime="2026-09-10">September 10, 2026</time></strong></p>
+<aside class="note"><p><strong>In Scénarisation for Mac.</strong> This text is an English translation of the <a href="https://scenarisation.eu/politique-confidentialite.php">scenarisation.eu</a> privacy policy (updated September 10, 2026, accessed November 15, 2026). The French original governs the online service: accounts, server storage, publishing, and feedback.</p>
+<p>Editing on Mac works without an account or server. Optional sign-in to <strong>scenarisation.eu</strong> opens your browser to request authorization, allowing you to download scenarios and sync changes with the website. Local copies remain accessible after signing out; signing out clears tokens on your Mac and attempts to revoke the website session. Website tokens are stored in a dedicated macOS Keychain entry. The app includes no analytics, trackers, or feedback forms.</p>
+<p>When used, the <strong>AI assistant</strong> sends the scenario and conversation messages to the service you selected: they remain on your Mac with Ollama or LM Studio, or are sent to the chosen online provider under its own terms. API keys and ChatGPT login tokens are stored in the macOS Keychain. Connecting an AI account is optional and independent of your website account: ChatGPT opens your browser for authorization, while Claude uses the official Claude Code binary, which manages its own credentials. The app never reads or stores Claude tokens. Conversations stay temporary in the app and are not saved in scenario files.</p></aside>
+
+<p>This policy explains what data is processed when using Scénarisation, for what purposes, how long it is retained, and what your rights are.</p>
+<h2>Data controller</h2>
+<p>The data controller is <strong>Yann Houry</strong>, publisher of Scénarisation. For any question about your personal data or to exercise your rights, please use the <a href="https://www.ralentirtravaux.com/contact/contact.php">Ralentir Travaux contact page</a>.</p>
+<h2>Data processed and purposes</h2>
+<h3>Browsing, operation, and security</h3>
+<p>On every request, the hosting infrastructure receives the technical information needed to deliver the page, including IP address, date and time, and requested resource. OVHcloud may record some of this information in technical hosting logs, including the browser type.</p>
+<p>Scénarisation does not maintain its own browsing log and does not use IP addresses to track visitors. To curb automated sign-ups and repeated verification email requests, the service keeps temporary rate-limit counters linked to keyed cryptographic hashes of the IP address and email address—raw addresses are not stored in these counters. Rate-limit windows last 15 minutes for IP addresses and one hour for email addresses, and expired counters are purged on the next protected attempt. For sensitive operations, the app checks only the <code>Origin</code> or <code>Referer</code> header when present to confirm the request came from the website. Certain technical errors may also be logged on the server.</p>
+<p>This processing relies on the publisher’s legitimate interest in ensuring service operation, security, and technical diagnostics.</p>
+<h3>Account creation and management</h3>
+<p>Creating an account stores the chosen username, email address, hashed password, account role and status, creation date, email verification date, and last sign-in date, along with the date and version of the accepted terms of use.</p>
+<p>Temporary hashed tokens are used to verify email addresses and reset passwords. This data is used to create and secure accounts, enable sign-in, send essential service messages, and administer access, and is necessary to provide the service requested by the user.</p>
+<p>A username, email address, and password are required to create an account. The app remains usable without an account, though server storage, publishing, and certain management features are unavailable.</p>
+<h3>Anti-bot verification</h3>
+<p>Sign-up and verification email resend forms use Cloudflare Turnstile to prevent automated abuse. Cloudflare receives the technical information needed for verification, including IP address and browser/device information. The server then validates a temporary token with Cloudflare before allowing the request. The application never sends passwords, email addresses, or scenario content to this verification API and does not store Turnstile tokens in its database.</p>
+<p>This processing serves the publisher’s legitimate interest in securing accounts and preventing automated abuse. See Cloudflare’s <a href="https://www.cloudflare.com/privacypolicy/">privacy policy</a> for details.</p>
+<h3>Saved learning scenarios</h3>
+<p>When you save a scenario to your account, the server stores its title, structured content, pedagogical metadata, creation and update timestamps, and link to your account so you can save, retrieve, edit, import, and export your work.</p>
+<p>Scenario content is entered freely by its author and must not include personal or sensitive data about students, colleagues, or third parties without an appropriate legal basis and authorization. Scénarisation is not designed as a school record or individual student tracking tool.</p>
+<h3>Sharing and publishing</h3>
+<p>When you publish a scenario, the server stores a share identifier, publication status, selected Creative Commons license, and catalog publication date.</p>
+<ul>
+    <li>A scenario shared <strong>by link</strong> is accessible to anyone with the link.</li>
+    <li>A scenario published in the <strong>public catalog</strong> also displays its content, title, description, author username, update date, and chosen license.</li>
+</ul>
+<p>Publishing is optional and initiated by the user. A scenario can be removed from the catalog or unpublished at any time from your account, although copies already downloaded or reused by third parties may remain.</p>
+<h3>Command-line tokens</h3>
+<p>If you create a token for the <code>scenarisation</code> CLI, the server stores its name, cryptographic hash, identifying prefix, creation date, last-used date, and revocation date if applicable. The full token is shown only once upon creation.</p>
+<h3>App feedback</h3>
+<p>The feedback button records a rating, an optional comment, the visited page, the interface language, and the submission date. Feedback is not linked to user accounts and is used solely to gauge satisfaction and improve Scénarisation.</p>
+<p>To limit automated submissions, the app computes a daily pseudonymous technical hash from the IP address and browser type; raw IP addresses and browser strings are not stored in the feedback database, and the hash is deleted after 24 hours.</p>
+<h3>Browser preferences and drafts</h3>
+<p>Scénarisation uses browser local storage to remember language, light or dark theme, display preferences, and the draft scenario currently being edited. Guest drafts and signed-in drafts are kept separate and remain on your device until overwritten or cleared in browser settings.</p>
+<h2>Cookies and trackers</h2>
+<p>A session cookie is used to keep you signed in, protect account access, secure requests, and issue temporary tokens for the feedback form. It is HTTP-only, sent exclusively over HTTPS when active, and expires when the browser closes. It is strictly necessary for the service.</p>
+<p>Local storage entries serve interface preferences, user-requested local drafts, and editor operation, and are never used for advertising profiling.</p>
+<p><strong>Scénarisation includes no analytics tool, advertising network, or profiling tracker.</strong></p>
+<h2>External services and transfers</h2>
+<p>The website loads certain technical resources from external services:</p>
+<ul>
+    <li><a href="https://fonts.google.com/">Google Fonts</a> for interface typefaces;</li>
+    <li><a href="https://cdnjs.com/">cdnjs, operated by Cloudflare</a>, for Font Awesome icons and, during certain Excel imports, the SheetJS library;</li>
+    <li>Cloudflare Turnstile for anti-bot verification on account forms;</li>
+    <li><a href="https://www.ovhcloud.com/">OVHcloud</a> for website and database hosting.</li>
+</ul>
+<p>These providers may receive your IP address, requested resource URL, and technical delivery data. Depending on their operations, some technical data may be processed outside the European Economic Area under the safeguards set out in their policies. See the privacy policies of <a href="https://policies.google.com/privacy?hl=en">Google</a>, <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, and <a href="https://www.ovhcloud.com/en/personal-data-protection/">OVHcloud</a>.</p>
+<p>When you follow a link inside a scenario or navigate to an external website, that external service’s privacy policy applies.</p>
+<h2>Recipients</h2>
+<p>Account and scenario data is accessible to Yann Houry and, where needed for technical administration, authorized Scénarisation administrators. Feedback ratings and comments are also visible to these administrators. OVHcloud processes data for hosting. The external providers listed above receive only the technical information needed when their resources are loaded.</p>
+<p>Account data and private scenarios are never sold, rented, or used for advertising.</p>
+<h2>Retention periods</h2>
+<ul>
+    <li><strong>Account and saved scenarios:</strong> until deleted by the user, or by an authorized administrator when required for service management. Deleting an account deletes its scenarios and CLI tokens.</li>
+    <li><strong>Email verification link:</strong> valid for 24 hours; its hash may remain linked to the account until verified, replaced, or account deletion.</li>
+    <li><strong>Password reset link:</strong> valid for 1 hour; its hash is removed upon use or kept until replacement or account deletion.</li>
+    <li><strong>CLI token:</strong> until revoked or account deletion; metadata about revoked tokens may be kept for security until account deletion.</li>
+    <li><strong>Public scenario:</strong> until unpublished, removed from the catalog, or scenario/account deletion.</li>
+    <li><strong>Account anti-abuse counters:</strong> valid for 15 minutes to 1 hour; purged on the next protected attempt after expiry.</li>
+    <li><strong>App feedback:</strong> up to 24 months; anti-abuse technical hashes are erased after 24 hours.</li>
+    <li><strong>Local storage:</strong> until overwritten or cleared in your browser.</li>
+    <li><strong>Technical logs:</strong> retained as needed for security and diagnostics and according to the hosting provider’s retention schedules.</li>
+</ul>
+<h2>Security</h2>
+<p>Passwords are stored as cryptographic hashes. Verification links, password reset links, and CLI tokens are stored as hashes. Sessions use appropriate security attributes, and sensitive actions undergo origin and authorization checks.</p>
+<p>Because no system can guarantee absolute security, users should choose a strong password, keep CLI tokens secret, and promptly revoke any suspect token.</p>
+<h2>Your rights</h2>
+<p>Depending on applicable law, you may request access to, rectification or erasure of your data, restriction of processing, data portability, or object to certain processing. You can update account details, delete scenarios, revoke tokens, and delete your account directly from your personal space.</p>
+<p>Because anonymous feedback is not tied to an account, locating it for an access or erasure request may require specific details (date, page, content). For any request, use the <a href="https://www.ralentirtravaux.com/contact/contact.php">contact page</a>. Reasonable identity verification may be requested. You may also lodge a complaint with the <a href="https://www.cnil.fr/en">French Data Protection Authority (CNIL)</a>.</p>
+<h2>Updates</h2>
+<p>This policy may be updated as Scénarisation’s features, services, or applicable laws evolve. The latest revision date appears at the top of the page.</p>
+</section>

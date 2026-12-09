@@ -1,27 +1,41 @@
 import SwiftUI
 
 /// Largeurs des colonnes de la vue Grille, reprises de scenarisation.eu (`.grid-col-*`).
-/// Description et consignes se partagent la place restante.
+/// Titre, description et consignes se partagent la place restante.
 struct GridColumns {
     static let number: CGFloat = 32, type: CGFloat = 156, duration: CGFloat = 70, location: CGFloat = 104
     static let group: CGFloat = 108, sync: CGFloat = 92, teaching: CGFloat = 128, evaluation: CGFloat = 108
     static let aias: CGFloat = 150, actions: CGFloat = 100
-    static let minimumDescription: CGFloat = 180, minimumInstructions: CGFloat = 200
+    static let minimumTitle: CGFloat = 170, minimumDescription: CGFloat = 180, minimumInstructions: CGFloat = 200
     private static let fixed = number + type + duration + location + group + sync + teaching + evaluation + aias + actions
-    static let minimumWidth = fixed + minimumDescription + minimumInstructions
+    static let minimumWidth = minimumWidth(hideDetails: false)
+    static func minimumWidth(hideDetails: Bool) -> CGFloat {
+        hideDetails ? fixed + minimumTitle : fixed + minimumTitle + minimumDescription + minimumInstructions
+    }
 
+    let title: CGFloat
     let description: CGFloat
     let instructions: CGFloat
-    init(width: CGFloat) {
+    let hideDetails: Bool
+    init(width: CGFloat, hideDetails: Bool = false) {
+        self.hideDetails = hideDetails
         let flexible = max(0, width - Self.fixed)
-        description = max(Self.minimumDescription, flexible * 0.47)
-        instructions = max(Self.minimumInstructions, flexible - description)
+        if hideDetails {
+            title = max(Self.minimumTitle, flexible)
+            description = 0
+            instructions = 0
+        } else {
+            title = max(Self.minimumTitle, flexible * 0.26)
+            description = max(Self.minimumDescription, (flexible - title) * 0.47)
+            instructions = max(Self.minimumInstructions, flexible - title - description)
+        }
     }
 }
 
 /// Vue « Grille » : le scénario en tableau, un groupe de lignes par moment, comme sur le site.
 struct ScenarioGrid: View {
     @Binding var scenario: Scenario
+    var hideDetails: Bool = false
     let width: CGFloat
     let addMoment: () -> Void
     let duplicateMoment: (Int) -> Void
@@ -29,13 +43,18 @@ struct ScenarioGrid: View {
     let removeMoment: (Int) -> Void
     @State private var pendingDelete: ActivityReference?
 
+    private struct GridMomentSummary: Equatable, Sendable {
+        let title: String
+        let duration: Double
+    }
+
     private struct ActivityReference: Equatable {
         let moment: String
         let activity: String
     }
 
     var body: some View {
-        let columns = GridColumns(width: width)
+        let columns = GridColumns(width: width, hideDetails: hideDetails)
         VStack(spacing: 0) {
             header(columns)
             ForEach(Array(scenario.moments.enumerated()), id: \.element.id) { index, _ in
@@ -73,16 +92,19 @@ struct ScenarioGrid: View {
     private func header(_ columns: GridColumns) -> some View {
         HStack(spacing: 0) {
             headerCell("#", GridColumns.number, center: true)
-            headerCell("Type", GridColumns.type)
-            headerCell("Durée", GridColumns.duration)
-            headerCell("Lieu", GridColumns.location)
-            headerCell("Groupe", GridColumns.group)
-            headerCell("Sync", GridColumns.sync)
-            headerCell("Enseignement", GridColumns.teaching)
-            headerCell("Évaluation", GridColumns.evaluation)
+            headerCell(L10n.tr("Titre"), columns.title)
+            headerCell(L10n.tr("Type"), GridColumns.type)
+            headerCell(L10n.tr("Durée"), GridColumns.duration)
+            headerCell(L10n.tr("Lieu"), GridColumns.location)
+            headerCell(L10n.tr("Groupe"), GridColumns.group)
+            headerCell(L10n.tr("Sync"), GridColumns.sync)
+            headerCell(L10n.tr("Enseignement"), GridColumns.teaching)
+            headerCell(L10n.tr("Évaluation"), GridColumns.evaluation)
             headerCell("AIAS", GridColumns.aias)
-            headerCell("Description", columns.description)
-            headerCell("Consignes pour les élèves", columns.instructions)
+            if !columns.hideDetails {
+                headerCell(L10n.tr("Description"), columns.description)
+                headerCell(L10n.tr("Consignes pour les élèves"), columns.instructions)
+            }
             headerCell("", GridColumns.actions)
         }
         .padding(.vertical, 7)
@@ -99,27 +121,36 @@ struct ScenarioGrid: View {
 
     @ViewBuilder private func momentRows(_ index: Int, columns: GridColumns) -> some View {
         let moment = scenario.moments[index]
-        GridMomentRow(momentID: moment.id, number: index + 1, title: Binding(get: { scenario.moments[index]["title"] },
-                                                        set: { scenario.moments[index]["title"] = $0 }),
-                      duration: moment.duration, duplicate: { duplicateMoment(index) },
-                      move: { moveMoment(index, $0) }, remove: { removeMoment(index) },
-                      canMoveUp: index > 0, canMoveDown: index + 1 < scenario.moments.count)
+        // Seules les lignes modifiées se redessinent (voir `CardKey`).
+        StableLayer(key: CardKey(value: GridMomentSummary(title: moment["title"], duration: moment.duration),
+                                 index: index, count: scenario.moments.count, hideDetails: hideDetails)) {
+            GridMomentRow(momentID: moment.id, number: index + 1, title: Binding(get: { scenario.moments[index]["title"] },
+                                                            set: { scenario.moments[index]["title"] = $0 }),
+                          duration: moment.duration, duplicate: { duplicateMoment(index) },
+                          move: { moveMoment(index, $0) }, remove: { removeMoment(index) },
+                          canMoveUp: index > 0, canMoveDown: index + 1 < scenario.moments.count)
+        }
+        .equatable()
             .id("grid-moment-" + moment.id)
-        ForEach(Array(moment.activities.enumerated()), id: \.element.id) { position, _ in
-            GridActivityRow(activity: $scenario.moments[index].activities[position], momentID: moment.id,
-                            number: position + 1, columns: columns,
-                            canMoveUp: position > 0, canMoveDown: position + 1 < moment.activities.count,
-                            move: { offset in
-                                let target = position + offset
-                                guard scenario.moments[index].activities.indices.contains(target) else { return }
-                                scenario.moments[index].activities.swapAt(position, target)
-                            },
-                            duplicate: {
-                                var copy = scenario.moments[index].activities[position]; copy["id"] = UUID().uuidString
-                                scenario.moments[index].activities.insert(copy, at: position + 1)
-                            },
-                            remove: { pendingDelete = ActivityReference(moment: moment.id, activity: moment.activities[position].id) })
-                .boardDrop(moment: moment.id, target: .activity(moment.activities[position].id))
+        ForEach(Array(moment.activities.enumerated()), id: \.element.id) { position, item in
+            StableLayer(key: CardKey(value: item, index: position, count: moment.activities.count,
+                                     hideDetails: hideDetails, width: width)) {
+                GridActivityRow(activity: $scenario.moments[index].activities[position], momentID: moment.id,
+                                number: position + 1, columns: columns,
+                                canMoveUp: position > 0, canMoveDown: position + 1 < moment.activities.count,
+                                move: { offset in
+                                    let target = position + offset
+                                    guard scenario.moments[index].activities.indices.contains(target) else { return }
+                                    scenario.moments[index].activities.swapAt(position, target)
+                                },
+                                duplicate: {
+                                    var copy = scenario.moments[index].activities[position]; copy["id"] = UUID().uuidString
+                                    scenario.moments[index].activities.insert(copy, at: position + 1)
+                                },
+                                remove: { pendingDelete = ActivityReference(moment: moment.id, activity: item.id) })
+            }
+            .equatable()
+                .boardDrop(moment: moment.id, target: .activity(item.id))
         }
         Button { scenario.moments[index].activities.append(.blank()) } label: {
             Text("+ Activité").font(.system(size: 11))
@@ -181,7 +212,7 @@ private struct GridMomentRow: View {
                 .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.accentColor.opacity(focused ? 0.8 : 0), lineWidth: 2))
                 .onHover { hovering = $0 }
             Text("— \(duration.formatted()) min").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
-            GridActionButton(title: "Dupliquer le moment", systemImage: "plus.square.on.square", action: duplicate)
+            GridActionButton(title: L10n.tr("Dupliquer le moment"), systemImage: "plus.square.on.square", action: duplicate)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
@@ -221,27 +252,30 @@ private struct GridActivityRow: View {
                 .frame(width: GridColumns.number)
                 .boardHandle(BoardDrag(moment: momentID, activity: activity.id))
                 .help("Glisser pour déplacer l’activité")
+            cell(columns.title) { GridTextCell(label: L10n.tr("Titre de l’activité"), text: field("title"), bold: true) }
             cell(GridColumns.type) {
                 HStack(spacing: 5) {
                     Circle().fill(tint).frame(width: 8, height: 8)
-                    GridPicker(title: "Type d’apprentissage", selection: field("type"), choices: Pedagogy.types)
+                    GridPicker(title: L10n.tr("Type d’apprentissage"), selection: field("type"), choices: Pedagogy.types)
                 }
             }
             cell(GridColumns.duration) { duration }
-            cell(GridColumns.location) { GridPicker(title: "Lieu", selection: field("locationMode"), choices: Pedagogy.locations) }
-            cell(GridColumns.group) { GridPicker(title: "Groupe", selection: field("groupMode"), choices: Pedagogy.groups) }
-            cell(GridColumns.sync) { GridPicker(title: "Rythme", selection: field("syncMode"), choices: Pedagogy.rhythms) }
-            cell(GridColumns.teaching) { GridPicker(title: "Enseignement", selection: field("teachingMode"), choices: Pedagogy.teaching) }
-            cell(GridColumns.evaluation) { GridPicker(title: "Évaluation", selection: field("evaluationMode"), choices: Pedagogy.evaluations) }
+            cell(GridColumns.location) { GridPicker(title: L10n.tr("Lieu"), selection: field("locationMode"), choices: Pedagogy.locations) }
+            cell(GridColumns.group) { GridPicker(title: L10n.tr("Groupe"), selection: field("groupMode"), choices: Pedagogy.groups) }
+            cell(GridColumns.sync) { GridPicker(title: L10n.tr("Rythme"), selection: field("syncMode"), choices: Pedagogy.rhythms) }
+            cell(GridColumns.teaching) { GridPicker(title: L10n.tr("Enseignement"), selection: field("teachingMode"), choices: Pedagogy.teaching) }
+            cell(GridColumns.evaluation) { GridPicker(title: L10n.tr("Évaluation"), selection: field("evaluationMode"), choices: Pedagogy.evaluations) }
             cell(GridColumns.aias) { GridAIASPicker(selection: $activity.aiasSelection) }
-            cell(columns.description) { GridTextCell(label: "Description de l’activité", text: field("description")) }
-            cell(columns.instructions) { GridTextCell(label: "Consignes pour les élèves", text: field("instructions")) }
+            if !columns.hideDetails {
+                cell(columns.description) { GridTextCell(label: L10n.tr("Description de l’activité"), text: field("description")) }
+                cell(columns.instructions) { GridTextCell(label: L10n.tr("Consignes pour les élèves"), text: field("instructions")) }
+            }
             cell(GridColumns.actions) {
                 HStack(spacing: 2) {
-                    GridActionButton(title: "Monter", systemImage: "arrow.up") { move(-1) }.disabled(!canMoveUp)
-                    GridActionButton(title: "Descendre", systemImage: "arrow.down") { move(1) }.disabled(!canMoveDown)
-                    GridActionButton(title: "Dupliquer l’activité", systemImage: "plus.square.on.square", action: duplicate)
-                    GridActionButton(title: "Supprimer l’activité", systemImage: "xmark", destructive: true, action: remove)
+                    GridActionButton(title: L10n.tr("Monter"), systemImage: "arrow.up") { move(-1) }.disabled(!canMoveUp)
+                    GridActionButton(title: L10n.tr("Descendre"), systemImage: "arrow.down") { move(1) }.disabled(!canMoveDown)
+                    GridActionButton(title: L10n.tr("Dupliquer l’activité"), systemImage: "plus.square.on.square", action: duplicate)
+                    GridActionButton(title: L10n.tr("Supprimer l’activité"), systemImage: "xmark", destructive: true, action: remove)
                 }.frame(maxWidth: .infinity)
             }
         }
@@ -296,8 +330,8 @@ private struct GridPicker: View {
             GridMenuLabel(text: label)
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-        .help(title + " : " + label)
-        .accessibilityLabel(title + " : " + label)
+        .help(L10n.fmt("%@ : %@", title, label))
+        .accessibilityLabel(L10n.fmt("%@ : %@", title, label))
     }
 }
 
@@ -333,12 +367,13 @@ private struct GridMenuLabel: View {
 /// Place de l’IA : pastille colorée selon le niveau AIAS 2.1, aux couleurs du site.
 private struct GridAIASPicker: View {
     @Binding var selection: String
-    private static let levels: [(id: String, label: String, color: UInt32)] = [
-        ("1", "Sans IA", 0x64deff), ("2", "Planification", 0xc1ffd2), ("3", "Collaboration", 0xcfdeff),
-        ("4", "IA intégrale", 0xfffecb), ("5", "Exploration", 0xffc1ee)]
+    private static var levels: [(id: String, label: String, color: UInt32)] {
+        [("1", L10n.tr("Sans IA"), 0x64deff), ("2", L10n.tr("Planification"), 0xc1ffd2), ("3", L10n.tr("Collaboration"), 0xcfdeff),
+         ("4", L10n.tr("IA intégrale"), 0xfffecb), ("5", L10n.tr("Exploration"), 0xffc1ee)]
+    }
     var body: some View {
         let level = Self.levels.first { $0.id == selection }
-        let text = level.map { "AIAS \($0.id) · \($0.label)" } ?? (selection == "not_applicable" ? "Non pertinent" : "À définir")
+        let text = level.map { "AIAS \($0.id) · \($0.label)" } ?? (selection == "not_applicable" ? L10n.tr("Non pertinent") : L10n.tr("À définir"))
         Menu {
             Picker("AIAS", selection: $selection) {
                 Text("À définir").tag("undecided")
@@ -349,8 +384,8 @@ private struct GridAIASPicker: View {
             GridMenuLabel(text: text, fill: level.map { Color(hex: $0.color) })
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-        .help("Place de l’IA · AIAS 2.1 : " + text)
-        .accessibilityLabel("AIAS : " + text)
+        .help(L10n.fmt("Place de l’IA · AIAS 2.1 : %@", text))
+        .accessibilityLabel(L10n.fmt("AIAS : %@", text))
     }
 }
 
@@ -358,12 +393,12 @@ private struct GridAIASPicker: View {
 private struct GridTextCell: View {
     let label: String
     @Binding var text: String
-    @FocusState private var focused: Bool
+    var bold: Bool = false
+    @State private var focused = false
     @State private var hovering = false
     var body: some View {
-        TextField(label, text: $text, axis: .vertical)
-            .lineLimit(focused ? 1...8 : 1...1)
-            .textFieldStyle(.plain).font(.system(size: 12)).focused($focused)
+        LazyTextField(placeholder: label, text: $text, font: .system(size: 12, weight: bold ? .semibold : .regular),
+                      editingLines: 1...8, restingLines: 1, editing: $focused)
             .padding(.horizontal, 6).padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(hovering || focused ? Color.primary.opacity(0.05) : .clear, in: RoundedRectangle(cornerRadius: 4, style: .continuous))

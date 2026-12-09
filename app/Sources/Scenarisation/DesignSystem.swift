@@ -199,6 +199,47 @@ struct StudioField: View {
     }
 }
 
+/// Champ de texte qui n’existe que pendant la saisie : au repos, un simple `Text`.
+/// Les trois dispositions du tableau restent montées et se redessinent à chaque frappe ;
+/// un `TextField(axis: .vertical)` (un `NSTextView` sur Mac) par activité et par disposition
+/// ralentissait alors toute l’édition. Le clic, la touche Tab ou VoiceOver ouvrent la saisie.
+struct LazyTextField: View {
+    let placeholder: String
+    @Binding var text: String
+    var font: Font = .body
+    /// Lignes pendant la saisie, puis au repos.
+    var editingLines: ClosedRange<Int> = 1...3
+    var restingLines: Int = 3
+    @Binding var editing: Bool
+    @FocusState private var fieldFocused: Bool
+    @FocusState private var restFocused: Bool
+    @Environment(\.isEnabled) private var enabled
+
+    var body: some View {
+        if editing {
+            TextField(placeholder, text: $text, axis: .vertical)
+                .textFieldStyle(.plain).font(font).lineLimit(editingLines)
+                .focused($fieldFocused)
+                .task { fieldFocused = true }
+                .onChange(of: fieldFocused) { _, focused in if !focused { editing = false } }
+        } else {
+            Text(text.isEmpty ? placeholder : text)
+                .font(font).foregroundStyle(text.isEmpty ? .tertiary : .primary)
+                .lineLimit(restingLines)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .focusable(enabled, interactions: .edit)
+                .focused($restFocused)
+                .onChange(of: restFocused) { _, focused in if focused && enabled { editing = true } }
+                .onTapGesture { if enabled { editing = true } }
+                .accessibilityLabel(placeholder)
+                .accessibilityValue(text)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { if enabled { editing = true } }
+        }
+    }
+}
+
 /// Champ long affiché avec son rendu Markdown et LaTeX. Les flèches (ou un clic sur le contenu)
 /// ouvrent l’éditeur agrandi, seul endroit où l’on saisit le texte et où l’Aide IA est proposée.
 struct ExpandableText: View {
@@ -216,7 +257,7 @@ struct ExpandableText: View {
                 Text(label).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
                 if let focus { FieldPresence(field: focus).padding(.leading, 4) }
                 Spacer()
-                IconButton(title: "Agrandir et modifier : \(label)", icon: "expand", size: 10) { expanded = true }
+                IconButton(title: L10n.fmt("Agrandir et modifier : %@", label), icon: "expand", size: 10) { expanded = true }
             }
             Group {
                 if isEmpty {
@@ -231,7 +272,7 @@ struct ExpandableText: View {
             .overlay { Color.clear.contentShape(Rectangle()).onTapGesture { expanded = true } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
-            .accessibilityValue(isEmpty ? "Vide" : text)
+            .accessibilityValue(isEmpty ? L10n.tr("Vide") : text)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Ouvre l’éditeur agrandi")
             .accessibilityAction { expanded = true }

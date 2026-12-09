@@ -62,7 +62,7 @@ final class XMLDocument: XMLNode {
                 | XML_PARSE_NOCDATA.rawValue
             return xmlReadMemory(base, Int32(buffer.count), nil, nil, Int32(options))
         }
-        guard let parsed else { throw ScenarioError.invalid("Le document contient un fichier XML invalide.") }
+        guard let parsed else { throw ScenarioError.invalid(L10n.tr("Le document contient un fichier XML invalide.")) }
         defer { xmlFreeDoc(parsed) }
         children = Self.nodes(from: parsed.pointee.children)
     }

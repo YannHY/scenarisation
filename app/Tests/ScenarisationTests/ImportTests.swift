@@ -60,6 +60,7 @@ struct ImportTests {
         source.moments[0]["objectives"] = "Objectif\nmultiligne."
         source.moments[0]["intentions"] = "Un choix pédagogique."
         source.moments[0]["notes"] = "À préparer."
+        source.moments[0].activities[0]["title"] = "Observation du phénomène"
         source.moments[0].activities[0]["instructions"] = "Consigne\n- avec une liste\n- et des guillemets : « oui »"
         source.moments[0].activities[0]["notes"] = "Note d’activité."
         source.moments[0].activities[0].aiasSelection = "4"
@@ -75,6 +76,7 @@ struct ImportTests {
         #expect(result.moments[0]["objectives"] == source.moments[0]["objectives"])
         #expect(result.moments[0]["intentions"] == source.moments[0]["intentions"])
         #expect(result.moments[0]["notes"] == source.moments[0]["notes"])
+        #expect(result.moments[0].activities[0]["title"] == source.moments[0].activities[0]["title"])
         #expect(result.moments[0].activities[0]["instructions"] == source.moments[0].activities[0]["instructions"])
         #expect(result.moments[0].activities[0]["notes"] == source.moments[0].activities[0]["notes"])
         #expect(result.moments[0].activities[0].aiasSelection == "4")

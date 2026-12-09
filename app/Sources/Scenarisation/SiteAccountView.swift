@@ -8,7 +8,7 @@ struct DocumentSyncLabel: View {
     @ObservedObject var workspace: SiteSyncWorkspace
     var body: some View {
         let record = identity.flatMap { $0.accountKey == workspace.account.key ? workspace.record($0.id) : nil }
-        Label(record?.status.label ?? "Synchroniser", systemImage: record?.status.symbol ?? "icloud")
+        Label(record?.status.label ?? L10n.tr("Synchroniser"), systemImage: record?.status.symbol ?? "icloud")
     }
 }
 
@@ -89,41 +89,28 @@ struct SiteAccountView: View {
     @ObservedObject var model: SiteAccountModel = .shared
 
     var body: some View {
-        Group {
-            if let workspace = model.workspace {
-                SiteLibraryView(workspace: workspace, model: model)
-            } else {
-                ContentUnavailableView {
-                    Label("Retrouver ses scénarios sur \(Platform.deviceName)", systemImage: "icloud")
-                } description: {
-                    Text("Connectez votre compte scenarisation.eu pour retrouver vos scénarios et les garder sur \(Platform.thisDevice).")
-                } actions: {
-                    SiteConnectionButton(model: model).controlSize(.large)
-                }
-                .toolbar { ToolbarItem(placement: .primaryAction) { SiteAccountMenu(model: model) } }
-            }
-        }
-        .desktopFrame(minWidth: 640, minHeight: 500)
-        .onAppear {
-            // Avec la navigation au clavier, le premier bouton de la liste recevrait d’office le cadre de focus.
+        SiteLibraryShellView(model: model, workspace: model.workspace)
+            .desktopFrame(minWidth: 760, minHeight: 520)
+            .onAppear {
+                // Avec la navigation au clavier, le premier bouton de la liste recevrait d’office le cadre de focus.
 #if os(macOS)
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(250))
-                let window = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("site-account") == true } ?? NSApp.keyWindow
-                window?.makeFirstResponder(nil)
-            }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(250))
+                    let window = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("site-account") == true } ?? NSApp.keyWindow
+                    window?.makeFirstResponder(nil)
+                }
 #endif
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if let message = model.auth.storageMessage {
-                Label(message, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10)
-                    .background(.bar)
             }
-        }
-        .alert("Mon compte", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
-            Button("Fermer") { model.message = nil }
-        } message: { Text(model.message ?? "") }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let message = model.auth.storageMessage {
+                    Label(message, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10)
+                        .background(.bar)
+                }
+            }
+            .alert("Mon compte", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
+                Button("Fermer") { model.message = nil }
+            } message: { Text(model.message ?? "") }
     }
 }
 
@@ -139,7 +126,7 @@ private struct SiteConnectionButton: View {
                 ProgressView().controlSize(.small)
                 Text("Déconnexion…").foregroundStyle(.secondary)
             } else {
-                Button(model.user == nil ? "Se connecter à Scénarisation" : "Reconnecter mon compte") { model.connect() }
+                Button(model.user == nil ? LocalizedStringKey("Se connecter à Scénarisation") : LocalizedStringKey("Reconnecter mon compte")) { model.connect() }
                     .studioButtons(prominent: true).disabled(model.busy)
             }
         }
@@ -150,152 +137,793 @@ private struct SiteConnectionButton: View {
 private struct SiteAccountMenu: View {
     @ObservedObject var model: SiteAccountModel
     var locked = false
+    /// Envoi ou actualisation en cours : publié par l’espace de travail, que ce menu n’observe pas.
+    var syncing = false
     var body: some View {
         let unavailable = model.busy || locked
+        let state = AccountState(model, syncing: syncing)
         Menu {
+            if let user = model.user {
+                Section {
+                    Text(user.username)
+                    Label(state.status, systemImage: state.menuSymbol)
+                }
+            }
             Link("Ouvrir scenarisation.eu", destination: URL(string: "https://scenarisation.eu/profile.php")!)
             Divider()
             if model.workspace != nil && model.auth.connected {
                 Button("Se déconnecter") { model.disconnect() }.disabled(unavailable)
             } else {
-                Button(model.user == nil ? "Se connecter à Scénarisation" : "Reconnecter mon compte") { model.connect() }
+                Button(model.user == nil ? LocalizedStringKey("Se connecter à Scénarisation") : LocalizedStringKey("Reconnecter mon compte")) { model.connect() }
                     .disabled(unavailable)
             }
-        } label: { Label("Compte", systemImage: "person.crop.circle") }
-            .help("Compte")
+        } label: {
+            Label {
+                Text("Compte")
+            } icon: {
+                // Pastille d’état : verte une fois synchronisé, bleue pendant l’échange, orange si la session est perdue.
+                Image(systemName: state.symbol)
+                    .symbolRenderingMode(state.badge == nil ? .monochrome : .palette)
+                    .foregroundStyle(state.badge ?? .primary, .primary)
+            }
+        }
+        .help(model.user.map { "\($0.username) · \(state.status)" } ?? L10n.tr("Se connecter à Scénarisation"))
+        .accessibilityValue(state.status)
+    }
+}
+
+/// État du compte affiché par l’icône de la barre d’outils et en tête de son menu.
+private struct AccountState {
+    let symbol: String
+    let menuSymbol: String
+    let badge: Color?
+    let status: String
+
+    @MainActor init(_ model: SiteAccountModel, syncing: Bool) {
+        if model.user == nil {
+            symbol = "person.crop.circle"; menuSymbol = "person.crop.circle"; badge = nil
+            status = L10n.tr("Non connecté")
+        } else if !model.auth.connected {
+            symbol = "person.crop.circle.badge.exclamationmark"; menuSymbol = "exclamationmark.triangle"; badge = .orange
+            status = L10n.tr("Session déconnectée · copies locales disponibles")
+        } else if model.action != .idle || syncing {
+            symbol = "person.crop.circle.badge.clock"; menuSymbol = "arrow.triangle.2.circlepath"; badge = .accentColor
+            status = L10n.tr("Synchronisation en cours…")
+        } else {
+            symbol = "person.crop.circle.badge.checkmark"; menuSymbol = "checkmark.circle"; badge = .green
+            status = L10n.tr("Connecté à scenarisation.eu · synchronisé")
+        }
     }
 }
 
 private struct SiteLibraryRefreshID: Hashable {
-    let workspace: ObjectIdentifier
+    let workspace: ObjectIdentifier?
     let available: Bool
 }
 
-/// Pastille d’une ligne de la bibliothèque, dans l’esprit des Réglages de macOS.
-private struct SiteRowGlyph: View {
-    let symbol: String
-    let tint: Color
-    var body: some View {
-        Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(.white)
-            .frame(width: 30, height: 30)
-            .background(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .top, endPoint: .bottom),
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .accessibilityHidden(true)
+private struct LibraryUnifiedEntry: Identifiable {
+    let id: String
+    let title: String
+    let modified: Date
+    let primaryKey: String
+    let fallbacks: [String]
+    let localFile: LocalScenarioFile?
+    let record: SiteSyncRecord?
+    let summary: SiteDesignSummary?
+
+    var shared: Bool { summary?.shared == true || summary?.sharedWithMe == true }
+    var sharedWithMe: Bool { summary?.sharedWithMe == true }
+    var isOnDevice: Bool { localFile != nil || record != nil }
+}
+
+private enum LibrarySourceFilter: String, CaseIterable, Identifiable {
+    case all, local, remote
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .all: L10n.tr("Tous")
+        case .local: L10n.fmt("Sur %@", Platform.thisDevice)
+        case .remote: L10n.tr("Sur le site")
+        }
     }
 }
 
-private struct SiteLibraryView: View {
-    @ObservedObject var workspace: SiteSyncWorkspace
-    @ObservedObject var model: SiteAccountModel
-    @State private var search = ""
-    /// Identifiant distant du scénario en cours de téléchargement.
-    @State private var opening: Int?
-    @State private var examining: UUID?
-    @State private var removing: SiteSyncRecord?
-    @State private var removingRemote: SiteDesignSummary?
-    @State private var deleting: Set<String> = []
+private struct WorkspaceObserverState: Equatable {
+    var records: [SiteSyncRecord] = []
+    var remoteDesigns: [SiteDesignSummary] = []
+    var syncing: Set<UUID> = []
+    var refreshing = false
+}
 
-    private var name: String { model.user?.username ?? workspace.account.label }
-    private var locals: [SiteSyncRecord] {
-        workspace.records.filter { matches($0.local.name) }
+private struct WorkspaceObserverBridge: View {
+    @ObservedObject var workspace: SiteSyncWorkspace
+    @Binding var state: WorkspaceObserverState
+
+    private var snapshot: WorkspaceObserverState {
+        WorkspaceObserverState(records: workspace.records, remoteDesigns: workspace.remoteDesigns,
+                               syncing: workspace.syncing, refreshing: workspace.refreshing)
     }
-    private var remotes: [SiteDesignSummary] {
-        workspace.remoteDesigns.filter { summary in
-            !workspace.records.contains { $0.remoteID == summary.id } && matches(summary.title)
-        }
-    }
-    private func matches(_ title: String) -> Bool { search.isEmpty || title.localizedStandardContains(search) }
 
     var body: some View {
-        Form {
-            Section { account }
-            Section("Sur \(Platform.thisDevice)") {
-                ForEach(locals) { localRow($0) }
-                if locals.isEmpty {
-                    Text(!search.isEmpty ? "Aucun scénario sur \(Platform.thisDevice) ne correspond à « \(search) »."
-                         : "Les scénarios ouverts depuis votre compte resteront disponibles ici.")
-                        .foregroundStyle(.secondary)
-                }
+        Color.clear.frame(width: 0, height: 0)
+            .onAppear { state = snapshot }
+            .onChange(of: snapshot) { _, next in state = next }
+    }
+}
+
+private struct OrganizeTarget: Identifiable {
+    let id: String
+    let title: String
+    let primaryKey: String
+    let fallbacks: [String]
+}
+
+private struct SiteLibraryShellView: View {
+    @ObservedObject var model: SiteAccountModel
+    let workspace: SiteSyncWorkspace?
+    @ObservedObject private var organization = OrganizationStore.shared
+    @StateObject private var scanner = LocalFolderScanner()
+    @State private var wsState = WorkspaceObserverState()
+
+    @State private var sidebarSelection: LibrarySidebarItem? = .all
+    @State private var search = ""
+    @State private var dateFilter: LibraryDateFilter = .all
+    @State private var tagFilter: String? = nil
+    @State private var sortOrder: LibrarySortOrder = .recent
+    @State private var sourceFilter: LibrarySourceFilter = .all
+
+    @State private var opening: Int?
+    @State private var examining: UUID?
+    @State private var removingRecord: SiteSyncRecord?
+    @State private var removingRemote: SiteDesignSummary?
+    @State private var removingFile: LocalScenarioFile?
+    @State private var deleting: Set<String> = []
+
+    @State private var creatingFolder = false
+    @State private var editingFolder: ScenarioOrgFolder?
+    @State private var deletingFolder: ScenarioOrgFolder?
+    @State private var organizingTarget: OrganizeTarget?
+
+    private var accountKey: String? { workspace?.account.key }
+
+    private var allEntries: [LibraryUnifiedEntry] {
+        var result: [LibraryUnifiedEntry] = []
+        var usedRecordIDs = Set<UUID>()
+        var usedRemoteIDs = Set<Int>()
+        let recordsByID = Dictionary(wsState.records.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let remotesByID = Dictionary(wsState.remoteDesigns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        // Lu une seule fois : `ScenarioFolder.current` interroge le disque.
+        let root = ScenarioFolder.current
+
+        // 1. Fichiers locaux du dossier des scénarios
+        for file in scanner.files {
+            let record = file.identity.flatMap { $0.accountKey == accountKey ? recordsByID[$0.id] : nil }
+            let remoteID = record?.remoteID
+            let summary = remoteID.flatMap { remotesByID[$0] }
+            if let record { usedRecordIDs.insert(record.id) }
+            if let remoteID { usedRemoteIDs.insert(remoteID) }
+            let siteDate = summary.flatMap { SiteLibraryDate.parse($0.updatedAt) } ?? .distantPast
+            let keys = OrganizationStore.keys(remoteID: remoteID, syncIdentity: file.identity,
+                                              fileURL: file.url, accountKey: accountKey, root: root)
+            result.append(LibraryUnifiedEntry(
+                id: "file-\(file.url.standardizedFileURL.path)",
+                title: file.title,
+                modified: max(file.modified, siteDate),
+                primaryKey: keys.primary,
+                fallbacks: keys.fallbacks,
+                localFile: file,
+                record: record,
+                summary: summary
+            ))
+        }
+
+        // 2. Scénarios suivis dans le compte (sans fichier local dans ScenarioFolder)
+        if let workspace {
+            for record in wsState.records where !usedRecordIDs.contains(record.id) {
+                let summary = record.remoteID.flatMap { remotesByID[$0] }
+                if let remoteID = record.remoteID { usedRemoteIDs.insert(remoteID) }
+                let identity = SyncDocumentIdentity(id: record.id, accountKey: workspace.account.key)
+                let keys = OrganizationStore.keys(remoteID: record.remoteID, syncIdentity: identity,
+                                                  fileURL: nil, accountKey: workspace.account.key, root: root)
+                let date = max(record.lastSyncedAt ?? .distantPast,
+                               summary.flatMap { SiteLibraryDate.parse($0.updatedAt) } ?? .distantPast)
+                result.append(LibraryUnifiedEntry(
+                    id: "rec-\(record.id.uuidString)",
+                    title: record.local.name.isEmpty ? L10n.tr("Sans titre") : record.local.name,
+                    modified: date,
+                    primaryKey: keys.primary,
+                    fallbacks: keys.fallbacks,
+                    localFile: nil,
+                    record: record,
+                    summary: summary
+                ))
             }
-            Section("Sur le site") {
-                ForEach(remotes) { remoteRow($0) }
-                if remotes.isEmpty && !workspace.refreshing {
-                    Text(!search.isEmpty && !workspace.remoteDesigns.isEmpty ? "Aucun scénario du site ne correspond à « \(search) »."
-                         : !model.networkAvailable ? "Reconnectez votre compte pour afficher les scénarios du site."
-                         : "Aucun autre scénario à télécharger. Actualisez pour vérifier votre compte.")
-                        .foregroundStyle(.secondary)
-                }
+
+            // 3. Scénarios uniquement sur le site
+            for summary in wsState.remoteDesigns where !usedRemoteIDs.contains(summary.id) {
+                let key = OrganizationStore.remoteKey(accountKey: workspace.account.key, remoteID: summary.id)
+                result.append(LibraryUnifiedEntry(
+                    id: "remote-\(summary.id)",
+                    title: summary.title.isEmpty ? L10n.tr("Sans titre") : summary.title,
+                    modified: SiteLibraryDate.parse(summary.updatedAt) ?? .distantPast,
+                    primaryKey: key,
+                    fallbacks: [],
+                    localFile: nil,
+                    record: nil,
+                    summary: summary
+                ))
             }
         }
-        .formStyle(.grouped)
-        .searchable(text: $search, prompt: "Rechercher un scénario")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button {
-                    Task { do { try await workspace.refresh() } catch { model.message = error.localizedDescription } }
-                } label: {
-                    if workspace.refreshing { ProgressView().controlSize(.small) }
-                    else { Label("Actualiser", systemImage: "arrow.clockwise") }
-                }
-                .help("Actualiser la liste des scénarios").keyboardShortcut("r")
-                .disabled(workspace.refreshing || !model.networkAvailable)
-            }
-            ToolbarItem(placement: .primaryAction) { SiteAccountMenu(model: model, locked: opening != nil) }
+
+        return result
+    }
+
+    private func org(of entry: LibraryUnifiedEntry) -> ItemOrganization {
+        organization.organization(for: entry.primaryKey, fallbacks: entry.fallbacks)
+    }
+
+    // `allEntries` n’est calculé qu’une fois par affichage (dans `body`), puis transmis.
+    private func sidebarCounts(_ entries: [LibraryUnifiedEntry]) -> LibrarySidebarCounts {
+        var counts = LibrarySidebarCounts()
+        counts.all = entries.count
+        for entry in entries {
+            let itemOrg = org(of: entry)
+            if itemOrg.isFavorite { counts.favorites += 1 }
+            if entry.shared { counts.shared += 1 }
+            if let fid = itemOrg.folderID { counts.folders[fid, default: 0] += 1 }
         }
-        .task(id: SiteLibraryRefreshID(workspace: ObjectIdentifier(workspace), available: model.networkAvailable)) {
-            guard model.networkAvailable else { return }
+        return counts
+    }
+
+    private func availableTags(_ entries: [LibraryUnifiedEntry]) -> [(tag: String, count: Int)] {
+        organization.allTags(for: entries.map { ($0.primaryKey, $0.fallbacks) })
+    }
+
+    private var activeTagSelection: String? {
+        if let tagFilter { return tagFilter }
+        if case .tag(let sidebarTag)? = sidebarSelection { return sidebarTag }
+        return nil
+    }
+
+    private func filteredEntries(_ all: [LibraryUnifiedEntry]) -> [LibraryUnifiedEntry] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let entries = all.filter { entry in
+            let itemOrg = org(of: entry)
+            switch sidebarSelection ?? .all {
+            case .all: break
+            case .favorites: if !itemOrg.isFavorite { return false }
+            case .shared: if !entry.shared { return false }
+            case .folder(let id): if itemOrg.folderID != id { return false }
+            case .tag(let tag):
+                if !itemOrg.tags.contains(where: { OrganizationText.matches($0, tag) }) { return false }
+            }
+            if let tagFilter, !itemOrg.tags.contains(where: { OrganizationText.matches($0, tagFilter) }) {
+                return false
+            }
+            if !dateFilter.matches(entry.modified) { return false }
+            switch sourceFilter {
+            case .all: break
+            case .local: if !entry.isOnDevice { return false }
+            case .remote: if entry.summary == nil { return false }
+            }
+            if !query.isEmpty {
+                let folderName = organization.folder(id: itemOrg.folderID)?.name ?? ""
+                let fields = [entry.title, folderName, entry.summary?.owner ?? ""] + itemOrg.tags
+                if !OrganizationText.matchesQuery(search, in: fields) { return false }
+            }
+            return true
+        }
+        return entries.sorted { lhs, rhs in
+            switch sortOrder {
+            case .recent:
+                if lhs.modified != rhs.modified { return lhs.modified > rhs.modified }
+            case .oldest:
+                if lhs.modified != rhs.modified { return lhs.modified < rhs.modified }
+            case .title:
+                let order = lhs.title.localizedStandardCompare(rhs.title)
+                if order != .orderedSame { return order == .orderedAscending }
+            }
+            return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+        }
+    }
+
+    private var headerTitle: String {
+        switch sidebarSelection ?? .all {
+        case .all: L10n.tr("Tous les scénarios")
+        case .favorites: L10n.tr("Favoris")
+        case .shared: L10n.tr("Partagés")
+        case .folder(let id): organization.folder(id: id)?.name ?? L10n.tr("Dossier")
+        case .tag(let tag): "#\(tag)"
+        }
+    }
+
+    private var activeFolder: ScenarioOrgFolder? {
+        if case .folder(let id)? = sidebarSelection { return organization.folder(id: id) }
+        return nil
+    }
+
+    var body: some View {
+        let entries = allEntries
+        let tags = availableTags(entries)
+        NavigationSplitView {
+            OrganizationSidebar(
+                organization: organization,
+                selection: $sidebarSelection,
+                accountKey: accountKey,
+                counts: sidebarCounts(entries),
+                tags: tags,
+                onDropOntoFolder: { folderID, keys in
+                    guard !keys.isEmpty else { return false }
+                    for key in keys {
+                        if let entry = entries.first(where: { $0.primaryKey == key }) {
+                            organization.move(entry.primaryKey, fallbacks: entry.fallbacks, to: folderID)
+                        } else {
+                            organization.move(key, to: folderID)
+                        }
+                    }
+                    return true
+                },
+                onCreateFolder: { creatingFolder = true },
+                onRenameFolder: { editingFolder = $0 },
+                onDeleteFolder: { deletingFolder = $0 }
+            )
+            .navigationSplitViewColumnWidth(min: 200, ideal: 230, max: 300)
+        } detail: {
+            detailContent(filteredEntries(entries), tags: tags)
+        }
+        .background {
+            if let workspace {
+                WorkspaceObserverBridge(workspace: workspace, state: $wsState)
+            }
+        }
+        .onChange(of: workspace == nil) { _, missing in
+            if missing { wsState = WorkspaceObserverState() }
+        }
+        .onAppear { scanner.reload() }
+        .task(id: SiteLibraryRefreshID(workspace: workspace.map(ObjectIdentifier.init), available: model.networkAvailable)) {
+            scanner.reload()
+            guard model.networkAvailable, let workspace else { return }
             do { try await workspace.refresh() }
             catch is CancellationError {}
             catch { model.message = error.localizedDescription }
         }
-        .sheet(isPresented: Binding(get: { examining != nil }, set: { if !$0 { examining = nil } })) {
-            if let id = examining { SiteConflictView(workspace: workspace, recordID: id) }
+        .sheet(isPresented: $creatingFolder) {
+            FolderEditorSheet { name, color in
+                let folder = try organization.createFolder(name: name, color: color, accountKey: accountKey)
+                sidebarSelection = .folder(folder.id)
+            }
         }
-        .confirmationDialog(sharedWithMe(removing?.remoteID) ? "Quitter ce scénario partagé ?" : "Supprimer ce scénario ?",
-                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            presenting: removing) { record in
-                Button(sharedWithMe(record.remoteID) ? "Quitter le partage" : "Supprimer", role: .destructive) { remove(record) }
+        .sheet(item: $editingFolder) { folder in
+            FolderEditorSheet(editing: folder) { name, color in
+                try organization.renameFolder(folder.id, to: name, accountKey: accountKey)
+                organization.setFolderColor(folder.id, to: color)
+            }
+        }
+        .sheet(item: $organizingTarget) { target in
+            ScenarioOrganizationSheet(
+                organization: organization,
+                scenarioTitle: target.title,
+                primaryKey: target.primaryKey,
+                fallbacks: target.fallbacks,
+                accountKey: accountKey,
+                suggestedTags: tags.map(\.tag)
+            )
+        }
+        .sheet(isPresented: Binding(get: { examining != nil }, set: { if !$0 { examining = nil } })) {
+            if let id = examining, let workspace { SiteConflictView(workspace: workspace, recordID: id) }
+        }
+        .confirmationDialog("Supprimer ce dossier ?", isPresented: Binding(
+            get: { deletingFolder != nil }, set: { if !$0 { deletingFolder = nil } }), presenting: deletingFolder) { folder in
+                Button("Supprimer le dossier", role: .destructive) {
+                    if sidebarSelection == .folder(folder.id) { sidebarSelection = .all }
+                    organization.deleteFolder(folder.id)
+                }
+            } message: { folder in
+                Text(L10n.fmt("Les scénarios du dossier «\u{00A0}%@\u{00A0}» seront conservés.", folder.name))
+            }
+        .confirmationDialog(sharedWithMe(removingRecord?.remoteID) ? LocalizedStringKey("Quitter ce scénario partagé ?") : LocalizedStringKey("Supprimer ce scénario ?"),
+                            isPresented: Binding(get: { removingRecord != nil }, set: { if !$0 { removingRecord = nil } }),
+                            presenting: removingRecord) { record in
+                Button(sharedWithMe(record.remoteID) ? LocalizedStringKey("Quitter le partage") : LocalizedStringKey("Supprimer"), role: .destructive) { removeRecord(record) }
             } message: { record in Text(removalWarning(record)) }
-        .confirmationDialog(removingRemote?.sharedWithMe == true ? "Quitter ce scénario partagé ?" : "Supprimer ce scénario ?",
+        .confirmationDialog(removingRemote?.sharedWithMe == true ? LocalizedStringKey("Quitter ce scénario partagé ?") : LocalizedStringKey("Supprimer ce scénario ?"),
                             isPresented: Binding(get: { removingRemote != nil }, set: { if !$0 { removingRemote = nil } }),
                             presenting: removingRemote) { summary in
-                Button(summary.sharedWithMe ? "Quitter le partage" : "Supprimer", role: .destructive) { removeRemote(summary) }
+                Button(summary.sharedWithMe ? LocalizedStringKey("Quitter le partage") : LocalizedStringKey("Supprimer"), role: .destructive) { removeRemote(summary) }
             } message: { summary in
-                Text(summary.sharedWithMe ? Self.leaveWarning : "Il sera définitivement supprimé de votre compte scenarisation.eu.")
+                Text(summary.sharedWithMe ? Self.leaveWarning : L10n.tr("Il sera définitivement supprimé de votre compte scenarisation.eu."))
+            }
+        .confirmationDialog("Placer ce scénario dans la Corbeille ?", isPresented: Binding(
+            get: { removingFile != nil }, set: { if !$0 { removingFile = nil } }), presenting: removingFile) { file in
+                Button("Supprimer", role: .destructive) { trashLocalFile(file) }
+            } message: { _ in
+                Text("Le fichier local sera déplacé dans la Corbeille.")
             }
     }
 
-    private static let leaveWarning = "Il disparaîtra de votre compte et de \(Platform.thisDevice). Son propriétaire le conserve et peut vous inviter à nouveau."
-    private func sharedWithMe(_ remoteID: Int?) -> Bool { workspace.summary(for: remoteID)?.sharedWithMe == true }
+    // MARK: Contenu principal
+
+    private func detailContent(_ shown: [LibraryUnifiedEntry], tags: [(tag: String, count: Int)]) -> some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                accountStrip
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if let folder = activeFolder {
+                        Image(systemName: "folder.fill").foregroundStyle(folder.color.color)
+                    }
+                    Text(headerTitle).font(.title2.weight(.semibold))
+                    Text("\(shown.count)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                    Spacer(minLength: 12)
+                    if let folder = activeFolder {
+                        Button("Renommer…") { editingFolder = folder }.studioButtons().controlSize(.small)
+                        Button(role: .destructive) { deletingFolder = folder } label: {
+                            Image(systemName: "trash")
+                        }.studioButtons().controlSize(.small).help("Supprimer le dossier")
+                    } else if workspace != nil {
+                        Picker("Source", selection: $sourceFilter) {
+                            ForEach(LibrarySourceFilter.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize()
+                    }
+                }
+                LibraryFilterBar(
+                    dateFilter: $dateFilter,
+                    tagFilter: $tagFilter,
+                    sortOrder: $sortOrder,
+                    availableTags: tags,
+                    hasExternalFilters: !search.isEmpty || sourceFilter != .all || (sidebarSelection != nil && sidebarSelection != .all),
+                    onReset: {
+                        search = ""
+                        sourceFilter = .all
+                        if case .tag = sidebarSelection { sidebarSelection = .all }
+                    }
+                )
+            }
+            .padding(.horizontal, 20).padding(.top, 16).padding(.bottom, 12)
+
+            Divider()
+
+            if shown.isEmpty {
+                emptyState
+            } else {
+                List {
+                    ForEach(shown) { entry in
+                        scenarioRow(entry)
+                            .draggable(entry.primaryKey)
+                    }
+                }
+                .plainInsetList()
+            }
+        }
+        .searchable(text: $search, prompt: "Rechercher un scénario, dossier ou étiquette")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { creatingFolder = true } label: { Label("Nouveau dossier", systemImage: "folder.badge.plus") }
+                    .help("Nouveau dossier")
+            }
+            if workspace != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        scanner.reload()
+                        guard let workspace else { return }
+                        Task { do { try await workspace.refresh() } catch { model.message = error.localizedDescription } }
+                    } label: {
+                        if wsState.refreshing { ProgressView().controlSize(.small) }
+                        else { Label("Actualiser", systemImage: "arrow.clockwise") }
+                    }
+                    .help("Actualiser la liste des scénarios").keyboardShortcut("r")
+                    .disabled(wsState.refreshing || !model.networkAvailable)
+                }
+            }
+            ToolbarItem(placement: .primaryAction) { SiteAccountMenu(model: model, locked: opening != nil,
+                                                                            syncing: wsState.refreshing || !wsState.syncing.isEmpty) }
+        }
+    }
+
+    /// Invitation à connecter un compte. Une fois connecté, l’état du compte et de la synchronisation
+    /// s’affiche dans l’icône Compte de la barre d’outils et en tête de son menu.
+    @ViewBuilder private var accountStrip: some View {
+        if model.user == nil {
+            HStack(spacing: 12) {
+                Image(systemName: "icloud").foregroundStyle(.secondary)
+                Text("Connectez votre compte scenarisation.eu pour synchroniser vos scénarios, dossiers, étiquettes et favoris.")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Spacer(minLength: 8)
+                SiteConnectionButton(model: model).controlSize(.small)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(StudioStyle.field, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+    }
+
+    private var emptyState: some View {
+        ContentUnavailableView {
+            Label(emptyTitle, systemImage: "square.stack")
+        } description: {
+            Text(emptyDescription)
+        } actions: {
+            if dateFilter != .all || tagFilter != nil || !search.isEmpty {
+                Button("Réinitialiser les filtres") {
+                    search = ""; dateFilter = .all; tagFilter = nil; sourceFilter = .all
+                    if case .tag = sidebarSelection { sidebarSelection = .all }
+                }
+                .studioButtons()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyTitle: String {
+        if !search.isEmpty || dateFilter != .all || tagFilter != nil { return L10n.tr("Aucun résultat") }
+        switch sidebarSelection ?? .all {
+        case .favorites: return L10n.tr("Aucun favori")
+        case .shared: return L10n.tr("Aucun scénario partagé")
+        case .folder: return L10n.tr("Dossier vide")
+        case .tag: return L10n.tr("Aucun scénario avec cette étiquette")
+        case .all: return L10n.tr("Aucun scénario")
+        }
+    }
+
+    private var emptyDescription: String {
+        if !search.isEmpty || dateFilter != .all || tagFilter != nil {
+            return L10n.tr("Modifiez votre recherche ou vos filtres pour afficher d’autres scénarios.")
+        }
+        switch sidebarSelection ?? .all {
+        case .favorites: return L10n.tr("Cliquez sur l’étoile d’un scénario pour le retrouver ici.")
+        case .folder: return L10n.tr("Glissez un scénario dans ce dossier ou utilisez le bouton Classer.")
+        default: return L10n.tr("Les scénarios de votre dossier local et de votre compte scenarisation.eu apparaissent ici.")
+        }
+    }
+
+    private func scenarioRow(_ entry: LibraryUnifiedEntry) -> some View {
+        let itemOrg = org(of: entry)
+        let folder = activeFolder == nil ? organization.folder(id: itemOrg.folderID) : nil
+        return HStack(alignment: .center, spacing: 12) {
+            Button {
+                organization.toggleFavorite(for: entry.primaryKey, fallbacks: entry.fallbacks)
+            } label: {
+                Image(systemName: itemOrg.isFavorite ? "star.fill" : "star")
+                    .foregroundStyle(itemOrg.isFavorite ? Color.orange : .secondary)
+                    .frame(width: 24, height: 24)
+            }
+            .buttonStyle(.borderless)
+            .help(itemOrg.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
+            .accessibilityLabel(itemOrg.isFavorite ? "Retirer des favoris" : "Ajouter aux favoris")
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(entry.title).fontWeight(.medium).lineLimit(1)
+                    if let folder {
+                        FolderPillBadge(folder: folder) { sidebarSelection = .folder(folder.id) }
+                    }
+                }
+                HStack(spacing: 6) {
+                    if let record = entry.record {
+                        Image(systemName: record.status.symbol).foregroundStyle(tint(record.status)).accessibilityHidden(true)
+                        Text(record.status.label)
+                    } else if entry.localFile != nil {
+                        Image(systemName: "internaldrive").accessibilityHidden(true)
+                        Text(L10n.fmt("Sur %@", Platform.thisDevice))
+                    } else if let summary = entry.summary {
+                        Image(systemName: summary.sharedWithMe ? "person.2" : "icloud").accessibilityHidden(true)
+                        Text(summary.sharedWithMe ? SiteLibraryDate.sharing(summary) : L10n.tr("Sur le site"))
+                    }
+                    if entry.modified > .distantPast {
+                        Text("·")
+                        Text(entry.modified.formatted(.relative(presentation: .named).locale(L10n.locale)))
+                    }
+                    if let summary = entry.summary, summary.shared == true, entry.record != nil {
+                        Text("·")
+                        Image(systemName: "person.2.fill").accessibilityHidden(true)
+                        Text(SiteLibraryDate.sharing(summary))
+                    }
+                }
+                .font(.caption).foregroundStyle(.secondary)
+
+                if !itemOrg.tags.isEmpty {
+                    ScenarioTagChips(tags: itemOrg.tags, activeTag: activeTagSelection) { tapped in
+                        if let current = tagFilter, OrganizationText.matches(current, tapped) {
+                            tagFilter = nil
+                        } else if case .tag(let current)? = sidebarSelection, OrganizationText.matches(current, tapped) {
+                            sidebarSelection = .all
+                        } else {
+                            tagFilter = tapped
+                        }
+                    }
+                }
+            }
+
+            Spacer(minLength: 10)
+
+            rowTrailingActions(entry)
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture(count: 2) { open(entry) }
+        .contextMenu { entryContextMenu(entry, org: itemOrg) }
+    }
+
+    @ViewBuilder private func rowTrailingActions(_ entry: LibraryUnifiedEntry) -> some View {
+        if let record = entry.record {
+            if wsState.syncing.contains(record.id) {
+                ProgressView().controlSize(.small)
+            } else if record.status == .conflict {
+                Button("Examiner") { examining = record.id }
+            } else if record.status == .missing, let workspace {
+                Button("Conserver une copie") {
+                    do { openRecord(try workspace.copyDeleted(record.id).id) }
+                    catch { model.message = error.localizedDescription }
+                }
+            } else if workspace != nil {
+                Button { synchronize(record.id) } label: {
+                    Label("Synchroniser", systemImage: "arrow.triangle.2.circlepath")
+                }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Synchroniser ce scénario").disabled(!model.networkAvailable)
+            }
+        } else if let summary = entry.summary, opening == summary.id {
+            ProgressView().controlSize(.small)
+        }
+
+        Button {
+            organizingTarget = OrganizeTarget(id: entry.id, title: entry.title,
+                                              primaryKey: entry.primaryKey, fallbacks: entry.fallbacks)
+        } label: {
+            Label("Classer", systemImage: "slider.horizontal.3")
+        }
+        .labelStyle(.iconOnly).buttonStyle(.borderless).help("Classer (dossier, étiquettes, favori)")
+
+        Button { open(entry) } label: {
+            Label("Ouvrir", systemImage: entry.isOnDevice ? "arrow.up.forward.square" : "icloud.and.arrow.down")
+        }
+        .labelStyle(.iconOnly).buttonStyle(.borderless)
+        .help(entry.isOnDevice ? "Ouvrir ce scénario" : "Ouvrir sur \(Platform.thisDevice)")
+        .disabled(!entry.isOnDevice && (opening != nil || !model.networkAvailable))
+
+        Button(role: .destructive) { requestDelete(entry) } label: {
+            Label(entry.sharedWithMe ? LocalizedStringKey("Quitter le partage") : LocalizedStringKey("Supprimer"),
+                  systemImage: entry.sharedWithMe ? "person.crop.circle.badge.minus" : "trash")
+        }
+        .labelStyle(.iconOnly).buttonStyle(.borderless)
+        .help(entry.sharedWithMe ? LocalizedStringKey("Quitter ce scénario partagé") : LocalizedStringKey("Supprimer ce scénario"))
+        .disabled(deleteDisabled(entry))
+    }
+
+    @ViewBuilder private func entryContextMenu(_ entry: LibraryUnifiedEntry, org itemOrg: ItemOrganization) -> some View {
+        Button { open(entry) } label: { Label("Ouvrir", systemImage: "doc.text") }
+            .disabled(!entry.isOnDevice && (opening != nil || !model.networkAvailable))
+        Divider()
+        Button {
+            organization.toggleFavorite(for: entry.primaryKey, fallbacks: entry.fallbacks)
+        } label: {
+            Label(itemOrg.isFavorite ? L10n.tr("Retirer des favoris") : L10n.tr("Ajouter aux favoris"),
+                  systemImage: itemOrg.isFavorite ? "star.slash" : "star")
+        }
+        Menu {
+            Button {
+                organization.move(entry.primaryKey, fallbacks: entry.fallbacks, to: nil)
+            } label: {
+                if itemOrg.folderID == nil { Label("Aucun dossier", systemImage: "checkmark") }
+                else { Text("Aucun dossier") }
+            }
+            Divider()
+            ForEach(organization.visibleFolders(for: accountKey)) { folder in
+                Button {
+                    organization.move(entry.primaryKey, fallbacks: entry.fallbacks, to: folder.id)
+                } label: {
+                    if itemOrg.folderID == folder.id { Label(folder.name, systemImage: "checkmark") }
+                    else { Text(folder.name) }
+                }
+            }
+            Divider()
+            Button { creatingFolder = true } label: { Label("Nouveau dossier…", systemImage: "folder.badge.plus") }
+        } label: { Label("Déplacer vers", systemImage: "folder") }
+
+        Button {
+            organizingTarget = OrganizeTarget(id: entry.id, title: entry.title,
+                                              primaryKey: entry.primaryKey, fallbacks: entry.fallbacks)
+        } label: { Label("Classer (dossier et étiquettes)…", systemImage: "tag") }
+
+        Divider()
+        Button(role: .destructive) { requestDelete(entry) } label: {
+            Label(entry.sharedWithMe ? LocalizedStringKey("Quitter le partage…") : LocalizedStringKey("Supprimer…"),
+                  systemImage: entry.sharedWithMe ? "person.crop.circle.badge.minus" : "trash")
+        }
+        .disabled(deleteDisabled(entry))
+    }
+
+    // MARK: Actions
+
+    private func open(_ entry: LibraryUnifiedEntry) {
+        if let record = entry.record {
+            openRecord(record.id)
+        } else if let file = entry.localFile {
+#if os(macOS)
+            Task {
+                do { _ = try await NSDocumentController.shared.openDocument(withContentsOf: file.url, display: true) }
+                catch { model.message = error.localizedDescription }
+            }
+#endif
+        } else if let summary = entry.summary {
+            download(summary.id)
+        }
+    }
+
+    private func openRecord(_ id: UUID) {
+        guard let workspace else { return }
+        Task { do { try await SiteDocumentOpener.open(id, workspace: workspace) } catch { model.message = error.localizedDescription } }
+    }
+
+    private func download(_ remoteID: Int) {
+        guard let workspace, opening == nil, model.networkAvailable else { return }
+        opening = remoteID
+        Task {
+            defer { opening = nil }
+            do {
+                let record = try await workspace.downloadToMac(remoteID)
+                try await SiteDocumentOpener.open(record.id, workspace: workspace)
+                scanner.reload()
+            } catch { model.message = error.localizedDescription }
+        }
+    }
+
+    private func synchronize(_ id: UUID) {
+        guard let workspace else { return }
+        Task {
+            do {
+                try await workspace.synchronize(id)
+                if workspace.record(id)?.status == .conflict { examining = id }
+            } catch { model.message = error.localizedDescription }
+        }
+    }
+
+    private func deleteDisabled(_ entry: LibraryUnifiedEntry) -> Bool {
+        if let record = entry.record {
+            return wsState.syncing.contains(record.id) || deleting.contains(record.id.uuidString)
+                || (record.remoteID != nil && !record.remoteMissing && !model.networkAvailable)
+        }
+        if let summary = entry.summary {
+            return opening == summary.id || deleting.contains("remote-\(summary.id)") || !model.networkAvailable
+        }
+        return false
+    }
+
+    private func requestDelete(_ entry: LibraryUnifiedEntry) {
+        if let record = entry.record { removingRecord = record }
+        else if let summary = entry.summary { removingRemote = summary }
+        else if let file = entry.localFile { removingFile = file }
+    }
+
+    private static var leaveWarning: String { L10n.fmt("Il disparaîtra de votre compte et de %@. Son propriétaire le conserve et peut vous inviter à nouveau.", Platform.thisDevice) }
+    private func sharedWithMe(_ remoteID: Int?) -> Bool { workspace?.summary(for: remoteID)?.sharedWithMe == true }
 
     private func removalWarning(_ record: SiteSyncRecord) -> String {
-        if record.remoteID == nil || record.remoteMissing { return "Il sera définitivement supprimé de \(Platform.thisDevice)." }
+        if record.remoteID == nil || record.remoteMissing { return L10n.fmt("Il sera définitivement supprimé de %@.", Platform.thisDevice) }
         if sharedWithMe(record.remoteID) {
-            return Self.leaveWarning + (record.status == .pending ? " Les modifications pas encore envoyées seront perdues." : "")
+            return Self.leaveWarning + (record.status == .pending ? " " + L10n.tr("Les modifications pas encore envoyées seront perdues.") : "")
         }
-        return "Il sera définitivement supprimé de \(Platform.thisDevice) et de votre compte scenarisation.eu."
+        return L10n.fmt("Il sera définitivement supprimé de %@ et de votre compte scenarisation.eu.", Platform.thisDevice)
     }
-    private func remove(_ record: SiteSyncRecord) {
+
+    private func removeRecord(_ record: SiteSyncRecord) {
+        guard let workspace else { return }
         let key = record.id.uuidString
         deleting.insert(key)
         Task {
-            defer { deleting.remove(key) }
+            defer { deleting.remove(key); scanner.reload() }
             do {
-                // Un scénario partagé par un collègue n’est pas supprimé : ce compte quitte le partage.
                 if let remoteID = record.remoteID, sharedWithMe(remoteID), let me = model.user?.id {
                     try await workspace.leave(remoteID, userID: me)
                     return
                 }
                 let url = try workspace.workingFileURL(record.id)
                 try await workspace.delete(record.id)
-                // Une fenêtre encore ouverte n’aurait plus de copie à tenir à jour ; le fichier lié du dossier
-                // des scénarios part à la Corbeille, comme pour une suppression faite sur le site.
                 SiteDeletionCleanup.apply(SyncDocumentIdentity(id: record.id, accountKey: workspace.account.key),
                                           workingFile: url)
             } catch { model.message = error.localizedDescription }
         }
     }
+
     private func removeRemote(_ summary: SiteDesignSummary) {
+        guard let workspace else { return }
         let key = "remote-\(summary.id)"
         deleting.insert(key)
         Task {
@@ -307,105 +935,13 @@ private struct SiteLibraryView: View {
         }
     }
 
-    // MARK: Compte
-
-    private var account: some View {
-        HStack(spacing: 14) {
-            Text(name.prefix(1).uppercased()).font(.system(size: 21, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white).frame(width: 46, height: 46)
-            .background(LinearGradient(colors: [Color.accentColor, Color.accentColor.opacity(0.72)],
-                                       startPoint: .top, endPoint: .bottom), in: Circle())
-            .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.title3.weight(.semibold)).lineLimit(1)
-                Text(model.user?.email ?? "scenarisation.eu").font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                if !model.auth.connected {
-                    Text("Session déconnectée · copies locales disponibles").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Spacer(minLength: 12)
-            if model.auth.connected && model.action == .idle {
-                Label { Text("Connecté") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
-                    .font(.callout).foregroundStyle(.secondary)
-            } else { SiteConnectionButton(model: model) }
-        }.padding(.vertical, 4)
-    }
-
-    // MARK: Lignes
-
-    private func localRow(_ record: SiteSyncRecord) -> some View {
-        HStack(spacing: 12) {
-            SiteRowGlyph(symbol: "doc.text", tint: .accentColor)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(record.local.name.isEmpty ? "Sans titre" : record.local.name).fontWeight(.medium).lineLimit(1)
-                HStack(spacing: 4) {
-                    Image(systemName: record.status.symbol).foregroundStyle(tint(record.status)).accessibilityHidden(true)
-                    Text(record.status.label)
-                    if let summary = workspace.summary(for: record.remoteID), summary.shared == true {
-                        Text("·")
-                        Image(systemName: "person.2.fill").accessibilityHidden(true)
-                        Text(SiteLibraryDate.sharing(summary))
-                    }
-                }.font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 12)
-            if workspace.syncing.contains(record.id) { ProgressView().controlSize(.small) }
-            else if record.status == .conflict {
-                Button("Examiner") { examining = record.id }
-            } else if record.status == .missing {
-                Button("Conserver une copie") {
-                    do { open(try workspace.copyDeleted(record.id).id) }
-                    catch { model.message = error.localizedDescription }
-                }
-            } else {
-                Button { synchronize(record.id) } label: {
-                    Label("Synchroniser", systemImage: "arrow.triangle.2.circlepath")
-                }.labelStyle(.iconOnly).buttonStyle(.borderless).help("Synchroniser ce scénario").disabled(!model.networkAvailable)
-            }
-            Button { open(record.id) } label: { Label("Ouvrir", systemImage: "arrow.up.forward.square") }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).help("Ouvrir ce scénario")
-            Button(role: .destructive) { removing = record } label: {
-                Label(sharedWithMe(record.remoteID) ? "Quitter le partage" : "Supprimer",
-                      systemImage: sharedWithMe(record.remoteID) ? "person.crop.circle.badge.minus" : "trash")
-            }
-                .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .help(sharedWithMe(record.remoteID) ? "Quitter ce scénario partagé" : "Supprimer ce scénario")
-                .disabled(workspace.syncing.contains(record.id) || deleting.contains(record.id.uuidString)
-                          || (record.remoteID != nil && !record.remoteMissing && !model.networkAvailable))
-        }
-        .padding(.vertical, 2).contentShape(Rectangle())
-        .onTapGesture(count: 2) { open(record.id) }
-        .contextMenu {
-            Button("Ouvrir") { open(record.id) }
-            Divider()
-            Button(sharedWithMe(record.remoteID) ? "Quitter le partage…" : "Supprimer…", role: .destructive) { removing = record }
-                .disabled(workspace.syncing.contains(record.id) || (record.remoteID != nil && !record.remoteMissing && !model.networkAvailable))
-        }
-    }
-
-    private func remoteRow(_ summary: SiteDesignSummary) -> some View {
-        HStack(spacing: 12) {
-            SiteRowGlyph(symbol: summary.sharedWithMe ? "person.2" : "icloud", tint: Color.platformGray)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(summary.title.isEmpty ? "Sans titre" : summary.title).fontWeight(.medium).lineLimit(1)
-                Text(summary.shared == true ? SiteLibraryDate.sharing(summary) + " · " + SiteLibraryDate.caption(summary)
-                     : SiteLibraryDate.caption(summary)).font(.caption).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 12)
-            if opening == summary.id { ProgressView().controlSize(.small) }
-            Button { download(summary.id) } label: { Label("Ouvrir", systemImage: "icloud.and.arrow.down") }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).help("Ouvrir sur \(Platform.thisDevice)")
-                .disabled(opening != nil || !model.networkAvailable)
-            Button(role: .destructive) { removingRemote = summary } label: {
-                Label(summary.sharedWithMe ? "Quitter le partage" : "Supprimer",
-                      systemImage: summary.sharedWithMe ? "person.crop.circle.badge.minus" : "trash")
-            }
-                .labelStyle(.iconOnly).buttonStyle(.borderless)
-                .help(summary.sharedWithMe ? "Quitter ce scénario partagé" : "Supprimer ce scénario de votre compte")
-                .disabled(opening == summary.id || deleting.contains("remote-\(summary.id)") || !model.networkAvailable)
-        }
-        .padding(.vertical, 2).contentShape(Rectangle())
-        .onTapGesture(count: 2) { if opening == nil && model.networkAvailable { download(summary.id) } }
+    private func trashLocalFile(_ file: LocalScenarioFile) {
+#if os(macOS)
+        do {
+            try FileManager.default.trashItem(at: file.url, resultingItemURL: nil)
+            scanner.reload()
+        } catch { model.message = error.localizedDescription }
+#endif
     }
 
     private func tint(_ status: SiteSyncStatus) -> Color {
@@ -416,51 +952,38 @@ private struct SiteLibraryView: View {
         case .local, .pending: .secondary
         }
     }
-
-    private func open(_ id: UUID) {
-        Task { do { try await SiteDocumentOpener.open(id, workspace: workspace) } catch { model.message = error.localizedDescription } }
-    }
-    private func download(_ remoteID: Int) {
-        opening = remoteID
-        Task {
-            defer { opening = nil }
-            do {
-                let record = try await workspace.downloadToMac(remoteID)
-                try await SiteDocumentOpener.open(record.id, workspace: workspace)
-            } catch { model.message = error.localizedDescription }
-        }
-    }
-    private func synchronize(_ id: UUID) {
-        Task {
-            do {
-                try await workspace.synchronize(id)
-                if workspace.record(id)?.status == .conflict { examining = id }
-            } catch { model.message = error.localizedDescription }
-        }
-    }
 }
 
 /// Date de dernière modification renvoyée par le site, affichée lorsqu’elle est lisible.
 enum SiteLibraryDate {
+    /// Formateurs partagés : en créer à chaque appel coûtait jusqu’à 0,4 ms par date,
+    /// pour chaque scénario et à chaque affichage de la bibliothèque.
+    /// `ISO8601DateFormatter` est sûr entre threads (documentation Apple), sans être marqué `Sendable`.
+    nonisolated(unsafe) private static let iso = ISO8601DateFormatter()
+    nonisolated(unsafe) private static let isoFractional: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions.insert(.withFractionalSeconds)
+        return formatter
+    }()
+    private static let plain: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return formatter
+    }()
+
     static func parse(_ text: String) -> Date? {
-        let iso = ISO8601DateFormatter()
-        if let date = iso.date(from: text) { return date }
-        iso.formatOptions.insert(.withFractionalSeconds)
-        if let date = iso.date(from: text) { return date }
-        let plain = DateFormatter()
-        plain.locale = Locale(identifier: "en_US_POSIX"); plain.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return plain.date(from: text)
+        iso.date(from: text) ?? isoFractional.date(from: text) ?? plain.date(from: text)
     }
     /// « Partagé par Marie » pour un scénario d’un collègue (« · consultation » s’il ne peut pas le modifier),
     /// « Partagé » pour un scénario de ce compte.
     static func sharing(_ summary: SiteDesignSummary) -> String {
-        guard summary.sharedWithMe else { return "Partagé" }
-        let label = summary.owner.flatMap { $0.isEmpty ? nil : "Partagé par \($0)" } ?? "Partagé avec vous"
-        return summary.readOnly ? label + " · consultation" : label
+        guard summary.sharedWithMe else { return L10n.tr("Partagé") }
+        let label = summary.owner.flatMap { $0.isEmpty ? nil : L10n.fmt("Partagé par %@", $0) } ?? L10n.tr("Partagé avec vous")
+        return summary.readOnly ? label + L10n.tr(" · consultation") : label
     }
     static func caption(_ summary: SiteDesignSummary) -> String {
-        guard let date = parse(summary.updatedAt) else { return "Révision \(summary.revision)" }
-        return "Modifié le \(date.formatted(date: .abbreviated, time: .omitted))"
+        guard let date = parse(summary.updatedAt) else { return L10n.fmt("Révision %lld", summary.revision) }
+        return L10n.fmt("Modifié le %@", date.formatted(date: .abbreviated, time: .omitted))
     }
 }
 
@@ -526,7 +1049,7 @@ struct ScenarioSyncSheet: View {
                 Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction)
             }
             Label(workspace.account.label, systemImage: "person.crop.circle").foregroundStyle(.secondary)
-            Text(document.scenario.name.isEmpty ? "Sans titre" : document.scenario.name).font(.headline)
+            Text(document.scenario.name.isEmpty ? L10n.tr("Sans titre") : document.scenario.name).font(.headline)
             if let record {
                 Label(record.status.label, systemImage: record.status.symbol)
                 if record.remoteConflict != nil {
@@ -613,8 +1136,8 @@ private struct SiteConflictContent: View {
                 .foregroundStyle(.secondary)
             DisclosureGroup("Examiner les versions", isExpanded: $showJSON) {
                 HStack(alignment: .top, spacing: 16) {
-                    version("Version \(Platform.ofTheDevice)", record.local)
-                    if let remote = record.remoteConflict { version("Version du site · révision \(remote.revision)", remote.document) }
+                    version(L10n.fmt("Version %@", Platform.ofTheDevice), record.local)
+                    if let remote = record.remoteConflict { version(L10n.fmt("Version du site · révision %lld", remote.revision), remote.document) }
                 }.padding(.top, 8)
             }
             Button("Conserver les deux versions") {

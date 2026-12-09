@@ -3196,6 +3196,7 @@ main {
   text-align: left;
 }
 .grid-col-num     { width: 32px;  text-align: center; }
+.grid-col-title   { width: 170px; }
 .grid-col-type    { width: 136px; }
 .grid-col-dur     { width: 70px;  }
 .grid-col-loc     { width: 100px; }
@@ -3533,6 +3534,7 @@ main {
 .session-title,
 .session-objectives,
 .session-intentions,
+.activity-title,
 .activity-description,
 .activity-instructions,
 .session-notes-input {
@@ -3559,6 +3561,7 @@ main {
 .session-title:placeholder-shown,
 .session-objectives:placeholder-shown,
 .session-intentions:placeholder-shown,
+.activity-title:placeholder-shown,
 .activity-description:placeholder-shown,
 .activity-instructions:placeholder-shown,
 .session-notes-input:placeholder-shown {
@@ -3582,6 +3585,21 @@ main {
   font-weight: 700;
 }
 
+.activity-title-wrap {
+  margin-bottom: 10px;
+}
+
+.activity-title {
+  font-size: 0.84375rem;
+  font-weight: 600;
+  min-height: 38px;
+  padding: 8px 12px;
+}
+
+.grid-title-input {
+  font-weight: 600;
+}
+
 .session-title {
   font-size: 0.875rem;
   font-weight: 600;
@@ -3591,8 +3609,19 @@ main {
   min-height: 88px;
 }
 
-.board.intentions-collapsed .session-intentions-wrap {
+.board.intentions-collapsed .session-objectives-wrap,
+.board.intentions-collapsed .session-intentions-wrap,
+.board.intentions-collapsed .activity-text-fields,
+.board.intentions-collapsed .activity-tools {
   display: none;
+}
+
+.board.intentions-collapsed .session-card {
+  min-height: 0;
+}
+
+.board.intentions-collapsed .activity-title-wrap {
+  margin-bottom: 0;
 }
 
 .activities {
@@ -5811,6 +5840,7 @@ html[data-theme="dark"] body {
 [data-theme="dark"] .session-title,
 [data-theme="dark"] .session-objectives,
 [data-theme="dark"] .session-intentions,
+[data-theme="dark"] .activity-title,
 [data-theme="dark"] .activity-description,
 [data-theme="dark"] .activity-instructions,
 [data-theme="dark"] .session-notes-input {
@@ -5823,6 +5853,7 @@ html[data-theme="dark"] body {
 [data-theme="dark"] .session-title::placeholder,
 [data-theme="dark"] .session-objectives::placeholder,
 [data-theme="dark"] .session-intentions::placeholder,
+[data-theme="dark"] .activity-title::placeholder,
 [data-theme="dark"] .activity-description::placeholder,
 [data-theme="dark"] .activity-instructions::placeholder,
 [data-theme="dark"] .session-notes-input::placeholder {

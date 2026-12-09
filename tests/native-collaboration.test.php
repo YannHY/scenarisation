@@ -51,7 +51,7 @@ try {
         (6,'Béatrice','beatrice@example.test','test','designer','active',CURRENT_TIMESTAMP)");
 
     // Schéma 11, migration additive et idempotente.
-    check((int)$db->query('SELECT schema_version FROM app_schema_meta')->fetchColumn() === 11, 'Migration reaches schema 11');
+    check((int)$db->query('SELECT schema_version FROM app_schema_meta')->fetchColumn() === APP_SCHEMA_VERSION, 'Migration reaches current schema');
     ensure_native_collaboration_schema($db); ensure_native_app_schema($db); ensure_app_schema($db);
     $tables = $db->query("SELECT name FROM sqlite_master WHERE type='table'")->fetchAll(PDO::FETCH_COLUMN);
     check(in_array('design_collaborators', $tables, true) && in_array('design_presence', $tables, true), 'Collaboration tables exist');
@@ -244,8 +244,11 @@ try {
     native_api_share($db, 1, ['design_id' => $kept, 'email' => 'colleague@example.test']);
     $db->exec('DELETE FROM users WHERE id = 1');
     check((int)$db->query('SELECT COUNT(*) FROM design_collaborators')->fetchColumn() === 0, 'Deleting an owner removes the sharing of their scenarios');
-    check(native_api_list($db, 2)['items'] === [['id' => $own['id'], 'title' => 'Brouillon de la collègue', 'revision' => 1,
-        'updatedAt' => native_api_list($db, 2)['items'][0]['updatedAt'], 'role' => 'owner', 'owner' => 'Colleague', 'shared' => false]],
+    $colleagueList = native_api_list($db, 2)['items'];
+    check($colleagueList === [['id' => $own['id'], 'title' => 'Brouillon de la collègue', 'revision' => 1,
+        'updatedAt' => $colleagueList[0]['updatedAt'], 'createdAt' => $colleagueList[0]['createdAt'],
+        'role' => 'owner', 'owner' => 'Colleague', 'shared' => false,
+        'folderId' => null, 'isFavorite' => false, 'tags' => []]],
         'Collaborators keep only their own scenarios');
     check(!$db->inTransaction(), 'Collaboration operations leave no open transaction');
     echo "$checks native collaboration checks passed\n";

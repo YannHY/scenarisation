@@ -280,7 +280,7 @@ app_start_session();
             <button id="undo-btn" class="layout-toggle-btn" type="button" disabled aria-label="Annuler" title="Annuler"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
             <button id="redo-btn" class="layout-toggle-btn" type="button" disabled aria-label="Rétablir" title="Rétablir"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
           </div>
-          <button id="toggle-intentions-btn" class="btn btn-light" type="button"><span class="btn-label"><i class="fa-solid fa-eye btn-icon-inline" aria-hidden="true"></i>Intentions</span></button>
+          <button id="toggle-intentions-btn" class="btn btn-light" type="button"><span class="btn-label"><i class="fa-solid fa-eye btn-icon-inline" aria-hidden="true"></i>Détails</span></button>
           <div id="board-layout-toggle" class="layout-toggle" role="group" aria-label="Mode d'affichage des séances">
           <button
             id="board-layout-list-btn"
@@ -420,6 +420,9 @@ app_start_session();
               </svg>
             </button>
           </div>
+        </div>
+        <div class="activity-title-wrap">
+          <textarea class="activity-title" rows="1" placeholder="Titre de l’activité"></textarea>
         </div>
         <div class="activity-tools hidden" role="list"></div>
         <div class="activity-text-fields">

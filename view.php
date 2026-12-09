@@ -893,7 +893,7 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
   <link rel="stylesheet" href="css/interface.css?v=20261124-rem">
   <link rel="stylesheet" href="css/view-footer.css?v=20261124-rem">
   <link rel="stylesheet" href="css/view-toolbar.css?v=20260910">
-  <link rel="stylesheet" href="css/view-links.css?v=20261124-rem">
+  <link rel="stylesheet" href="css/view-links.css?v=<?= hash_file('sha256', __DIR__ . '/css/view-links.css') ?>">
   <link rel="stylesheet" href="css/provenance.css?v=<?= hash_file('sha256', __DIR__ . '/css/provenance.css') ?>">
   <link rel="stylesheet" href="assets/vendor/katex/katex.min.css?v=0.16.27">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
@@ -1321,6 +1321,7 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
         $aDur   = max(1, (int)($act['duration'] ?? 1));
         $aColor = $LEARNING_TYPES[$aType]['color'] ?? '#d1d5db';
         $aLabel = $LEARNING_TYPES[$aType]['label'] ?? $aType;
+        $aTitle = safeText($act['title'] ?? '');
         $aDesc  = safeText($act['description'] ?? '');
         $aInstructions = safeText($act['instructions'] ?? '');
         $aNotes = safeText($act['notes'] ?? '');
@@ -1356,6 +1357,9 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
           <span class="activity-type-badge" style="background:<?= esc($aColor) ?>;color:rgba(0,0,0,.65)"><?= esc($aLabel) ?></span>
           <span class="activity-duration-badge"><?= esc(formatDuration($aDur)) ?></span>
         </div>
+        <?php if ($aTitle !== ''): ?>
+        <h3 class="activity-public-title"><?= esc($aTitle) ?></h3>
+        <?php endif; ?>
         <?php if ($aDesc !== ''): ?>
         <div class="activity-description"><span class="activity-text-label">Description de l'activité</span><div class="markdown-content"><?= markdownHtml($aDesc) ?></div></div>
         <?php endif; ?>

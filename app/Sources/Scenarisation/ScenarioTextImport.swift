@@ -10,15 +10,20 @@ enum ScenarioTextReader {
     static func markdown(_ source: String) throws -> Scenario {
         let lines = source.components(separatedBy: "\n")
         guard let title = lines.first(where: { $0.hasPrefix("# ") }) else {
-            throw ScenarioError.invalid("Le fichier ne contient pas de titre de scénario reconnu.")
+            throw ScenarioError.invalid(L10n.tr("Le fichier ne contient pas de titre de scénario reconnu."))
         }
         var result = Scenario.blank()
         result.meta["name"] = .string(ImportValues.clean(String(title.dropFirst(2))))
         var moment: Moment?; var activity: Activity?
         var target = Target.none; var buffer: [String] = []
         var hasStructure = false
-        let students = lines.contains { ImportValues.token($0) == "## consignes pour les eleves" }
-        let metaSections = ["description": "description", "commande institutionnelle": "command", "materiel enseignant": "teacherMaterials", "objectifs": "personas"]
+        let students = lines.contains { ["## consignes pour les eleves", "## instructions for students", "## instructions for learners", "## student instructions"].contains(ImportValues.token($0)) }
+        let metaSections = [
+            "description": "description",
+            "commande institutionnelle": "command", "institutional brief": "command", "institutional mandate": "command",
+            "materiel enseignant": "teacherMaterials", "teacher materials": "teacherMaterials",
+            "objectifs": "personas", "objectives": "personas"
+        ]
 
         func flush() {
             let value = ImportValues.clean(buffer.joined(separator: "\n"))
@@ -47,22 +52,24 @@ enum ScenarioTextReader {
         }
         func metaField(_ label: String, value: String) {
             switch label {
-            case "mode", "mode du scenario": result.meta["modeDelivery"] = .string(ImportValues.choice(value, key: "locationMode"))
-            case "systeme scolaire": result.meta["schoolSystem"] = .string(ImportValues.school(value))
-            case "niveau": result.meta["schoolLevel"] = .string(ImportValues.school(value, system: result.meta["schoolSystem"]?.string ?? ""))
-            case "taille du groupe": result.meta["sizeClass"] = .string(value)
-            case "concepteur(s)": result.meta["designers"] = .string(value)
-            case "enseignant(s)": result.meta["trainers"] = .string(value)
-            case "duree prevue": ImportValues.learningTime(value, into: &result)
-            case "1 jour", "heures par jour":
+            case "mode", "mode du scenario", "scenario mode": result.meta["modeDelivery"] = .string(ImportValues.choice(value, key: "locationMode"))
+            case "systeme scolaire", "school system": result.meta["schoolSystem"] = .string(ImportValues.school(value))
+            case "niveau", "level": result.meta["schoolLevel"] = .string(ImportValues.school(value, system: result.meta["schoolSystem"]?.string ?? ""))
+            case "taille du groupe", "group size": result.meta["sizeClass"] = .string(value)
+            case "concepteur(s)", "designer(s)": result.meta["designers"] = .string(value)
+            case "enseignant(s)", "teacher(s)": result.meta["trainers"] = .string(value)
+            case "duree prevue", "learning time", "planned time": ImportValues.learningTime(value, into: &result)
+            case "1 jour", "heures par jour", "1 day", "hours per day":
                 if let match = ImportValues.captures("([0-9]+(?:[.,][0-9]+)?)", value), let hours = Double(match[0].replacingOccurrences(of: ",", with: ".")), hours > 0, hours <= 24 {
                     result.meta["dayHours"] = .number(hours)
                 }
             default: break
             }
         }
-        let activityFields = ["duree", "groupe", "enseignement", "rythme", "modalite", "evaluation", "aias", "description",
-                              "consignes", "consignes pour les eleves", "instructions", "notes", "competences"]
+        let activityFields = ["titre", "title", "duree", "duration", "groupe", "group", "enseignement", "teaching", "rythme", "pacing",
+                              "modalite", "mode of delivery", "delivery mode", "evaluation", "assessment", "aias", "description",
+                              "consignes", "consignes pour les eleves", "instructions", "instructions for students", "instructions for learners", "student instructions",
+                              "notes", "competences", "competencies"]
         var fence: String?
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -75,11 +82,11 @@ enum ScenarioTextReader {
             if line == title { continue }
             if let heading = ImportValues.captures("^##\\s+(.+)$", line) {
                 let normalized = ImportValues.token(heading[0])
-                if ["parametres", "seances", "consignes pour les eleves"].contains(normalized) {
+                if ["parametres", "settings", "seances", "sessions", "consignes pour les eleves", "instructions for students", "instructions for learners", "student instructions"].contains(normalized) {
                     finishMoment(); hasStructure = true; continue
                 }
                 if moment == nil, let key = metaSections[normalized] { begin(.meta(key)); continue }
-                if moment == nil, normalized == "acquis d'apprentissage" { begin(.outcomes); continue }
+                if moment == nil, ["acquis d'apprentissage", "learning outcomes"].contains(normalized) { begin(.outcomes); continue }
                 finishMoment(); hasStructure = true
                 let name = heading[0].replacingOccurrences(of: "^\\d+\\.\\s*", with: "", options: .regularExpression)
                 moment = Moment.blank(title: ImportValues.clean(name))
@@ -89,35 +96,43 @@ enum ScenarioTextReader {
                 let normalized = ImportValues.token(heading[0])
                 if moment == nil {
                     if let key = metaSections[normalized] { begin(.meta(key)); continue }
-                    if normalized == "acquis d'apprentissage" { begin(.outcomes); continue }
+                    if ["acquis d'apprentissage", "learning outcomes"].contains(normalized) { begin(.outcomes); continue }
                 }
                 let web = ImportValues.captures("^\\d+\\.\\d+\\s+(.+)$", heading[0])
-                let native = ImportValues.captures("^Activit[eé]\\s+\\d+(?:\\.\\d+)?(?:\\s*[—–-]\\s*(.+))?$", heading[0])
+                let native = ImportValues.captures("^(?:Activit[eé]|Activity)\\s+\\d+(?:\\.\\d+)?(?:\\s*[—–-]\\s*(.+))?$", heading[0])
                 if moment != nil && (web != nil || native != nil) {
                     finishActivity(); activity = Activity.blank()
                     if let web { activity?["type"] = ImportValues.choice(web[0], key: "type") }
-                    if let duration = native?.first, !duration.isEmpty { activity?.duration = try ImportValues.duration(duration) }
+                    if let suffix = native?.first, !suffix.isEmpty {
+                        if ImportValues.captures("^\\s*[0-9]+(?:[.,][0-9]+)?\\s*(?:min|minutes?|m|h|heures?|hours?)\\s*$", suffix) != nil {
+                            activity?.duration = try ImportValues.duration(suffix)
+                        } else {
+                            activity?["title"] = ImportValues.clean(suffix)
+                        }
+                    }
                     target = students ? .activity("instructions") : .activity("description")
                     continue
                 }
-                if moment != nil, ["objectifs", "intentions pedagogiques", "notes de l'enseignant"].contains(normalized) {
+                if moment != nil, ["objectifs", "objectives", "intentions pedagogiques", "pedagogical intentions", "pedagogical choices", "notes de l'enseignant", "teacher notes"].contains(normalized) {
                     finishActivity()
-                    target = .moment(normalized == "objectifs" ? "objectives" : normalized == "intentions pedagogiques" ? "intentions" : "notes")
+                    if ["objectifs", "objectives"].contains(normalized) { target = .moment("objectives") }
+                    else if ["notes de l'enseignant", "teacher notes"].contains(normalized) { target = .moment("notes") }
+                    else { target = .moment("intentions") }
                     continue
                 }
             }
-            if let quote = ImportValues.captures("^>\\s*(Objectifs|Choix p[eé]dagogiques|Notes)\\s*:\\s*(.*)$", line), moment != nil {
+            if let quote = ImportValues.captures("^>\\s*(Objectifs|Objectives|Choix p[eé]dagogiques|Pedagogical choices|Pedagogical intentions|Notes)\\s*:\\s*(.*)$", line), moment != nil {
                 let key = ImportValues.token(quote[0])
-                begin(.moment(key == "objectifs" ? "objectives" : key == "notes" ? "notes" : "intentions"), quote[1])
+                begin(.moment(["objectifs", "objectives"].contains(key) ? "objectives" : key == "notes" ? "notes" : "intentions"), quote[1])
                 continue
             }
             if line.hasPrefix(">"), case .moment = target {
                 buffer.append(line.replacingOccurrences(of: "^> ?", with: "", options: .regularExpression)); continue
             }
-            if let bold = ImportValues.captures("^\\*\\*(Consignes pour les [eé]l[eè]ves|Notes)\\*\\*\\s*$", line), activity != nil {
+            if let bold = ImportValues.captures("^\\*\\*(Consignes pour les [eé]l[eè]ves|Instructions for students|Instructions for learners|Student instructions|Notes)\\*\\*\\s*$", line), activity != nil {
                 begin(.activity(ImportValues.token(bold[0]) == "notes" ? "notes" : "instructions")); continue
             }
-            if activity == nil, moment == nil, let hours = ImportValues.captures("^-\\s*1 jour\\s*=\\s*(.+)$", line) {
+            if activity == nil, moment == nil, let hours = ImportValues.captures("^-\\s*(?:1 jour|1 day)\\s*=\\s*(.+)$", line) {
                 flush(); metaField("1 jour", value: hours[0]); continue
             }
             if let field = ImportValues.captures("^-\\s*([^:]+):\\s*(.*)$", line) {
@@ -125,23 +140,34 @@ enum ScenarioTextReader {
                 if activity != nil, activityFields.contains(label) {
                     flush()
                     switch label {
-                    case "duree": activity?.duration = try ImportValues.duration(value)
-                    case "groupe", "enseignement", "rythme", "modalite", "evaluation":
-                        let key = ["groupe": "groupMode", "enseignement": "teachingMode", "rythme": "syncMode", "modalite": "locationMode", "evaluation": "evaluationMode"][label]!
+                    case "titre", "title":
+                        if !value.isEmpty {
+                            activity?["title"] = value
+                            target = students ? .activity("instructions") : .activity("description")
+                        } else {
+                            target = .activity("title"); buffer = []
+                        }
+                    case "duree", "duration": activity?.duration = try ImportValues.duration(value)
+                    case "groupe", "group", "enseignement", "teaching", "rythme", "pacing", "modalite", "mode of delivery", "delivery mode", "evaluation", "assessment":
+                        let map = ["groupe": "groupMode", "group": "groupMode", "enseignement": "teachingMode", "teaching": "teachingMode",
+                                   "rythme": "syncMode", "pacing": "syncMode", "modalite": "locationMode", "mode of delivery": "locationMode", "delivery mode": "locationMode",
+                                   "evaluation": "evaluationMode", "assessment": "evaluationMode"]
+                        let key = map[label]!
                         activity?[key] = ImportValues.choice(value, key: key)
                     case "aias": if var item = activity { ImportValues.aias(value, activity: &item); activity = item }
-                    case "competences": activity?.fields["tools"] = ImportValues.tools(value)
+                    case "competences", "competencies": activity?.fields["tools"] = ImportValues.tools(value)
                     default:
-                        let key = ["consignes", "consignes pour les eleves", "instructions"].contains(label) ? "instructions" : label
+                        let key = ["consignes", "consignes pour les eleves", "instructions", "instructions for students", "instructions for learners", "student instructions"].contains(label) ? "instructions" : label
                         target = .activity(key); buffer = [value]
                     }
                     continue
                 }
                 if moment == nil {
                     if let key = metaSections[label] { begin(.meta(key), value); continue }
-                    if label == "acquis d'apprentissage" { begin(.outcomes, value); continue }
-                    if ["mode", "mode du scenario", "systeme scolaire", "niveau", "taille du groupe", "concepteur(s)", "enseignant(s)",
-                        "duree prevue", "duree concue", "1 jour", "heures par jour"].contains(label) {
+                    if ["acquis d'apprentissage", "learning outcomes"].contains(label) { begin(.outcomes, value); continue }
+                    if ["mode", "mode du scenario", "scenario mode", "systeme scolaire", "school system", "niveau", "level",
+                        "taille du groupe", "group size", "concepteur(s)", "designer(s)", "enseignant(s)", "teacher(s)",
+                        "duree prevue", "learning time", "planned time", "duree concue", "designed time", "1 jour", "1 day", "heures par jour", "hours per day"].contains(label) {
                         flush(); metaField(label, value: value); continue
                     }
                 }
@@ -160,11 +186,12 @@ enum ScenarioTextReader {
                 }
             }
             // The native moment duration is a computed summary, not a field.
-            if activity == nil, moment != nil, ImportValues.token(line).hasPrefix("duree :") { continue }
+            let tok = ImportValues.token(line)
+            if activity == nil, moment != nil, tok.hasPrefix("duree :") || tok.hasPrefix("duration:") || tok.hasPrefix("duration :") { continue }
             buffer.append(line)
         }
         finishMoment()
-        guard hasStructure else { throw ScenarioError.invalid("Aucune structure de scénario reconnue. Importez un fichier Markdown exporté par Scénarisation.") }
+        guard hasStructure else { throw ScenarioError.invalid(L10n.tr("Aucune structure de scénario reconnue. Importez un fichier Markdown exporté par Scénarisation.")) }
         return result
     }
 }

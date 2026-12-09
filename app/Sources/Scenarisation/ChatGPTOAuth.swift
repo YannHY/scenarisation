@@ -15,14 +15,14 @@ enum ChatGPTProtocol {
     static func decode64(_ value: String) throws -> Data {
         let base = value.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
         guard let data = Data(base64Encoded: base + String(repeating: "=", count: (4 - base.count % 4) % 4)) else {
-            throw ScenarioError.invalid("La connexion a renvoyé un jeton invalide.")
+            throw ScenarioError.invalid(L10n.tr("La connexion a renvoyé un jeton invalide."))
         }
         return data
     }
     static func randomValue() throws -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
-            throw ScenarioError.invalid("Impossible de préparer la connexion sécurisée.")
+            throw ScenarioError.invalid(L10n.tr("Impossible de préparer la connexion sécurisée."))
         }
         return base64URL(Data(bytes))
     }
@@ -64,7 +64,7 @@ struct ChatGPTSignInAttempt: Sendable {
         if clientID != nil, let idTokenHint { values["id_token_hint"] = idTokenHint }
         if reconsent { values["prompt"] = "consent" }
         components.queryItems = values.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
-        guard let url = components.url else { throw ScenarioError.invalid("Adresse de connexion invalide.") }
+        guard let url = components.url else { throw ScenarioError.invalid(L10n.tr("Adresse de connexion invalide.")) }
         return url
     }
 
@@ -72,19 +72,19 @@ struct ChatGPTSignInAttempt: Sendable {
         guard now < expiresAt, url.scheme == redirectURI.scheme, url.host == "127.0.0.1",
               url.port == redirectURI.port, url.path == redirectURI.path, url.fragment == nil,
               let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems else {
-            throw ScenarioError.invalid("Le retour de connexion est invalide ou a expiré. Recommencez.")
+            throw ScenarioError.invalid(L10n.tr("Le retour de connexion est invalide ou a expiré. Recommencez."))
         }
         let grouped = Dictionary(grouping: items, by: \.name)
         guard grouped.values.allSatisfy({ $0.count == 1 }),
               grouped["state"]?.first?.value == state else {
-            throw ScenarioError.invalid("Le retour ne correspond pas à cette connexion. Recommencez.")
+            throw ScenarioError.invalid(L10n.tr("Le retour ne correspond pas à cette connexion. Recommencez."))
         }
-        if grouped["error"] != nil { throw ScenarioError.invalid("La connexion ChatGPT a été refusée ou annulée.") }
+        if grouped["error"] != nil { throw ScenarioError.invalid(L10n.tr("La connexion ChatGPT a été refusée ou annulée.")) }
         guard let code = grouped["code"]?.first?.value, !code.isEmpty,
               let issued = grouped["client_id"]?.first?.value ?? clientID, !issued.isEmpty,
               issued != "dynamic_agent_client", issued.count <= 512,
               clientID == nil || issued == clientID else {
-            throw ScenarioError.invalid("ChatGPT n’a pas confirmé l’inscription de cette application.")
+            throw ScenarioError.invalid(L10n.tr("ChatGPT n’a pas confirmé l’inscription de cette application."))
         }
         return (code, issued)
     }
@@ -106,7 +106,7 @@ struct ChatGPTDiscovery: Decodable, Sendable {
             return validOrigin && validPort && noCredentials && noQueryOrFragment
         }
         guard issuer == ChatGPTProtocol.issuer, validEndpoints else {
-            throw ScenarioError.invalid("La configuration de connexion ChatGPT n’est pas reconnue.")
+            throw ScenarioError.invalid(L10n.tr("La configuration de connexion ChatGPT n’est pas reconnue."))
         }
     }
 }
@@ -128,13 +128,13 @@ struct OAuthServiceError: LocalizedError, Sendable {
          "refresh_token_invalidated", "refresh_token_reused", "subscription_sharing_invalid_user"].contains(code ?? "")
     }
     var errorDescription: String? {
-        if requiresSignIn || status == 401 { return "Votre connexion ChatGPT a expiré. Connectez-vous à nouveau." }
+        if requiresSignIn || status == 401 { return L10n.tr("Votre connexion ChatGPT a expiré. Connectez-vous à nouveau.") }
         if status == 429 || ["subscription_sharing_usage_limit_exceeded", "subscription_sharing_usage_unavailable"].contains(code ?? "") {
-            return "La limite d’utilisation ChatGPT est atteinte. Consultez « Gérer l’utilisation »."
+            return L10n.tr("La limite d’utilisation ChatGPT est atteinte. Consultez « Gérer l’utilisation ».")
         }
-        if status == 403 { return "ChatGPT n’autorise pas cette demande. Vérifiez l’accès à votre abonnement dans « Gérer l’utilisation »." }
-        if status == 200 { return "ChatGPT a interrompu la proposition. Réessayez ou vérifiez l’accès à votre abonnement." }
-        return "ChatGPT n’a pas pu traiter la demande (HTTP \(status)). Réessayez ou reconnectez votre compte."
+        if status == 403 { return L10n.tr("ChatGPT n’autorise pas cette demande. Vérifiez l’accès à votre abonnement dans « Gérer l’utilisation ».") }
+        if status == 200 { return L10n.tr("ChatGPT a interrompu la proposition. Réessayez ou vérifiez l’accès à votre abonnement.") }
+        return L10n.fmt("ChatGPT n’a pas pu traiter la demande (HTTP %lld). Réessayez ou reconnectez votre compte.", status)
     }
 }
 
@@ -181,7 +181,7 @@ struct ChatGPTOAuthClient {
         let tokens = try JSONDecoder().decode(ChatGPTTokens.self, from: await data(request))
         guard tokens.token_type.lowercased() == "bearer", !tokens.access_token.isEmpty,
               tokens.expires_in.isFinite, tokens.expires_in > 0 else {
-            throw ScenarioError.invalid("ChatGPT a renvoyé une connexion incomplète.")
+            throw ScenarioError.invalid(L10n.tr("ChatGPT a renvoyé une connexion incomplète."))
         }
         return tokens
     }
@@ -192,13 +192,13 @@ struct ChatGPTOAuthClient {
         defer { session.invalidateAndCancel() }
         let (data, response) = try await BoundedResponse.data(for: request, session: session)
         try Task.checkCancellation()
-        guard let response = response as? HTTPURLResponse else { throw ScenarioError.invalid("Réponse ChatGPT invalide.") }
+        guard let response = response as? HTTPURLResponse else { throw ScenarioError.invalid(L10n.tr("Réponse ChatGPT invalide.")) }
         guard (200..<300).contains(response.statusCode) else {
             let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
             let code = (root?["error"] as? String) ?? (root?["error"] as? [String: Any])?["code"] as? String
             throw OAuthServiceError(status: response.statusCode, code: code)
         }
-        guard data.count < 20_000_000 else { throw ScenarioError.invalid("La réponse ChatGPT est trop volumineuse.") }
+        guard data.count < 20_000_000 else { throw ScenarioError.invalid(L10n.tr("La réponse ChatGPT est trop volumineuse.")) }
         return data
     }
 }
@@ -210,7 +210,7 @@ struct ChatGPTIdentity: Sendable {
 
     static func verify(_ token: String, jwks: Data, issuer: String, clientID: String,
                        nonce: String?, now: Date = .now) throws -> ChatGPTIdentity {
-        func invalid() -> ScenarioError { .invalid("L’identité ChatGPT n’a pas pu être vérifiée. Recommencez la connexion.") }
+        func invalid() -> ScenarioError { .invalid(L10n.tr("L’identité ChatGPT n’a pas pu être vérifiée. Recommencez la connexion.")) }
         guard token.utf8.count < 128_000 else { throw invalid() }
         let parts = token.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 3,

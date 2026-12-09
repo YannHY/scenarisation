@@ -73,7 +73,7 @@ final class SiteAccountAuth: ObservableObject {
                 if defaults.bool(forKey: blockedKey) || (saved.tokens?.refreshExpiresAt ?? .distantPast) <= now() { saved.tokens = nil }
                 session = saved
             }
-        } catch { storageMessage = "La session du site n’a pas pu être lue dans le Trousseau. Reconnectez-vous." }
+        } catch { storageMessage = L10n.tr("La session du site n’a pas pu être lue dans le Trousseau. Reconnectez-vous.") }
         publish()
     }
 
@@ -209,14 +209,14 @@ final class SiteAccountAuth: ObservableObject {
         var warning: String?
         if let session {
             do { try persist(session) }
-            catch { warning = "Les jetons sont désactivés sur \(Platform.thisDevice), mais le Trousseau n’a pas pu être mis à jour." }
+            catch { warning = L10n.fmt("Les jetons sont désactivés sur %@, mais le Trousseau n’a pas pu être mis à jour.", Platform.thisDevice) }
         }
         publish()
         var revoke = previous?.tokens?.refresh
         if let pending, let refreshed = try? await pending.task.value { revoke = refreshed.tokens?.refresh }
         if let revoke {
             do { try await client.revoke(revoke) }
-            catch { warning = "Déconnexion effectuée sur \(Platform.thisDevice). La révocation distante n’a pas pu être confirmée ; vous pouvez retirer l’accès depuis votre profil sur le site." }
+            catch { warning = L10n.fmt("Déconnexion effectuée sur %@. La révocation distante n’a pas pu être confirmée ; vous pouvez retirer l’accès depuis votre profil sur le site.", Platform.thisDevice) }
         }
         return warning
     }

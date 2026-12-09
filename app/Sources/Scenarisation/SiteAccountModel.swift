@@ -56,6 +56,10 @@ final class SiteAccountModel: ObservableObject {
         let account = SiteSyncAccount.live(server: auth.configuration.issuer, user: user)
         let next = try SiteSyncWorkspace(account: account, service: auth.api(for: account.key), disk: disk())
         next.onRemovedFromSite = { identity, file in SiteDeletionCleanup.apply(identity, workingFile: file) }
+        next.organization.onLocalChange = { [weak self] in
+            guard let self, self.networkAvailable else { return }
+            self.workspace?.scheduleOrganizationSync()
+        }
         workspace = next
     }
 

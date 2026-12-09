@@ -167,7 +167,7 @@ $SCENARISATION add-moment design.json --title "MOMENT TITLE" --objectives "MOMEN
 Add each activity:
 
 ```bash
-$SCENARISATION add-activity design.json --moment 1 --type investigate --duration 15 --group subgroups --teaching guided --pacing sync --mode onsite --evaluation formative --aias 3 --competencies 1.1.N2.2 --description "ACTIVITY DESCRIPTION" --instructions "INSTRUCTIONS FOR STUDENTS"
+$SCENARISATION add-activity design.json --moment 1 --title "ACTIVITY TITLE" --type investigate --duration 15 --group subgroups --teaching guided --pacing sync --mode onsite --evaluation formative --aias 3 --competencies 1.1.N2.2 --description "ACTIVITY DESCRIPTION" --instructions "INSTRUCTIONS FOR STUDENTS"
 ```
 
 ## Make Pedagogical Choices for Every Activity

@@ -34,6 +34,70 @@ app_start_session();
            data-site-i18n-fr="Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.">Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.</p>
     </header>
 
+    <section class="updates-entry" aria-labelledby="updates-2026-12-09">
+        <div class="updates-date">
+            <time datetime="2026-12-09" data-site-i18n-en="9 December 2026" data-site-i18n-fr="9 décembre 2026">9 décembre 2026</time>
+        </div>
+        <div class="updates-content">
+            <h2 id="updates-2026-12-09"
+                data-site-i18n-en="Organise your scenarios, give your activities a title"
+                data-site-i18n-fr="Classez vos scénarios, donnez un titre à vos activités">Classez vos scénarios, donnez un titre à vos activités</h2>
+            <p class="updates-summary"
+               data-site-i18n-en="On the site, in the Mac app (0.4.15) and in the iPad app (0.4.6), scenarios can be sorted into folders, tagged and marked as favourites, and each activity can have a title. The apps are also available in English, and the Mac app becomes smoother."
+               data-site-i18n-fr="Sur le site, dans l’app Mac (0.4.15) et dans l’app iPad (0.4.6), les scénarios se rangent dans des dossiers, reçoivent des étiquettes et se marquent en favoris, et chaque activité peut recevoir un titre. Les apps existent aussi en anglais, et l’app Mac devient plus fluide.">Sur le site, dans l’app Mac (0.4.15) et dans l’app iPad (0.4.6), les scénarios se rangent dans des dossiers, reçoivent des étiquettes et se marquent en favoris, et chaque activité peut recevoir un titre. Les apps existent aussi en anglais, et l’app Mac devient plus fluide.</p>
+            <div class="updates-list">
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-folder-open"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Folders, tags and favourites" data-site-i18n-fr="Dossiers, étiquettes et favoris">Dossiers, étiquettes et favoris</h3>
+                        <p><span data-site-i18n-en="Create coloured folders, add tags to your scenarios and mark your favourites with a star. Search, filters by date, tag or favourite, and sorting help you find a scenario quickly. Your organisation belongs to your account: it is the same on the site, the Mac and the iPad, and does not change the scenarios shared with you for their other members. See"
+                                 data-site-i18n-fr="Créez des dossiers en couleur, ajoutez des étiquettes à vos scénarios et marquez vos favoris d’une étoile. La recherche, les filtres par date, étiquette ou favori et le tri permettent de retrouver vite un scénario. Ce classement est propre à votre compte&nbsp;: il est le même sur le site, le Mac et l’iPad, et ne modifie pas les scénarios partagés pour leurs autres membres. Voir">Créez des dossiers en couleur, ajoutez des étiquettes à vos scénarios et marquez vos favoris d’une étoile. La recherche, les filtres par date, étiquette ou favori et le tri permettent de retrouver vite un scénario. Ce classement est propre à votre compte&nbsp;: il est le même sur le site, le Mac et l’iPad, et ne modifie pas les scénarios partagés pour leurs autres membres. Voir</span> <a href="my-designs.php" data-site-i18n-en="My scenarios" data-site-i18n-fr="Mes scénarios">Mes scénarios</a>.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-heading"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="A title for each activity" data-site-i18n-fr="Un titre pour chaque activité">Un titre pour chaque activité</h3>
+                        <p data-site-i18n-en="Each activity now has a title field, above its description. The title appears in the grid, on the public page of a published scenario and in exports (Markdown, HTML, Word, spreadsheet, student instructions), and is read back on import. Collaborators see it change in real time."
+                           data-site-i18n-fr="Chaque activité dispose désormais d’un champ titre, au-dessus de sa description. Le titre apparaît dans la grille, sur la page publique d’un scénario publié et dans les exports (Markdown, HTML, Word, tableur, consignes pour les élèves), et il est relu à l’import. Les collaborateurs le voient changer en temps réel.">Chaque activité dispose désormais d’un champ titre, au-dessus de sa description. Le titre apparaît dans la grille, sur la page publique d’un scénario publié et dans les exports (Markdown, HTML, Word, tableur, consignes pour les élèves), et il est relu à l’import. Les collaborateurs le voient changer en temps réel.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-eye-slash"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="A more compact view" data-site-i18n-fr="Une vue plus compacte">Une vue plus compacte</h3>
+                        <p data-site-i18n-en="The “Intentions” button becomes “Details”: it hides the objectives and intentions of each moment, as well as the description, instructions and competencies of each activity. Only the titles and pedagogical choices remain, to see a whole unit at a glance."
+                           data-site-i18n-fr="Le bouton «&nbsp;Intentions&nbsp;» devient «&nbsp;Détails&nbsp;»&nbsp;: il masque les objectifs et les intentions de chaque moment, ainsi que la description, les consignes et les compétences de chaque activité. Il ne reste que les titres et les choix pédagogiques, pour embrasser une séquence d’un coup d’œil.">Le bouton «&nbsp;Intentions&nbsp;» devient «&nbsp;Détails&nbsp;»&nbsp;: il masque les objectifs et les intentions de chaque moment, ainsi que la description, les consignes et les compétences de chaque activité. Il ne reste que les titres et les choix pédagogiques, pour embrasser une séquence d’un coup d’œil.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-language"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="The apps in English" data-site-i18n-fr="Les apps en anglais">Les apps en anglais</h3>
+                        <p data-site-i18n-en="When your Mac or iPad is set to English, the apps display their interface and their help in English. Otherwise, they stay in French."
+                           data-site-i18n-fr="Lorsque votre Mac ou votre iPad est réglé en anglais, les apps affichent leur interface et leur aide en anglais. Sinon, elles restent en français.">Lorsque votre Mac ou votre iPad est réglé en anglais, les apps affichent leur interface et leur aide en anglais. Sinon, elles restent en français.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-gauge-high"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="A smoother Mac app" data-site-i18n-fr="Une app Mac plus fluide">Une app Mac plus fluide</h3>
+                        <p data-site-i18n-en="Typing stays smooth, even in a long scenario: only the card you edit is redrawn, instead of the whole board. In a 36-activity scenario, each edit takes about half as long as before. The library of scenarios also opens faster, and the Account icon in the toolbar shows whether you are signed in and synced."
+                           data-site-i18n-fr="La saisie reste fluide, même dans un long scénario&nbsp;: seule la carte modifiée se redessine, au lieu du tableau entier. Dans un scénario de 36&nbsp;activités, chaque modification prend environ deux fois moins de temps qu’auparavant. La bibliothèque des scénarios s’affiche aussi plus vite, et l’icône Compte de la barre d’outils indique si vous êtes connecté et synchronisé.">La saisie reste fluide, même dans un long scénario&nbsp;: seule la carte modifiée se redessine, au lieu du tableau entier. Dans un scénario de 36&nbsp;activités, chaque modification prend environ deux fois moins de temps qu’auparavant. La bibliothèque des scénarios s’affiche aussi plus vite, et l’icône Compte de la barre d’outils indique si vous êtes connecté et synchronisé.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-code-compare"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Clearer AI proposals" data-site-i18n-fr="Des propositions de l’IA plus lisibles">Des propositions de l’IA plus lisibles</h3>
+                        <p data-site-i18n-en="In the Mac app, the preview of an AI assistant proposal lists what changes (moments and activities added, removed or modified, and the fields concerned), highlights it and hides by default what stays the same. A proposal that changes nothing is flagged."
+                           data-site-i18n-fr="Dans l’app Mac, l’aperçu d’une proposition de l’assistant IA liste ce qui change (moments et activités ajoutés, supprimés ou modifiés, et champs concernés), le surligne et masque par défaut ce qui reste identique. Une proposition qui ne change rien est signalée.">Dans l’app Mac, l’aperçu d’une proposition de l’assistant IA liste ce qui change (moments et activités ajoutés, supprimés ou modifiés, et champs concernés), le surligne et masque par défaut ce qui reste identique. Une proposition qui ne change rien est signalée.</p>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
     <section class="updates-entry" aria-labelledby="updates-2026-12-05">
         <div class="updates-date">
             <time datetime="2026-12-05" data-site-i18n-en="5 December 2026" data-site-i18n-fr="5 décembre 2026">5 décembre 2026</time>

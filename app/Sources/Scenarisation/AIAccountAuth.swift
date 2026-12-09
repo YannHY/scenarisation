@@ -33,12 +33,12 @@ final class OAuthLoopback {
                             case .ready:
                                 guard let port = listener.port,
                                       let uri = URL(string: "http://127.0.0.1:\(port.rawValue)/auth/callback") else {
-                                    self.stop(ScenarioError.invalid("Impossible de préparer le retour de connexion.")); return
+                                    self.stop(ScenarioError.invalid(L10n.tr("Impossible de préparer le retour de connexion."))); return
                                 }
                                 self.redirectURI = uri
                                 self.ready?.resume(returning: uri); self.ready = nil
                             case .failed:
-                                self.stop(ScenarioError.invalid("Le retour de connexion local n’est pas disponible. Réessayez."))
+                                self.stop(ScenarioError.invalid(L10n.tr("Le retour de connexion local n’est pas disponible. Réessayez.")))
                             default: break
                             }
                         }
@@ -49,7 +49,7 @@ final class OAuthLoopback {
                     listener.start(queue: .main)
                     timer = Task { [weak self] in
                         do { try await Task.sleep(for: .seconds(600)) } catch { return }
-                        self?.stop(ScenarioError.invalid("La connexion a expiré. Recommencez."))
+                        self?.stop(ScenarioError.invalid(L10n.tr("La connexion a expiré. Recommencez.")))
                     }
                 } catch { stop(error) }
             }
@@ -106,11 +106,11 @@ final class OAuthLoopback {
         guard let redirectURI, line.count == 3, line[0] == "GET", line[1].hasPrefix("/auth/callback?"),
               let url = URL(string: "http://127.0.0.1:\(redirectURI.port!)" + line[1]),
               url.path == "/auth/callback" else {
-            reply("Retour non reconnu.", status: "404 Not Found", connection: connection, id: id)
+            reply(L10n.tr("Retour non reconnu."), status: "404 Not Found", connection: connection, id: id)
             return
         }
         guard callbackResult == nil, !callbackAccepted else {
-            reply("Ce retour a déjà été reçu. Revenez à Scénarisation.", status: "409 Conflict", connection: connection, id: id)
+            reply(L10n.tr("Ce retour a déjà été reçu. Revenez à Scénarisation."), status: "409 Conflict", connection: connection, id: id)
             return
         }
         callbackAccepted = true
@@ -118,7 +118,7 @@ final class OAuthLoopback {
         timer?.cancel(); timer = nil
         // Finish the browser response before the authorization scope closes this server.
         // State, issuer and client validation still precede any code exchange.
-        reply("Retour reçu. Vous pouvez revenir à Scénarisation pour terminer la connexion.",
+        reply(L10n.tr("Retour reçu. Vous pouvez revenir à Scénarisation pour terminer la connexion."),
               status: "200 OK", connection: connection, id: id) { [weak self] in
             guard let self, self.callbackResult == nil else { return }
             self.callbackResult = .success(url)
@@ -144,7 +144,7 @@ struct ChatGPTAccountInfo: Identifiable, Equatable {
     let email: String?
     let connected: Bool
     let canUsePlan: Bool
-    var label: String { email ?? "Compte ChatGPT" }
+    var label: String { email ?? L10n.tr("Compte ChatGPT") }
 }
 
 struct ChatGPTCredential: Codable, Sendable {
@@ -197,7 +197,7 @@ final class ChatGPTAuth: ObservableObject {
             let saved = try read(account)
             if !saved.isEmpty { vault = try JSONDecoder().decode(ChatGPTVault.self, from: Data(saved.utf8)) }
             publish()
-        } catch { storageError = "La connexion ChatGPT enregistrée n’a pas pu être lue dans le Trousseau." }
+        } catch { storageError = L10n.tr("La connexion ChatGPT enregistrée n’a pas pu être lue dans le Trousseau.") }
     }
 
     var hostID: String {
@@ -208,7 +208,7 @@ final class ChatGPTAuth: ObservableObject {
     }
 
     func signIn(useSavedAccount: Bool = true, reconsent: Bool = false) async throws {
-        guard !signingIn else { throw ScenarioError.invalid("Une connexion ChatGPT est déjà en cours.") }
+        guard !signingIn else { throw ScenarioError.invalid(L10n.tr("Une connexion ChatGPT est déjà en cours.")) }
         signingIn = true
         defer { signingIn = false }
         let selected = useSavedAccount ? currentCredential : nil
@@ -223,17 +223,17 @@ final class ChatGPTAuth: ObservableObject {
         let url = try attempt.authorizationURL(endpoint: configuration.authorization_endpoint,
             idTokenHint: selected?.idToken, reconsent: reconsent)
         try Task.checkCancellation()
-        guard AuthBrowser.open(url, onCancel: { callback.stop() }) else { throw ScenarioError.invalid("Impossible d’ouvrir le navigateur pour connecter ChatGPT.") }
+        guard AuthBrowser.open(url, onCancel: { callback.stop() }) else { throw ScenarioError.invalid(L10n.tr("Impossible d’ouvrir le navigateur pour connecter ChatGPT.")) }
         let result = try attempt.callback(await callback.waitForCallback())
         if selected == nil {
             vault.pendingClientID = result.clientID
             try persist() // Preserve registration even when a one-use code expires.
         }
         let tokens = try await client.exchange(result, attempt: attempt, discovery: configuration)
-        guard let idToken = tokens.id_token else { throw ScenarioError.invalid("ChatGPT n’a pas renvoyé d’identité vérifiable.") }
+        guard let idToken = tokens.id_token else { throw ScenarioError.invalid(L10n.tr("ChatGPT n’a pas renvoyé d’identité vérifiable.")) }
         let identity = try await client.identity(token: idToken, clientID: result.clientID, nonce: attempt.nonce, discovery: configuration)
         if let selected, identity.subject != selected.subject {
-            throw ScenarioError.invalid("Ce compte ne correspond pas à la connexion choisie. Utilisez « Autre compte ».")
+            throw ScenarioError.invalid(L10n.tr("Ce compte ne correspond pas à la connexion choisie. Utilisez « Autre compte »."))
         }
         try Task.checkCancellation()
         let credential = ChatGPTCredential(clientID: result.clientID, subject: identity.subject, email: identity.email,
@@ -252,7 +252,7 @@ final class ChatGPTAuth: ObservableObject {
     }
 
     func selectAccount(_ id: String) throws {
-        guard !signingIn else { throw ScenarioError.invalid("Attendez la fin de la connexion ChatGPT en cours.") }
+        guard !signingIn else { throw ScenarioError.invalid(L10n.tr("Attendez la fin de la connexion ChatGPT en cours.")) }
         guard vault.registrations.contains(where: { $0.clientID == id }) else { return }
         refreshTask?.cancel(); refreshTask = nil; sessionVersion = UUID()
         var updated = vault; updated.selectedClientID = id
@@ -261,14 +261,14 @@ final class ChatGPTAuth: ObservableObject {
 
     func bearerToken() async throws -> String {
         guard let credential = currentCredential, credential.info.canUsePlan, let access = credential.accessToken else {
-            throw ScenarioError.invalid("Connectez ChatGPT et autorisez l’utilisation de votre abonnement dans les réglages.")
+            throw ScenarioError.invalid(L10n.tr("Connectez ChatGPT et autorisez l’utilisation de votre abonnement dans les réglages."))
         }
         if credential.expiresAt.timeIntervalSinceNow > 60 { return access }
         let version = sessionVersion
         if refreshTask == nil {
             guard let refresh = credential.refreshToken else {
                 try clearCurrentTokens()
-                throw ScenarioError.invalid("Votre connexion ChatGPT a expiré. Connectez-vous à nouveau.")
+                throw ScenarioError.invalid(L10n.tr("Votre connexion ChatGPT a expiré. Connectez-vous à nouveau."))
             }
             refreshTask = Task {
                 let discovery = try await client.discovery()
@@ -277,7 +277,7 @@ final class ChatGPTAuth: ObservableObject {
                 if let idToken = tokens.id_token {
                     let identity = try await client.identity(token: idToken, clientID: credential.clientID, nonce: nil, discovery: discovery)
                     guard identity.subject == credential.subject else {
-                        throw ScenarioError.invalid("L’identité du compte ChatGPT a changé. Reconnectez-vous.")
+                        throw ScenarioError.invalid(L10n.tr("L’identité du compte ChatGPT a changé. Reconnectez-vous."))
                     }
                     updated.idToken = idToken
                 }
@@ -299,7 +299,7 @@ final class ChatGPTAuth: ObservableObject {
             try persist(next)
             refreshTask = nil
             guard updated.info.canUsePlan, let token = updated.accessToken else {
-                throw ScenarioError.invalid("L’utilisation de votre abonnement ChatGPT n’est pas autorisée. Reconnectez-vous pour l’activer.")
+                throw ScenarioError.invalid(L10n.tr("L’utilisation de votre abonnement ChatGPT n’est pas autorisée. Reconnectez-vous pour l’activer."))
             }
             return token
         } catch {
@@ -313,7 +313,7 @@ final class ChatGPTAuth: ObservableObject {
 
     /// Local sign-out always clears tokens, even when remote revocation is unavailable.
     func signOut() async throws -> String? {
-        guard !signingIn else { throw ScenarioError.invalid("Une connexion ChatGPT est déjà en cours.") }
+        guard !signingIn else { throw ScenarioError.invalid(L10n.tr("Une connexion ChatGPT est déjà en cours.")) }
         signingIn = true
         defer { signingIn = false }
         let pendingRefresh = refreshTask
@@ -327,7 +327,7 @@ final class ChatGPTAuth: ObservableObject {
                 let configuration = try await client.discovery()
                 try await client.revoke(clientID: selected.clientID, refreshToken: refresh, discovery: configuration)
             } catch {
-                warning = "Déconnexion locale effectuée. La révocation distante n’a pas été confirmée ; vous pouvez retirer l’accès dans les réglages ChatGPT."
+                warning = L10n.tr("Déconnexion locale effectuée. La révocation distante n’a pas été confirmée ; vous pouvez retirer l’accès dans les réglages ChatGPT.")
             }
         }
         if let id = selected?.clientID {
@@ -354,7 +354,7 @@ final class ChatGPTAuth: ObservableObject {
         do { try persist(next) }
         catch {
             vault = next; publish()
-            storageError = "Les jetons ont été retirés de la session, mais le Trousseau n’a pas pu être mis à jour."
+            storageError = L10n.tr("Les jetons ont été retirés de la session, mais le Trousseau n’a pas pu être mis à jour.")
             throw error
         }
     }

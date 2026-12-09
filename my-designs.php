@@ -2,9 +2,11 @@
 declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/native-collaboration.php';
+require_once __DIR__ . '/lib/design-organization.php';
 
 $user = require_login_page();
 $db = app_db();
+$userId = (int)$user['id'];
 $flashMessage = '';
 $flashMessageEn = '';
 $flashKind = 'info';
@@ -15,7 +17,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $action = trim((string)($_POST['action'] ?? ''));
 
     if ($action === 'delete' && $designId > 0) {
-        $deleted = app_delete_design_document($db, (int)$user['id'], $designId);
+        $deleted = app_delete_design_document($db, $userId, $designId);
         $flashMessage = $deleted
             ? 'Production supprimée.'
             : 'Production introuvable.';
@@ -25,11 +27,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $flashKind = $deleted ? 'success' : 'warning';
     } elseif ($action === 'leave' && $designId > 0) {
         try {
-            native_api_unshare($db, (int)$user['id'], ['design_id' => $designId, 'user_id' => (int)$user['id']]);
+            native_api_unshare($db, $userId, ['design_id' => $designId, 'user_id' => $userId]);
             $flashMessage = 'Vous avez quitté ce scénario partagé. Son propriétaire le conserve.';
             $flashMessageEn = 'You left this shared scenario. Its owner keeps it.';
             $flashKind = 'success';
-        } catch (NativeRequestError $error) {
+        } catch (NativeRequestError) {
             $flashMessage = 'Ce scénario partagé est introuvable.';
             $flashMessageEn = 'This shared scenario could not be found.';
             $flashKind = 'warning';
@@ -38,7 +40,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $stmt = $db->prepare('UPDATE learning_designs
             SET is_listed = 0, listed_at = NULL
             WHERE id = ? AND owner_user_id = ? AND is_published = 1 AND is_listed = 1');
-        $stmt->execute([$designId, (int)$user['id']]);
+        $stmt->execute([$designId, $userId]);
         $flashMessage = $stmt->rowCount() > 0
             ? 'Scénario retiré de la page des partages. Son lien reste actif.'
             : 'Publication introuvable ou déjà retirée des partages.';
@@ -50,7 +52,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $stmt = $db->prepare('UPDATE learning_designs
             SET share_token = NULL, is_published = 0, is_listed = 0, listed_at = NULL
             WHERE id = ? AND owner_user_id = ? AND is_published = 1');
-        $stmt->execute([$designId, (int)$user['id']]);
+        $stmt->execute([$designId, $userId]);
         $flashMessage = $stmt->rowCount() > 0
             ? 'Lien de partage révoqué.'
             : 'Publication introuvable ou lien déjà révoqué.';
@@ -64,14 +66,14 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 $stmt = $db->prepare('SELECT id, title, share_token, is_published, is_listed, updated_at, created_at,
     source_design_id, root_design_id, source_title, source_author_name, source_license_code, derived_at
     FROM learning_designs WHERE owner_user_id = ? ORDER BY updated_at DESC');
-$stmt->execute([(int)$user['id']]);
+$stmt->execute([$userId]);
 $items = $stmt->fetchAll();
 
 // Enseignants invités sur chaque scénario du compte (comptes actifs et vérifiés seulement).
 $collaboratorCounts = [];
 $members = $db->prepare('SELECT c.design_id, u.status, u.email_verified_at FROM design_collaborators c
     JOIN users u ON u.id = c.user_id JOIN learning_designs d ON d.id = c.design_id WHERE d.owner_user_id = ?');
-$members->execute([(int)$user['id']]);
+$members->execute([$userId]);
 foreach ($members->fetchAll() as $member) {
     if (!native_collaboration_verified($member)) continue;
     $collaboratorCounts[(int)$member['design_id']] = ($collaboratorCounts[(int)$member['design_id']] ?? 0) + 1;
@@ -80,16 +82,72 @@ foreach ($members->fetchAll() as $member) {
 // Scénarios partagés avec ce compte, accessibles tant que son adresse reste vérifiée.
 $sharedItems = [];
 $self = $db->prepare('SELECT status, email_verified_at FROM users WHERE id = ?');
-$self->execute([(int)$user['id']]);
+$self->execute([$userId]);
 $selfRow = $self->fetch();
 if ($selfRow && native_collaboration_verified($selfRow)) {
-    $shared = $db->prepare('SELECT d.id, d.title, d.updated_at, c.role, u.username AS owner_name
+    $shared = $db->prepare('SELECT d.id, d.title, d.updated_at, d.created_at, c.role, u.username AS owner_name
         FROM design_collaborators c JOIN learning_designs d ON d.id = c.design_id
         JOIN users u ON u.id = d.owner_user_id
         WHERE c.user_id = ? AND d.owner_user_id <> ? ORDER BY d.updated_at DESC, d.id DESC');
-    $shared->execute([(int)$user['id'], (int)$user['id']]);
+    $shared->execute([$userId, $userId]);
     $sharedItems = $shared->fetchAll();
 }
+
+$folders = design_org_folders($db, $userId);
+$orgMap = design_org_map($db, $userId);
+
+$payloadItems = [];
+foreach ($items as $item) {
+    $id = (int)$item['id'];
+    $org = $orgMap[$id] ?? ['folderId' => null, 'isFavorite' => false, 'tags' => []];
+    $payloadItems[] = [
+        'id' => $id,
+        'title' => (string)$item['title'],
+        'updatedAt' => (string)$item['updated_at'],
+        'createdAt' => (string)$item['created_at'],
+        'isPublished' => (bool)$item['is_published'],
+        'isListed' => (bool)$item['is_listed'],
+        'shareToken' => (string)($item['share_token'] ?? ''),
+        'provenance' => app_design_provenance_payload($item),
+        'collaboratorCount' => $collaboratorCounts[$id] ?? 0,
+        'sharedWithMe' => false,
+        'role' => 'owner',
+        'ownerName' => '',
+        'folderId' => $org['folderId'],
+        'isFavorite' => $org['isFavorite'],
+        'tags' => $org['tags'],
+    ];
+}
+
+$payloadShared = [];
+foreach ($sharedItems as $item) {
+    $id = (int)$item['id'];
+    $org = $orgMap[$id] ?? ['folderId' => null, 'isFavorite' => false, 'tags' => []];
+    $payloadShared[] = [
+        'id' => $id,
+        'title' => (string)$item['title'],
+        'updatedAt' => (string)$item['updated_at'],
+        'createdAt' => (string)($item['created_at'] ?? ''),
+        'isPublished' => false,
+        'isListed' => false,
+        'shareToken' => '',
+        'provenance' => null,
+        'collaboratorCount' => 0,
+        'sharedWithMe' => true,
+        'role' => native_collaborator_role($item['role']),
+        'ownerName' => (string)$item['owner_name'],
+        'folderId' => $org['folderId'],
+        'isFavorite' => $org['isFavorite'],
+        'tags' => $org['tags'],
+    ];
+}
+
+$initialPayload = json_encode([
+    'items' => $payloadItems,
+    'sharedItems' => $payloadShared,
+    'folders' => $folders,
+    'colors' => DESIGN_FOLDER_COLORS,
+], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 function e(string $value): string
 {
@@ -112,15 +170,31 @@ function e(string $value): string
     <link rel="stylesheet" href="css/account-pages.css?v=20261124-rem" />
     <link rel="stylesheet" href="css/my-designs.css?v=<?= hash_file('sha256', __DIR__ . '/css/my-designs.css') ?>" />
     <link rel="stylesheet" href="css/provenance.css?v=<?= hash_file('sha256', __DIR__ . '/css/provenance.css') ?>" />
-      <?php render_refined_styles(); ?>
+    <?php render_refined_styles(); ?>
   </head>
   <body class="designs-page">
     <?php render_site_nav('saves'); ?>
     <main class="saved-shell">
       <div class="saved-header">
-        <div>
+        <div class="saved-heading">
           <h1 class="saved-title" data-site-i18n-en="My scenarios" data-site-i18n-fr="Mes scénarios">Mes scénarios</h1>
-          <p class="saved-subtitle" data-site-i18n-en="Find, open, or delete your saved scenarios." data-site-i18n-fr="Retrouvez, ouvrez ou supprimez vos scénarios enregistrés.">Retrouvez, ouvrez ou supprimez vos scénarios enregistrés.</p>
+          <p id="designs-stats" class="saved-subtitle" aria-live="polite"
+            data-site-i18n-en="Organize, filter, and open your saved scenarios."
+            data-site-i18n-fr="Classez, filtrez et ouvrez vos scénarios enregistrés.">Classez, filtrez et ouvrez vos scénarios enregistrés.</p>
+        </div>
+        <div class="saved-header-actions">
+          <button type="button" id="designs-new-folder-btn" class="btn btn-light saved-header-btn"
+            aria-label="Nouveau dossier" title="Nouveau dossier"
+            data-site-i18n-attr="aria-label,title" data-site-i18n-en="New folder" data-site-i18n-fr="Nouveau dossier">
+            <i class="fa-solid fa-folder-plus" aria-hidden="true"></i>
+            <span aria-hidden="true" data-site-i18n-en="Folder" data-site-i18n-fr="Dossier">Dossier</span>
+          </button>
+          <a class="btn btn-primary saved-header-btn" href="new-design.php"
+            aria-label="Nouveau scénario" title="Nouveau scénario"
+            data-site-i18n-attr="aria-label,title" data-site-i18n-en="New scenario" data-site-i18n-fr="Nouveau scénario">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+            <span aria-hidden="true" data-site-i18n-en="Scenario" data-site-i18n-fr="Scénario">Scénario</span>
+          </a>
         </div>
       </div>
 
@@ -128,161 +202,74 @@ function e(string $value): string
         <p class="saved-flash saved-flash-<?= e($flashKind) ?>" data-site-i18n-en="<?= e($flashMessageEn) ?>" data-site-i18n-fr="<?= e($flashMessage) ?>"><?= e($flashMessage) ?></p>
       <?php endif; ?>
 
-      <?php if (!$items): ?>
-        <p class="saved-empty"
-          data-site-i18n-en="No saved scenarios yet. Return to the editor and use the Save button."
-          data-site-i18n-fr="Aucune sauvegarde pour le moment. Revenez dans l’éditeur puis utilisez le bouton Enregistrer.">Aucune sauvegarde pour le moment. Revenez dans l’éditeur puis utilisez le bouton Enregistrer.</p>
-      <?php else: ?>
-        <section class="saved-grid" aria-label="Liste des productions sauvegardées"
-          data-site-i18n-attr="aria-label" data-site-i18n-en="Saved scenarios list" data-site-i18n-fr="Liste des productions sauvegardées">
-          <div class="saved-table-scroll">
-          <table class="profile-publications-table saved-table" aria-label="Scénarios enregistrés" data-site-i18n-attr="aria-label" data-site-i18n-en="Saved scenarios" data-site-i18n-fr="Scénarios enregistrés">
-            <thead><tr>
-              <th scope="col" data-site-i18n-en="Scenario" data-site-i18n-fr="Scénario">Scénario</th>
-              <th scope="col" data-site-i18n-en="Last updated" data-site-i18n-fr="Dernière mise à jour">Dernière mise à jour</th>
-              <th scope="col" data-site-i18n-en="Created on" data-site-i18n-fr="Créée le">Créée le</th>
-              <th scope="col" data-site-i18n-en="Visibility" data-site-i18n-fr="Visibilité">Visibilité</th>
-              <th scope="col" data-site-i18n-en="Actions" data-site-i18n-fr="Actions">Actions</th>
-            </tr></thead>
-            <tbody>
-          <?php foreach ($items as $item): ?>
-            <tr>
-              <td>
-                <h2 class="saved-card-title"><?= e((string)$item['title']) ?></h2>
-                <?php $itemProvenance = app_design_provenance_payload($item); ?>
-                <?php if ($itemProvenance): ?>
-                  <p class="saved-card-provenance"><i class="fa-solid fa-code-branch" aria-hidden="true"></i><span data-site-i18n-en="Derived from" data-site-i18n-fr="Dérivé de">Dérivé de</span> « <?= e((string)$itemProvenance['sourceTitle']) ?> » <span data-site-i18n-en="by" data-site-i18n-fr="par">par</span> <?= e((string)$itemProvenance['sourceAuthor']) ?><?php if ($itemProvenance['sourceLicenseLabel']): ?> · <?= e((string)$itemProvenance['sourceLicenseLabel']) ?><?php endif; ?></p>
-                <?php endif; ?>
-                <?php $collaboratorCount = $collaboratorCounts[(int)$item['id']] ?? 0; ?>
-                <?php if ($collaboratorCount > 0): ?>
-                  <?php
-                    $teamFr = $collaboratorCount === 1 ? 'Partagé avec 1 enseignant' : 'Partagé avec ' . $collaboratorCount . ' enseignants';
-                    $teamEn = $collaboratorCount === 1 ? 'Shared with 1 teacher' : 'Shared with ' . $collaboratorCount . ' teachers';
-                  ?>
-                  <p class="saved-card-team"><i class="fa-solid fa-user-group" aria-hidden="true"></i><span data-site-i18n-en="<?= e($teamEn) ?>" data-site-i18n-fr="<?= e($teamFr) ?>"><?= e($teamFr) ?></span></p>
-                <?php endif; ?>
-              </td>
-              <td class="saved-card-meta"><?= e((string)$item['updated_at']) ?></td>
-              <td class="saved-card-meta"><?= e((string)$item['created_at']) ?></td>
-              <td>
-                <?php
-                  $isPublished = (bool)$item['is_published'];
-                  $isListed = (bool)$item['is_listed'];
-                  $statusTextFr = $isListed ? 'Visible dans les partages' : ($isPublished ? 'Publié par lien' : 'Privé');
-                  $statusTextEn = $isListed ? 'Listed in the shared catalog' : ($isPublished ? 'Shared by link' : 'Private');
-                  $statusIcon = $isListed ? 'fa-solid fa-share-nodes' : ($isPublished ? 'fa-regular fa-eye' : 'fa-solid fa-lock');
-                ?>
-                <span class="saved-status"><i class="<?= e($statusIcon) ?>" aria-hidden="true"></i><span data-site-i18n-en="<?= e($statusTextEn) ?>" data-site-i18n-fr="<?= e($statusTextFr) ?>"><?= e($statusTextFr) ?></span></span>
-              </td>
-              <td><div class="saved-card-actions">
-                <a class="btn btn-primary saved-action-btn" href="designer.php?remote_design_id=<?= (int)$item['id'] ?>"
-                  aria-label="Ouvrir le scénario" title="Ouvrir le scénario"
-                  data-site-i18n-attr="aria-label,title" data-site-i18n-en="Open scenario" data-site-i18n-fr="Ouvrir le scénario">
-                  <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
-                </a>
-                <?php if ($isPublished && trim((string)$item['share_token']) !== ''): ?>
-                  <a class="btn btn-light saved-action-btn" href="view.php?token=<?= urlencode((string)$item['share_token']) ?>" target="_blank" rel="noopener noreferrer"
-                    aria-label="Voir le scénario partagé" title="Voir le scénario partagé"
-                    data-site-i18n-attr="aria-label,title" data-site-i18n-en="View shared scenario" data-site-i18n-fr="Voir le scénario partagé">
-                    <i class="fa-regular fa-eye" aria-hidden="true"></i>
-                  </a>
-                <?php endif; ?>
-                <?php if ($isListed): ?>
-                  <form class="saved-action-confirm" method="post" action="my-designs.php"
-                    data-confirm-fr="Retirer ce scénario de la page des partages ? Son lien de consultation restera actif."
-                    data-confirm-en="Remove this scenario from the shared catalog? Its view link will remain active.">
-                    <input type="hidden" name="action" value="unlist" />
-                    <input type="hidden" name="design_id" value="<?= (int)$item['id'] ?>" />
-                    <button class="btn btn-light saved-action-btn saved-action-unlist" type="submit"
-                      aria-label="Retirer le scénario des partages" title="Retirer le scénario des partages"
-                      data-site-i18n-attr="aria-label,title" data-site-i18n-en="Remove scenario from shared catalog" data-site-i18n-fr="Retirer le scénario des partages">
-                      <i class="fa-regular fa-eye-slash" aria-hidden="true"></i>
-                    </button>
-                  </form>
-                <?php endif; ?>
-                <?php if ($isPublished): ?>
-                  <form class="saved-action-confirm" method="post" action="my-designs.php"
-                    data-confirm-fr="Révoquer ce lien de partage ? Il cessera immédiatement de fonctionner et le scénario sera retiré des partages."
-                    data-confirm-en="Revoke this share link? It will stop working immediately and the scenario will be removed from the shared catalog.">
-                    <input type="hidden" name="action" value="revoke_share" />
-                    <input type="hidden" name="design_id" value="<?= (int)$item['id'] ?>" />
-                    <button class="btn btn-light saved-action-btn saved-action-revoke" type="submit"
-                      aria-label="Révoquer le lien de partage" title="Révoquer le lien de partage"
-                      data-site-i18n-attr="aria-label,title" data-site-i18n-en="Revoke share link" data-site-i18n-fr="Révoquer le lien de partage">
-                      <i class="fa-solid fa-link-slash" aria-hidden="true"></i>
-                    </button>
-                  </form>
-                <?php endif; ?>
-                <form class="saved-action-confirm" method="post" action="my-designs.php"
-                  data-confirm-fr="Supprimer définitivement ce scénario ? Cette action est irréversible."
-                  data-confirm-en="Permanently delete this scenario? This action cannot be undone.">
-                  <input type="hidden" name="action" value="delete" />
-                  <input type="hidden" name="design_id" value="<?= (int)$item['id'] ?>" />
-                  <button class="btn btn-light saved-action-btn saved-action-delete" type="submit"
-                    aria-label="Supprimer le scénario" title="Supprimer le scénario"
-                    data-site-i18n-attr="aria-label,title" data-site-i18n-en="Delete scenario" data-site-i18n-fr="Supprimer le scénario">
-                    <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
-                  </button>
-                </form>
-              </div></td>
-            </tr>
-          <?php endforeach; ?>
-            </tbody>
-          </table>
-          </div>
-        </section>
-      <?php endif; ?>
-      <?php if ($sharedItems): ?>
-        <section class="saved-shared" aria-labelledby="saved-shared-title">
-          <h2 id="saved-shared-title" class="saved-section-title" data-site-i18n-en="Shared with me" data-site-i18n-fr="Partagés avec moi">Partagés avec moi</h2>
-          <p class="saved-section-intro" data-site-i18n-en="Scenarios that colleagues invited you to. Their owner alone can delete them." data-site-i18n-fr="Scénarios auxquels des collègues vous ont invité. Seul leur propriétaire peut les supprimer.">Scénarios auxquels des collègues vous ont invité. Seul leur propriétaire peut les supprimer.</p>
-          <div class="saved-table-scroll">
-          <table class="profile-publications-table saved-table" aria-labelledby="saved-shared-title">
-            <thead><tr>
-              <th scope="col" data-site-i18n-en="Scenario" data-site-i18n-fr="Scénario">Scénario</th>
-              <th scope="col" data-site-i18n-en="Last updated" data-site-i18n-fr="Dernière mise à jour">Dernière mise à jour</th>
-              <th scope="col" data-site-i18n-en="Rights" data-site-i18n-fr="Droits">Droits</th>
-              <th scope="col" data-site-i18n-en="Actions" data-site-i18n-fr="Actions">Actions</th>
-            </tr></thead>
-            <tbody>
-            <?php foreach ($sharedItems as $item): ?>
-              <?php $canEdit = native_collaborator_role($item['role']) === 'editor'; ?>
-              <tr>
-                <td>
-                  <h3 class="saved-card-title"><?= e((string)$item['title']) ?></h3>
-                  <p class="saved-card-team"><i class="fa-solid fa-user-group" aria-hidden="true"></i><span data-site-i18n-en="Shared by" data-site-i18n-fr="Partagé par">Partagé par</span>&nbsp;<?= e((string)$item['owner_name']) ?></p>
-                </td>
-                <td class="saved-card-meta"><?= e((string)$item['updated_at']) ?></td>
-                <td>
-                  <span class="saved-status"><i class="<?= $canEdit ? 'fa-solid fa-pen' : 'fa-regular fa-eye' ?>" aria-hidden="true"></i><span data-site-i18n-en="<?= $canEdit ? 'Can edit' : 'Can view' ?>" data-site-i18n-fr="<?= $canEdit ? 'Peut modifier' : 'Peut consulter' ?>"><?= $canEdit ? 'Peut modifier' : 'Peut consulter' ?></span></span>
-                </td>
-                <td><div class="saved-card-actions">
-                  <a class="btn btn-primary saved-action-btn" href="designer.php?remote_design_id=<?= (int)$item['id'] ?>"
-                    aria-label="Ouvrir le scénario" title="Ouvrir le scénario"
-                    data-site-i18n-attr="aria-label,title" data-site-i18n-en="Open scenario" data-site-i18n-fr="Ouvrir le scénario">
-                    <i class="fa-regular fa-folder-open" aria-hidden="true"></i>
-                  </a>
-                  <form class="saved-action-confirm" method="post" action="my-designs.php"
-                    data-confirm-fr="Quitter ce scénario partagé ? Il disparaîtra de votre liste ; son propriétaire le conserve et pourra vous inviter de nouveau."
-                    data-confirm-en="Leave this shared scenario? It will disappear from your list; its owner keeps it and can invite you again.">
-                    <input type="hidden" name="action" value="leave" />
-                    <input type="hidden" name="design_id" value="<?= (int)$item['id'] ?>" />
-                    <button class="btn btn-light saved-action-btn saved-action-delete" type="submit"
-                      aria-label="Quitter le partage" title="Quitter le partage"
-                      data-site-i18n-attr="aria-label,title" data-site-i18n-en="Leave shared scenario" data-site-i18n-fr="Quitter le partage">
-                      <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
-                    </button>
-                  </form>
-                </div></td>
-              </tr>
+      <div id="designs-controls" class="designs-controls" hidden>
+        <div class="designs-filter-bar" role="search">
+          <label class="designs-search-field">
+            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+            <input type="search" id="designs-search-input" autocomplete="off"
+              placeholder="Rechercher un scénario, un dossier ou une étiquette"
+              aria-label="Rechercher un scénario"
+              data-site-i18n-attr="placeholder,aria-label"
+              data-site-i18n-en="Search by title, folder, or tag"
+              data-site-i18n-fr="Rechercher un scénario, un dossier ou une étiquette" />
+          </label>
+          <button type="button" id="designs-favorites-btn" class="designs-filter-toggle" aria-pressed="false">
+            <i class="fa-regular fa-star" aria-hidden="true"></i>
+            <span data-site-i18n-en="Favorites" data-site-i18n-fr="Favoris">Favoris</span>
+            <span id="designs-favorites-count" class="designs-filter-count">0</span>
+          </button>
+          <label class="designs-select-wrap">
+            <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+            <select id="designs-date-filter" aria-label="Filtrer par date"
+              data-site-i18n-attr="aria-label" data-site-i18n-en="Filter by date" data-site-i18n-fr="Filtrer par date">
+              <option value="all" data-site-i18n-en="All dates" data-site-i18n-fr="Toutes les dates">Toutes les dates</option>
+              <option value="today" data-site-i18n-en="Updated today" data-site-i18n-fr="Modifiés aujourd’hui">Modifiés aujourd’hui</option>
+              <option value="week" data-site-i18n-en="Last 7 days" data-site-i18n-fr="7 derniers jours">7 derniers jours</option>
+              <option value="month" data-site-i18n-en="Last 30 days" data-site-i18n-fr="30 derniers jours">30 derniers jours</option>
+              <option value="year" data-site-i18n-en="This year" data-site-i18n-fr="Cette année">Cette année</option>
+              <option value="older" data-site-i18n-en="Older than 30 days" data-site-i18n-fr="Plus de 30 jours">Plus de 30 jours</option>
+            </select>
+            <i class="fa-solid fa-chevron-down designs-select-chevron" aria-hidden="true"></i>
+          </label>
+          <label class="designs-select-wrap">
+            <i class="fa-solid fa-arrow-down-wide-short" aria-hidden="true"></i>
+            <select id="designs-sort-select" aria-label="Trier les scénarios"
+              data-site-i18n-attr="aria-label" data-site-i18n-en="Sort scenarios" data-site-i18n-fr="Trier les scénarios">
+              <option value="recent" data-site-i18n-en="Most recent" data-site-i18n-fr="Plus récents">Plus récents</option>
+              <option value="oldest" data-site-i18n-en="Oldest first" data-site-i18n-fr="Plus anciens">Plus anciens</option>
+              <option value="title" data-site-i18n-en="Title A → Z" data-site-i18n-fr="Titre A → Z">Titre A → Z</option>
+            </select>
+            <i class="fa-solid fa-chevron-down designs-select-chevron" aria-hidden="true"></i>
+          </label>
+        </div>
+        <div id="designs-tag-filters" class="designs-tag-filters" hidden aria-label="Filtrer par étiquette"
+          data-site-i18n-attr="aria-label" data-site-i18n-en="Filter by tag" data-site-i18n-fr="Filtrer par étiquette"></div>
+      </div>
+
+      <div id="designs-library" class="designs-library"></div>
+
+      <noscript>
+        <?php if (!$items && !$sharedItems): ?>
+          <p class="saved-empty">Aucune sauvegarde pour le moment. Revenez dans l’éditeur puis utilisez le bouton Enregistrer.</p>
+        <?php else: ?>
+          <ul class="designs-noscript-list">
+            <?php foreach ($items as $item): ?>
+              <li><a href="designer.php?remote_design_id=<?= (int)$item['id'] ?>"><?= e((string)$item['title']) ?></a></li>
             <?php endforeach; ?>
-            </tbody>
-          </table>
-          </div>
-        </section>
-      <?php endif; ?>
+          </ul>
+        <?php endif; ?>
+      </noscript>
     </main>
+
     <?php render_site_footer(); ?>
+
+    <div id="designs-notice" class="designs-notice" role="status" aria-live="polite" hidden></div>
+
+    <form id="designs-post-form" method="post" action="my-designs.php" hidden>
+      <input type="hidden" name="action" value="" />
+      <input type="hidden" name="design_id" value="" />
+    </form>
+
     <dialog id="saved-action-dialog" class="modal account-confirm-dialog"
       aria-labelledby="saved-action-title" aria-describedby="saved-action-message">
       <h2 id="saved-action-title" class="modal-title"></h2>
@@ -292,63 +279,82 @@ function e(string $value): string
         <button class="btn btn-primary" type="button" data-saved-confirm></button>
       </div>
     </dialog>
-    <script>
-      (function () {
-        var dialog = document.getElementById('saved-action-dialog');
-        var cancel = dialog.querySelector('[data-saved-cancel]');
-        var confirm = dialog.querySelector('[data-saved-confirm]');
-        var pendingForm = null;
-        var pendingSubmitter = null;
-        var previousFocus = null;
-        var approvedForm = null;
 
-        document.querySelectorAll('.saved-action-confirm').forEach(function (form) {
-          form.addEventListener('submit', function (event) {
-            if (approvedForm === form) return;
-            event.preventDefault();
-            if (pendingForm) return;
-            var english = document.documentElement.lang === 'en';
-            var action = form.elements.action.value;
-            var labels = {
-              'delete': [english ? 'Delete scenario' : 'Supprimer le scénario', english ? 'Delete' : 'Supprimer'],
-              'leave': [english ? 'Leave shared scenario' : 'Quitter le partage', english ? 'Leave' : 'Quitter'],
-              'unlist': [english ? 'Remove from shared catalog' : 'Retirer des partages', english ? 'Remove' : 'Retirer']
-            }[action] || [english ? 'Revoke share link' : 'Révoquer le lien de partage', english ? 'Revoke link' : 'Révoquer le lien'];
-            dialog.querySelector('h2').textContent = labels[0];
-            dialog.querySelector('p').textContent = english ? form.dataset.confirmEn : form.dataset.confirmFr;
-            cancel.textContent = english ? 'Cancel' : 'Annuler';
-            confirm.textContent = labels[1];
-            pendingForm = form;
-            pendingSubmitter = event.submitter;
-            previousFocus = event.submitter || document.activeElement;
-            dialog.returnValue = '';
-            dialog.showModal();
-            cancel.focus();
-          });
-        });
+    <dialog id="folder-editor-dialog" class="modal designs-modal"
+      aria-labelledby="folder-editor-title">
+      <form id="folder-editor-form" class="designs-modal-form designs-folder-form" method="dialog">
+        <h2 id="folder-editor-title" class="modal-title"></h2>
+        <div class="designs-modal-field">
+          <label for="folder-editor-name" id="folder-editor-name-label"></label>
+          <div class="designs-modal-group">
+            <input type="text" id="folder-editor-name" maxlength="80" autocomplete="off" required />
+          </div>
+        </div>
+        <div class="designs-modal-field">
+          <span class="designs-modal-label" id="folder-editor-color-label"></span>
+          <div class="designs-modal-group">
+            <div id="folder-editor-colors" class="designs-color-swatches designs-color-picker" role="radiogroup"
+              aria-labelledby="folder-editor-color-label"></div>
+          </div>
+        </div>
+        <p id="folder-editor-error" class="designs-modal-error" role="alert" hidden></p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-light" id="folder-editor-cancel"></button>
+          <button type="submit" class="btn btn-primary" id="folder-editor-save"></button>
+        </div>
+      </form>
+    </dialog>
 
-        cancel.addEventListener('click', function () { dialog.close('cancel'); });
-        confirm.addEventListener('click', function () { dialog.close('confirm'); });
-        dialog.addEventListener('cancel', function (event) {
-          event.preventDefault();
-          dialog.close('cancel');
-        });
-        dialog.addEventListener('close', function () {
-          var form = pendingForm;
-          var submitter = pendingSubmitter;
-          pendingForm = null;
-          pendingSubmitter = null;
-          if (previousFocus && previousFocus.isConnected) previousFocus.focus();
-          if (dialog.returnValue === 'confirm' && form && form.isConnected) {
-            approvedForm = form;
-            try {
-              form.requestSubmit(submitter || undefined);
-            } finally {
-              approvedForm = null;
-            }
-          }
-        });
-      }());
-    </script>
+    <dialog id="organize-dialog" class="modal designs-modal"
+      aria-labelledby="organize-dialog-title">
+      <div class="designs-modal-form designs-organize-form">
+        <h2 id="organize-dialog-title" class="modal-title"></h2>
+
+        <div class="designs-modal-group designs-organize-title-row">
+          <p id="organize-dialog-subtitle" class="designs-organize-scenario"></p>
+          <button type="button" class="designs-star-btn" id="organize-favorite-btn" aria-pressed="false">
+            <i class="fa-regular fa-star" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="designs-modal-field">
+          <label for="organize-folder-select" class="designs-modal-label"><i class="fa-solid fa-folder" aria-hidden="true"></i><span id="organize-folder-label"></span></label>
+          <div class="designs-modal-group designs-organize-folder-row">
+            <div class="designs-select-wrap designs-select-full">
+              <select id="organize-folder-select"></select>
+              <i class="fa-solid fa-chevron-down designs-select-chevron" aria-hidden="true"></i>
+            </div>
+            <button type="button" class="btn btn-light designs-icon-btn" id="organize-new-folder-btn">
+              <i class="fa-solid fa-folder-plus" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="designs-modal-field">
+          <label for="organize-tag-input" class="designs-modal-label"><i class="fa-solid fa-tag" aria-hidden="true"></i><span id="organize-tags-label"></span></label>
+          <div class="designs-modal-group designs-organize-tags-group">
+            <div id="organize-tags-list" class="designs-modal-tags"></div>
+            <form id="organize-tag-form" class="designs-tag-add-row" autocomplete="off">
+              <input type="text" id="organize-tag-input" maxlength="60" list="organize-tag-suggestions" />
+              <button type="submit" class="btn btn-light designs-icon-btn" id="organize-tag-add-btn">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              </button>
+              <datalist id="organize-tag-suggestions"></datalist>
+            </form>
+            <div id="organize-tag-quick" class="designs-tag-quick" hidden></div>
+          </div>
+        </div>
+
+        <p id="organize-dialog-error" class="designs-modal-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-light" id="organize-dialog-cancel"></button>
+          <button type="button" class="btn btn-primary" id="organize-dialog-save"></button>
+        </div>
+      </div>
+    </dialog>
+
+    <script type="application/json" id="designs-initial-data"><?= $initialPayload ?></script>
+    <script src="js/my-designs.js?v=<?= hash_file('sha256', __DIR__ . '/js/my-designs.js') ?>"></script>
   </body>
 </html>

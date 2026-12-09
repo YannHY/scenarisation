@@ -9,6 +9,7 @@ struct RichExportTests {
         source.meta["description"] = .string("Observer **l’eau**, puis *expliquer*.\n\n- une observation\n- une recherche")
         source.moments[0]["objectives"] = "Comparer."
         source.moments[0]["notes"] = "Préparer les documents."
+        source.moments[0].activities[0]["title"] = "Explorer le cycle de l’eau"
         source.moments[0].activities[0]["instructions"] = "Lisez, puis répondez :\n\n1. Où va l’eau ?\n2. Pourquoi ?\n\nVoir [la fiche](https://exemple.fr)."
         source.moments[0].activities[0]["groupMode"] = "subgroups"
         source.moments[0].activities[0]["evaluationMode"] = "formative"
@@ -84,6 +85,7 @@ struct RichExportTests {
         #expect(first["teachingMode"] == "guided")
         #expect(first["evaluationMode"] == "formative")
         #expect(first.aiasSelection == "3")
+        #expect(first["title"] == "Explorer le cycle de l’eau")
         #expect(first["description"] == "Découvrir")
         #expect(first["instructions"].contains("Où va l’eau ?"))
         #expect(result.moments[1].activities[0]["type"] == "practice")

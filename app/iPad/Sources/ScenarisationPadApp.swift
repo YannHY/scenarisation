@@ -51,6 +51,15 @@ struct PadRootView: View {
             try? await Task.sleep(for: .seconds(1))
             PadPresenter.open(String(argument.dropFirst(13)))
         }
+        // `--landscape` fait pivoter l’interface en paysage (le simulateur d’Xcode 27 ne se tourne plus depuis le terminal).
+        // iPadOS ne l’accepte qu’en plein écran : compiler avec `INFOPLIST_KEY_UIRequiresFullScreen=YES`.
+        .task {
+            guard ProcessInfo.processInfo.arguments.contains("--landscape") else { return }
+            try? await Task.sleep(for: .milliseconds(500))
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeLeft))
+            }
+        }
 #endif
         .alert("Scénarisation", isPresented: Binding(get: { library.message != nil }, set: { if !$0 { library.message = nil } })) {
             Button("Fermer") { library.message = nil }

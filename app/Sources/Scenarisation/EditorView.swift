@@ -51,6 +51,7 @@ struct EditorView: View {
     @StateObject private var siteSearch = SiteSearchModel()
     @FocusState private var siteSearchFocused: Bool
     @ObservedObject private var siteAccount = SiteAccountModel.shared
+    @ObservedObject private var organization = OrganizationStore.shared
     @State private var started: Bool
     @State private var pane: StudioPane
     @State private var showAssistant = false
@@ -59,6 +60,7 @@ struct EditorView: View {
     @State private var showImport = false
     @State private var showSync = false
     @State private var showShare = false
+    @State private var showOrganize = false
     /// Présence des collègues lorsque le scénario est partagé.
     @State private var collaboration = CollaborationSession()
     /// Scénario partagé avec ce compte en consultation : il se parcourt et s’exporte, sans modification.
@@ -99,8 +101,27 @@ struct EditorView: View {
             undo.replace(value, document: $document, manager: undoManager)
         })
     }
+    private var currentOrgKeys: (primary: String, fallbacks: [String])? {
+        let effectiveURL = renamedFileURL ?? fileURL
+        let remoteID = document.syncIdentity.flatMap { id in
+            siteAccount.workspace.flatMap { $0.account.key == id.accountKey ? $0.record(id.id)?.remoteID : nil }
+        }
+        guard remoteID != nil || document.syncIdentity != nil || effectiveURL != nil else { return nil }
+        return OrganizationStore.keys(
+            remoteID: remoteID,
+            syncIdentity: document.syncIdentity,
+            fileURL: effectiveURL,
+            accountKey: siteAccount.workspace?.account.key
+        )
+    }
+
+    private var currentOrg: ItemOrganization {
+        guard let keys = currentOrgKeys else { return ItemOrganization() }
+        return organization.organization(for: keys.primary, fallbacks: keys.fallbacks)
+    }
+
     private var layout: String { document.scenario.meta["boardLayout"]?.string ?? "columns" }
-    private var intentionsVisible: Bool { document.scenario.fields["intentionsCollapsed"] != .bool(true) }
+    private var detailsVisible: Bool { document.scenario.fields["intentionsCollapsed"] != .bool(true) }
 
     var body: some View {
         Group {
@@ -138,6 +159,18 @@ struct EditorView: View {
         .sheet(isPresented: $showShare) {
             if let workspace = siteAccount.workspace {
                 ScenarioShareSheet(document: $document, workspace: workspace, accountModel: siteAccount, session: collaboration)
+            }
+        }
+        .sheet(isPresented: $showOrganize) {
+            if let keys = currentOrgKeys {
+                ScenarioOrganizationSheet(
+                    organization: organization,
+                    scenarioTitle: document.scenario.name,
+                    primaryKey: keys.primary,
+                    fallbacks: keys.fallbacks,
+                    accountKey: siteAccount.workspace?.account.key,
+                    suggestedTags: organization.allTags(for: organization.archive.items.keys.map { ($0, []) }).map(\.tag)
+                )
             }
         }
         .fileImporter(isPresented: $showImport, allowedContentTypes: ScenarioImporter.contentTypes) { result in
@@ -196,10 +229,10 @@ struct EditorView: View {
             detail
                 .safeAreaInset(edge: .top, spacing: 0) { if readOnly { ReadOnlyBanner() } }
                 .background(StudioStyle.canvas)
-                .navigationSubtitle("\(document.scenario.duration.formatted()) min · \(document.scenario.activityCount) activités")
+                .navigationSubtitle(L10n.fmt("%@ min · %lld activités", document.scenario.duration.formatted(), document.scenario.activityCount))
 #if !os(macOS)
                 // Sur iPad, la barre d’outils appartient à la colonne de détail.
-                .navigationTitle(document.scenario.name.isEmpty ? "Sans titre" : document.scenario.name)
+                .navigationTitle(document.scenario.name.isEmpty ? L10n.tr("Sans titre") : document.scenario.name)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { toolbarContent }
 #endif
@@ -282,7 +315,7 @@ struct EditorView: View {
             Text("\(index + 1)").font(.caption.weight(.bold)).foregroundStyle(.white)
                 .frame(width: 22, height: 22)
                 .background(StudioStyle.color(dominant), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            Text(moment["title"].isEmpty ? "Sans titre" : moment["title"]).lineLimit(1)
+            Text(moment["title"].isEmpty ? L10n.tr("Sans titre") : moment["title"]).lineLimit(1)
             Spacer(minLength: 4)
             Text("\(moment.duration.formatted()) min").font(.caption).foregroundStyle(.secondary)
         }.contentShape(Rectangle())
@@ -328,7 +361,7 @@ struct EditorView: View {
     private var boardHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
             if readOnly {
-                Text(document.scenario.name.isEmpty ? "Sans titre" : document.scenario.name)
+                Text(document.scenario.name.isEmpty ? L10n.tr("Sans titre") : document.scenario.name)
                     .font(.system(size: 30, weight: .bold)).lineLimit(1).textSelection(.enabled)
             } else {
                 TextField("Nouveau scénario", text: Binding(get: { document.scenario.name },
@@ -337,8 +370,8 @@ struct EditorView: View {
             }
             HStack(spacing: 18) {
                 Label("\(document.scenario.duration.formatted()) min", systemImage: "clock")
-                Label("\(document.scenario.moments.count) moments", systemImage: "square.stack")
-                Label("\(document.scenario.activityCount) activités", systemImage: "list.bullet")
+                Label(L10n.fmt("%lld moments", document.scenario.moments.count), systemImage: "square.stack")
+                Label(L10n.fmt("%lld activités", document.scenario.activityCount), systemImage: "list.bullet")
             }.font(.callout).foregroundStyle(.secondary)
             if document.scenario.activityCount > 0 {
                 TypeStrip(activities: document.scenario.moments.flatMap(\.activities), height: 7).frame(maxWidth: 360)
@@ -378,9 +411,11 @@ struct EditorView: View {
             ToolbarSpacer(.fixed, placement: .primaryAction)
 #endif
             ToolbarItem(placement: .primaryAction) {
-                Toggle(isOn: Binding(get: { intentionsVisible }, set: { scenario.fields["intentionsCollapsed"].wrappedValue = .bool(!$0) })) {
-                    Label("Intentions", systemImage: "eye")
-                }.help("Afficher les intentions pédagogiques")
+                Toggle(isOn: Binding(get: { detailsVisible }, set: { scenario.fields["intentionsCollapsed"].wrappedValue = .bool(!$0) })) {
+                    Label("Détails", systemImage: detailsVisible ? "eye" : "eye.slash")
+                }.help(detailsVisible
+                    ? L10n.tr("Masquer les détails des moments et des activités")
+                    : L10n.tr("Afficher les détails des moments et des activités"))
             }
             if #available(macOS 26, *) { ToolbarSpacer(.fixed, placement: .primaryAction) }
         }
@@ -398,6 +433,14 @@ struct EditorView: View {
             } else {
                 Toggle(isOn: $showAssistant) { Label("Assistant IA", systemImage: "sparkles") }
                     .help("Afficher l’assistant IA (⌥⌘I)").disabled(readOnly)
+            }
+        }
+        if currentOrgKeys != nil {
+            ToolbarItem(placement: .primaryAction) {
+                Button { showOrganize = true } label: {
+                    Label("Classer", systemImage: currentOrg.isFavorite ? "star.fill" : "tag")
+                }
+                .help("Classer ce scénario (dossier, étiquettes, favori)")
             }
         }
         ToolbarItem(placement: .primaryAction) {
@@ -440,7 +483,7 @@ struct EditorView: View {
     }
     private func addMoment() {
         guard started, !readOnly else { return }
-        let moment = Moment.blank(title: "Moment \(document.scenario.moments.count + 1)")
+        let moment = Moment.blank(title: L10n.fmt("Moment %lld", document.scenario.moments.count + 1))
         scenario.wrappedValue.moments.append(moment)
         reveal(moment.id)
     }
@@ -485,6 +528,8 @@ struct EditorView: View {
         do {
             try await file.move(to: target)
             ScenarioFolder.hideExtension(target)
+            organization.promoteKey(from: OrganizationStore.fileKey(for: fileURL),
+                                    to: OrganizationStore.fileKey(for: target))
             renamedFileURL = target; fileTitle = document.scenario.name
         } catch { message = error.localizedDescription }
 #endif
@@ -497,6 +542,12 @@ struct EditorView: View {
               ScenarioFolder.hasContent(document.scenario) else { return }
         do {
             let identity = try workspace.addLocal(document.scenario)
+            if let url = renamedFileURL ?? fileURL {
+                organization.promoteKey(
+                    from: OrganizationStore.fileKey(for: url),
+                    to: OrganizationStore.syncKey(accountKey: identity.accountKey, id: identity.id)
+                )
+            }
             syncCheckpoint = document.scenario
             document.syncIdentity = identity
             document.pendingUpload = false
@@ -504,7 +555,7 @@ struct EditorView: View {
     }
     private func replaceOrConfirm(_ next: Scenario) {
         if readOnly {
-            message = "Ce scénario vous est partagé en consultation : il ne peut pas être remplacé. Importez-le plutôt dans un nouveau scénario."
+            message = L10n.tr("Ce scénario vous est partagé en consultation : il ne peut pas être remplacé. Importez-le plutôt dans un nouveau scénario.")
             return
         }
         if document.scenario.moments.isEmpty && (!started || document.scenario == .blank()) {

@@ -94,6 +94,15 @@ function buildSpreadsheetHeaderIndex(headerRow) {
     });
   }
 
+  if (headerIndex.activity_title == null) {
+    ["Titre de l'activité", "Titre de l’activité", "Activity title"].some((alias) => {
+      const aliasIndex = headerIndex[normalizeToken(alias)];
+      if (aliasIndex == null) return false;
+      headerIndex.activity_title = aliasIndex;
+      return true;
+    });
+  }
+
   return headerIndex;
 }
 
@@ -299,6 +308,7 @@ function buildStateFromLegacyLdj(parsed) {
       ? legacySession.slas.map((legacyActivity) => {
           const activity = {
             id: nextId(),
+            title: toPlainTextareaValue(legacyActivity?.title ?? legacyActivity?.name).trim(),
             type: parseLegacyLearningType(legacyActivity?.type),
             duration: Math.max(1, parseCsvInteger(legacyActivity?.duration, 1)),
             groupMode: parseLegacyGroupMode(
@@ -416,6 +426,7 @@ function buildStateFromCsv(csvText) {
 
     const hasActivityData = [
       read("activity_index"),
+      read("activity_title"),
       read("learning_type"),
       read("duration_minutes"),
       read("group_size"),
@@ -433,6 +444,7 @@ function buildStateFromCsv(csvText) {
     const duration = Math.max(1, parseCsvInteger(read("duration_minutes"), 1));
     const activity = {
       id: nextId(),
+      title: read("activity_title"),
       type: lookupValue(read("learning_type"), CSV_TYPE_LOOKUP, "read"),
       duration,
       groupMode: lookupValue(read("group_size"), CSV_GROUP_LOOKUP, "whole"),
@@ -642,6 +654,7 @@ function buildStateFromMarkdown(markdownText) {
         pushCurrentActivity();
         currentActivity = {
           id: nextId(),
+          title: "",
           type: lookupValue(activityHeading[1], CSV_TYPE_LOOKUP, "undefined"),
           duration: 1,
           groupMode: "whole",
@@ -681,6 +694,7 @@ function buildStateFromMarkdown(markdownText) {
       if (currentActivity) {
         const field = parseMarkdownFieldLine(line);
         if (field) {
+          if (["titre", "title"].includes(field.key)) currentActivity.title = field.value;
           if (field.key === "duree") currentActivity.duration = Math.max(1, parseCsvInteger(field.value, 1));
           if (field.key === "groupe") currentActivity.groupMode = lookupValue(field.value, CSV_GROUP_LOOKUP, "whole");
           if (["enseignement", "teaching", "enseignant", "teacher"].includes(field.key)) {

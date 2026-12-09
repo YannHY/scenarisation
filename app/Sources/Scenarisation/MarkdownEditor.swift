@@ -16,8 +16,8 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .bold: "Gras"; case .italic: "Italique"; case .heading: "Titre"; case .list: "Liste à puces"
-        case .orderedList: "Liste numérotée"; case .quote: "Citation"; case .link: "Lien"; case .math: "Formule mathématique"
+        case .bold: L10n.tr("Gras"); case .italic: L10n.tr("Italique"); case .heading: L10n.tr("Titre"); case .list: L10n.tr("Liste à puces")
+        case .orderedList: L10n.tr("Liste numérotée"); case .quote: L10n.tr("Citation"); case .link: L10n.tr("Lien"); case .math: L10n.tr("Formule mathématique")
         }
     }
     var symbol: String {
@@ -75,8 +75,8 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
         guard textView != nil else { return }
         focus()
         switch action {
-        case .bold: wrap("**", "**", placeholder: "texte en gras")
-        case .italic: wrap("*", "*", placeholder: "texte en italique")
+        case .bold: wrap("**", "**", placeholder: L10n.tr("texte en gras"))
+        case .italic: wrap("*", "*", placeholder: L10n.tr("texte en italique"))
         case .heading: prefixLines { _ in "## " }
         case .list: prefixLines { _ in "- " }
         case .orderedList: prefixLines { "\($0 + 1). " }
@@ -120,7 +120,7 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
         let trailingNewline = block.hasSuffix("\n")
         if trailingNewline { block.removeLast() }
         if block.trimmingCharacters(in: .whitespaces).isEmpty {
-            let placeholder = prefix(0) == "## " ? "Titre" : prefix(0) == "> " ? "citation" : "élément de liste"
+            let placeholder = prefix(0) == "## " ? L10n.tr("Titre") : prefix(0) == "> " ? L10n.tr("citation") : L10n.tr("élément de liste")
             let text = prefix(0) + placeholder
             let range = NSRange(location: lines.location, length: (block as NSString).length)
             replace(range, with: text, select: NSRange(location: lines.location + prefix(0).utf16.count, length: placeholder.utf16.count))
@@ -133,7 +133,7 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
 
     private func insertLink() {
         guard let range = selectedRange() else { return }
-        let label = range.length > 0 ? string.substring(with: range) : "texte du lien"
+        let label = range.length > 0 ? string.substring(with: range) : L10n.tr("texte du lien")
         let url = "https://"
         let replacement = "[\(label)](\(url))"
         replace(range, with: replacement, select: NSRange(location: range.location + label.utf16.count + 3, length: url.utf16.count))
@@ -348,29 +348,29 @@ struct MathTemplate: Identifiable {
 }
 
 enum MathPalette {
-    static let categories: [(name: String, items: [MathTemplate])] = [
-        ("Essentiels", [.init(label: "Fraction", code: "\\frac{a}{b}"), .init(label: "Racine carrée", code: "\\sqrt{x}"),
-            .init(label: "Puissance", code: "x^{n}"), .init(label: "Indice", code: "x_{n}"),
-            .init(label: "Parenthèses ajustables", code: "\\left(x\\right)"), .init(label: "Valeur absolue", code: "\\left|x\\right|")]),
-        ("Opérateurs", [.init(label: "Somme", code: "\\sum_{i=1}^{n}"), .init(label: "Produit", code: "\\prod_{i=1}^{n}"),
-            .init(label: "Intégrale", code: "\\int_{a}^{b} f(x)\\,dx"), .init(label: "Limite", code: "\\lim_{x \\to a} f(x)"),
-            .init(label: "Dérivée", code: "\\frac{d}{dx}f(x)"), .init(label: "Dérivée partielle", code: "\\frac{\\partial f}{\\partial x}")]),
-        ("Relations", [.init(label: "Inférieur ou égal", code: "a \\le b"), .init(label: "Supérieur ou égal", code: "a \\ge b"),
-            .init(label: "Différent de", code: "a \\ne b"), .init(label: "Approximativement égal", code: "a \\approx b"),
-            .init(label: "Équivalence", code: "a \\equiv b"), .init(label: "Implication", code: "a \\Rightarrow b")]),
-        ("Ensembles", [.init(label: "Entiers naturels", code: "\\mathbb{N}"), .init(label: "Entiers relatifs", code: "\\mathbb{Z}"),
-            .init(label: "Rationnels", code: "\\mathbb{Q}"), .init(label: "Réels", code: "\\mathbb{R}"),
-            .init(label: "Appartient à", code: "x \\in A"), .init(label: "N’appartient pas à", code: "x \\notin A"),
-            .init(label: "Est inclus dans", code: "A \\subset B"), .init(label: "Union", code: "A \\cup B"),
-            .init(label: "Intersection", code: "A \\cap B"), .init(label: "Ensemble vide", code: "\\varnothing")]),
-        ("Grec", ["alpha", "beta", "gamma", "delta", "theta", "lambda", "mu", "pi", "sigma", "phi", "omega"]
+    static var categories: [(name: String, items: [MathTemplate])] {
+        [(L10n.tr("Essentiels"), [.init(label: L10n.tr("Fraction"), code: "\\frac{a}{b}"), .init(label: L10n.tr("Racine carrée"), code: "\\sqrt{x}"),
+            .init(label: L10n.tr("Puissance"), code: "x^{n}"), .init(label: L10n.tr("Indice"), code: "x_{n}"),
+            .init(label: L10n.tr("Parenthèses ajustables"), code: "\\left(x\\right)"), .init(label: L10n.tr("Valeur absolue"), code: "\\left|x\\right|")]),
+         (L10n.tr("Opérateurs"), [.init(label: L10n.tr("Somme"), code: "\\sum_{i=1}^{n}"), .init(label: L10n.tr("Produit"), code: "\\prod_{i=1}^{n}"),
+            .init(label: L10n.tr("Intégrale"), code: "\\int_{a}^{b} f(x)\\,dx"), .init(label: L10n.tr("Limite"), code: "\\lim_{x \\to a} f(x)"),
+            .init(label: L10n.tr("Dérivée"), code: "\\frac{d}{dx}f(x)"), .init(label: L10n.tr("Dérivée partielle"), code: "\\frac{\\partial f}{\\partial x}")]),
+         (L10n.tr("Relations"), [.init(label: L10n.tr("Inférieur ou égal"), code: "a \\le b"), .init(label: L10n.tr("Supérieur ou égal"), code: "a \\ge b"),
+            .init(label: L10n.tr("Différent de"), code: "a \\ne b"), .init(label: L10n.tr("Approximativement égal"), code: "a \\approx b"),
+            .init(label: L10n.tr("Équivalence"), code: "a \\equiv b"), .init(label: L10n.tr("Implication"), code: "a \\Rightarrow b")]),
+         (L10n.tr("Ensembles"), [.init(label: L10n.tr("Entiers naturels"), code: "\\mathbb{N}"), .init(label: L10n.tr("Entiers relatifs"), code: "\\mathbb{Z}"),
+            .init(label: L10n.tr("Rationnels"), code: "\\mathbb{Q}"), .init(label: L10n.tr("Réels"), code: "\\mathbb{R}"),
+            .init(label: L10n.tr("Appartient à"), code: "x \\in A"), .init(label: L10n.tr("N’appartient pas à"), code: "x \\notin A"),
+            .init(label: L10n.tr("Est inclus dans"), code: "A \\subset B"), .init(label: L10n.tr("Union"), code: "A \\cup B"),
+            .init(label: L10n.tr("Intersection"), code: "A \\cap B"), .init(label: L10n.tr("Ensemble vide"), code: "\\varnothing")]),
+         (L10n.tr("Grec"), ["alpha", "beta", "gamma", "delta", "theta", "lambda", "mu", "pi", "sigma", "phi", "omega"]
             .map { MathTemplate(label: $0, code: "\\" + $0) }),
-        ("Structures", [.init(label: "Coefficient binomial", code: "\\binom{n}{k}"), .init(label: "Vecteur", code: "\\vec{u}"),
-            .init(label: "Définition par cas", code: "\\begin{cases} y=x+1 \\\\ y=2x \\end{cases}"),
-            .init(label: "Matrice", code: "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"),
-            .init(label: "Équations alignées", code: "\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}"),
-            .init(label: "Segment", code: "\\overline{AB}")])
-    ]
+         (L10n.tr("Structures"), [.init(label: L10n.tr("Coefficient binomial"), code: "\\binom{n}{k}"), .init(label: L10n.tr("Vecteur"), code: "\\vec{u}"),
+            .init(label: L10n.tr("Définition par cas"), code: "\\begin{cases} y=x+1 \\\\ y=2x \\end{cases}"),
+            .init(label: L10n.tr("Matrice"), code: "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"),
+            .init(label: L10n.tr("Équations alignées"), code: "\\begin{aligned} a &= b \\\\ c &= d \\end{aligned}"),
+            .init(label: L10n.tr("Segment"), code: "\\overline{AB}")])]
+    }
 }
 
 struct MathAssistant: View {
@@ -400,7 +400,7 @@ struct MathAssistant: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Aperçu").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 MarkdownPreview(text: code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : (block ? "$$\n\(code)\n$$" : "$\(code)$"),
-                                fontSize: 16, placeholder: "La formule apparaîtra ici.")
+                                fontSize: 16, placeholder: L10n.tr("La formule apparaîtra ici."))
                     .frame(minHeight: 34).padding(8).frame(maxWidth: .infinity, alignment: .leading)
                     .background(StudioStyle.field.opacity(0.6), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
@@ -420,7 +420,7 @@ struct MathAssistant: View {
                             .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).help("Insérer : \(item.label)")
+                        .buttonStyle(.plain).help(L10n.fmt("Insérer : %@", item.label))
                     }
                 }
             }
@@ -451,7 +451,7 @@ struct MathAssistant: View {
 enum EditorLayout: String, CaseIterable, Identifiable {
     case write, split, preview
     var id: String { rawValue }
-    var title: String { switch self { case .write: "Écrire"; case .split: "Côte à côte"; case .preview: "Aperçu" } }
+    var title: String { switch self { case .write: L10n.tr("Écrire"); case .split: L10n.tr("Côte à côte"); case .preview: L10n.tr("Aperçu") } }
     var symbol: String { switch self { case .write: "square.and.pencil"; case .split: "rectangle.split.2x1"; case .preview: "eye" } }
 }
 
@@ -487,7 +487,7 @@ struct MarkdownEditorSheet: View {
                 }
                 if layout != .write {
                     ScrollView {
-                        MarkdownPreview(text: text, fontSize: 14.5, placeholder: "L’aperçu apparaîtra ici.")
+                        MarkdownPreview(text: text, fontSize: 14.5, placeholder: L10n.tr("L’aperçu apparaîtra ici."))
                             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .background(StudioStyle.field.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -498,7 +498,7 @@ struct MarkdownEditorSheet: View {
             }
             HStack(spacing: 10) {
                 Image(systemName: "info.circle").foregroundStyle(.secondary)
-                Text(verbatim: "Markdown : **gras**, *italique*, ## titre, - liste, > citation, [lien](https://…). LaTeX : $…$ ou $$…$$.")
+                Text(verbatim: L10n.tr("Markdown : **gras**, *italique*, ## titre, - liste, > citation, [lien](https://…). LaTeX : $…$ ou $$…$$."))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 Button("Aide") { HelpCenter.shared.show(.formatting, openWindow) }.linkButton().font(.caption)
                 Spacer()

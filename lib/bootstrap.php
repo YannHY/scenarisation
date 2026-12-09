@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/native-schema.php';
 
 const APP_VERSION = '1.0.0';
-const APP_SCHEMA_VERSION = 11;
+const APP_SCHEMA_VERSION = 12;
 const TERMS_VERSION = '2026-09-26';
 const EMAIL_VERIFICATION_TTL_SECONDS = 86400;
 const EMAIL_VERIFICATION_RESEND_DELAY_SECONDS = 60;
@@ -243,6 +243,7 @@ function ensure_app_schema(PDO $db): void
     ensure_manager_permission_columns($db);
     ensure_native_app_schema($db);
     ensure_native_collaboration_schema($db);
+    ensure_design_organization_schema($db);
     ensure_app_schema_meta_table($db);
 
     $stmt = $db->prepare("SELECT schema_version FROM app_schema_meta WHERE id = 1");
@@ -2077,4 +2078,5 @@ function app_forget_design_sharing(PDO $db, int $designId): void
 {
     $db->prepare('DELETE FROM design_collaborators WHERE design_id = ?')->execute([$designId]);
     $db->prepare('DELETE FROM design_presence WHERE design_id = ?')->execute([$designId]);
+    $db->prepare('DELETE FROM design_organization WHERE design_id = ?')->execute([$designId]);
 }

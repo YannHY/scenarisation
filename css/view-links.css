@@ -52,3 +52,11 @@
 [data-theme="dark"] .published-design-page .activity-link-public:focus-visible {
   background: #262626;
 }
+
+.published-design-page .activity-public-title {
+  margin: 4px 0 8px;
+  font-size: 0.96875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-1);
+}

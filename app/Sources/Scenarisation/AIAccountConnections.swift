@@ -39,7 +39,7 @@ final class AIAccountConnections: ObservableObject {
                     settings.resetModels()
                 }
                 if self.chatgpt.activeAccount?.canUsePlan == true { try await self.loadModels(settings) }
-                else { self.message = "Compte connecté. Autorisez l’utilisation de votre abonnement pour activer l’assistant." }
+                else { self.message = L10n.tr("Compte connecté. Autorisez l’utilisation de votre abonnement pour activer l’assistant.") }
             case .claude:
                 if !settings.claudeEnabled || self.claudeAccount == nil {
                     if let existing = try? await ClaudeCodeClient.account() { self.claudeAccount = existing }
@@ -67,17 +67,17 @@ final class AIAccountConnections: ObservableObject {
         let source = settings.configuration
         perform(settings) {
             if source.service == .chatgpt {
-                self.message = try await self.chatgpt.signOut() ?? "Compte ChatGPT déconnecté."
+                self.message = try await self.chatgpt.signOut() ?? L10n.tr("Compte ChatGPT déconnecté.")
                 try Task.checkCancellation()
                 guard source.credentialAccount == settings.configuration.credentialAccount else { return }
                 settings.resetModels()
             } else if source.service == .claude {
                 settings.enableClaude(false); self.claudeAccount = nil
-                self.message = "Compte retiré de l’application. Votre connexion dans Claude Code est conservée."
+                self.message = L10n.tr("Compte retiré de l’application. Votre connexion dans Claude Code est conservée.")
             } else if source.service.usesACP {
                 settings.enableSubscription(source.service, enabled: false)
                 self.connectedSubscriptions.remove(source.service)
-                self.message = "Compte retiré de l’application. Votre connexion dans \(source.service.cliName) est conservée."
+                self.message = L10n.fmt("Compte retiré de l’application. Votre connexion dans %@ est conservée.", source.service.cliName)
             }
         }
     }
@@ -96,11 +96,11 @@ final class AIAccountConnections: ObservableObject {
             if !models.contains(where: { $0.id == settings.configuration.model }) {
                 settings.selectModel(models.first?.id ?? "")
             }
-            message = models.isEmpty ? "Aucun modèle disponible pour ce compte ChatGPT." : "ChatGPT est prêt. Votre abonnement est utilisé."
+            message = models.isEmpty ? L10n.tr("Aucun modèle disponible pour ce compte ChatGPT.") : L10n.tr("ChatGPT est prêt. Votre abonnement est utilisé.")
         } else if source.service == .claude {
             guard let account = try await ClaudeCodeClient.account() else {
                 claudeAccount = nil
-                throw ScenarioError.invalid("Reconnectez votre compte dans Claude Code.")
+                throw ScenarioError.invalid(L10n.tr("Reconnectez votre compte dans Claude Code."))
             }
             try Task.checkCancellation()
             claudeAccount = account
@@ -108,7 +108,7 @@ final class AIAccountConnections: ObservableObject {
                 AIModel(id: "sonnet", name: "Sonnet"), AIModel(id: "opus", name: "Opus"), AIModel(id: "haiku", name: "Haiku")
             ], for: source)
             if settings.configuration.model.isEmpty { settings.selectModel("sonnet") }
-            message = "Claude est prêt avec votre compte Claude Code."
+            message = L10n.tr("Claude est prêt avec votre compte Claude Code.")
         }
     }
 
@@ -122,7 +122,7 @@ final class AIAccountConnections: ObservableObject {
         settings.acceptModels(models, for: source)
         if !models.contains(where: { $0.id == settings.configuration.model }) { settings.selectModel(models.first?.id ?? "") }
         connectedSubscriptions.insert(source.service)
-        message = "Compte connecté via \(source.service.cliName). Les modèles et quotas dépendent de votre abonnement."
+        message = L10n.fmt("Compte connecté via %@. Les modèles et quotas dépendent de votre abonnement.", source.service.cliName)
     }
 
     private func perform(_ settings: AISettingsStore, operation: @escaping @MainActor () async throws -> Void) {

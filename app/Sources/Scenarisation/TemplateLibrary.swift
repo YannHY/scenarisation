@@ -7,22 +7,30 @@ struct ScenarioTemplate: Decodable, Identifiable, Sendable {
     struct Entry: Decodable, Sendable {
         let id: String
         let titleFr: String
+        let titleEn: String?
         let summaryFr: String
+        let summaryEn: String?
         let family: String
         let familyLabelFr: String
+        let familyLabelEn: String?
         let keywords: String
         let minutes: Int
         let momentCount: Int
         let activityCount: Int
         let mode: String
         let placeholdersFr: [String]
+        let placeholdersEn: [String]?
+
+        var localizedTitle: String { L10n.pick(fr: titleFr, en: titleEn) }
+        var localizedSummary: String { L10n.pick(fr: summaryFr, en: summaryEn) }
+        var localizedFamilyLabel: String { L10n.pick(fr: familyLabelFr, en: familyLabelEn) }
     }
     let entry: Entry
     let design: Scenario
     var id: String { entry.id }
     static let bundled: Result<[ScenarioTemplate], Error> = Result {
         guard let url = Bundle.module.url(forResource: "models", withExtension: "json") else {
-            throw ScenarioError.invalid("La bibliothèque de modèles est absente de l’application.")
+            throw ScenarioError.invalid(L10n.tr("La bibliothèque de modèles est absente de l’application."))
         }
         return try JSONDecoder().decode([ScenarioTemplate].self, from: Data(contentsOf: url))
     }
@@ -51,17 +59,17 @@ struct WelcomeView: View {
     }
     private var actions: some View {
         VStack(spacing: 12) {
-            startRow("Créer un scénario", icon: "plus", tint: Color.accentColor,
-                     description: "Partez d’une page blanche et donnez forme à votre scénario pédagogique.", perform: create)
-            startRow("Importer un modèle", icon: "layers", tint: StudioStyle.color("practice"),
-                     description: "Parcourez la bibliothèque, visualisez les modèles, puis adaptez celui qui vous convient.", perform: models)
-            startRow("Ouvrir un scénario partagé", icon: "folder", tint: StudioStyle.color("read"),
-                     description: "JSON, Markdown, Excel, CSV, Word, HTML ou LDJ.", perform: open)
-            startRow("Créer avec l’IA", icon: "wand", tint: StudioStyle.color("discuss"),
-                     description: "Construisez votre scénario en dialoguant avec l’assistant de votre choix.", perform: createWithAI)
+            startRow(L10n.tr("Créer un scénario"), icon: "plus", tint: Color.accentColor,
+                     description: L10n.tr("Partez d’une page blanche et donnez forme à votre scénario pédagogique."), perform: create)
+            startRow(L10n.tr("Importer un modèle"), icon: "layers", tint: StudioStyle.color("practice"),
+                     description: L10n.tr("Parcourez la bibliothèque, visualisez les modèles, puis adaptez celui qui vous convient."), perform: models)
+            startRow(L10n.tr("Ouvrir un scénario partagé"), icon: "folder", tint: StudioStyle.color("read"),
+                     description: L10n.tr("JSON, Markdown, Excel, CSV, Word, HTML ou LDJ."), perform: open)
+            startRow(L10n.tr("Créer avec l’IA"), icon: "wand", tint: StudioStyle.color("discuss"),
+                     description: L10n.tr("Construisez votre scénario en dialoguant avec l’assistant de votre choix."), perform: createWithAI)
             if let account {
-                startRow("Mon compte et mes scénarios", icon: "account", tint: StudioStyle.color("collaborate"),
-                         description: "Retrouvez sur \(Platform.thisDevice) les scénarios de votre compte scenarisation.eu.", perform: account)
+                startRow(L10n.tr("Mon compte et mes scénarios"), icon: "account", tint: StudioStyle.color("collaborate"),
+                         description: L10n.fmt("Retrouvez sur %@ les scénarios de votre compte scenarisation.eu.", Platform.thisDevice), perform: account)
             }
         }.frame(width: 400)
     }
@@ -175,8 +183,8 @@ struct TemplateLibrary: View {
                     if let preview { previewPage(preview) } else { gallery(templates).searchable(text: $search, prompt: "Rechercher un modèle") }
                 }
             }
-            .navigationTitle(preview?.entry.titleFr ?? "Modèles")
-            .navigationSubtitle(preview?.entry.familyLabelFr ?? "")
+            .navigationTitle(preview?.entry.localizedTitle ?? L10n.tr("Modèles"))
+            .navigationSubtitle(preview?.entry.localizedFamilyLabel ?? "")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } }
                 if let preview {
@@ -195,14 +203,14 @@ struct TemplateLibrary: View {
     private func previewPage(_ item: ScenarioTemplate) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                Text(item.entry.summaryFr).font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(item.entry.localizedSummary).font(.title3).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     stat("\(item.entry.minutes) min", icon: "clock")
-                    stat("\(item.entry.momentCount) moments", icon: "moment")
-                    stat("\(item.entry.activityCount) activités", icon: "list")
+                    stat(L10n.fmt("%lld moments", item.entry.momentCount), icon: "moment")
+                    stat(L10n.fmt("%lld activités", item.entry.activityCount), icon: "list")
                 }
                 TypeStrip(activities: item.design.moments.flatMap(\.activities), height: 8)
-                ScenarioSummary(title: "Aperçu du scénario", scenario: item.design)
+                ScenarioSummary(title: L10n.tr("Aperçu du scénario"), scenario: item.design)
                     .padding(20).studioCard()
             }.padding(24).frame(maxWidth: 820).frame(maxWidth: .infinity)
         }
@@ -228,19 +236,19 @@ struct TemplateLibrary: View {
                 }
             }.padding(24)
         }
-        .navigationSubtitle("\(filtered.count) modèles")
+        .navigationSubtitle(L10n.fmt("%lld modèles", filtered.count))
     }
 
     private func filters(_ templates: [ScenarioTemplate]) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("Famille", selection: $family,
+                chip(L10n.tr("Famille"), selection: $family,
                      options: Dictionary(grouping: templates, by: { $0.entry.family }).values.compactMap(\.first)
-                        .sorted { $0.entry.familyLabelFr < $1.entry.familyLabelFr }.map { Choice($0.entry.family, $0.entry.familyLabelFr) })
-                chip("Durée", selection: $duration, options: [Choice("short", "30 min ou moins"), Choice("lesson", "31 à 60 min"), Choice("long", "Plus d’une heure")])
-                chip("Moments", selection: $moments, options: [Choice("few", "1 à 3"), Choice("medium", "4 à 5"), Choice("many", "6 et plus")])
-                chip("Diffusion", selection: $mode, options: [Choice("onsite", "Présentiel"), Choice("online", "Distanciel"), Choice("hybrid", "Hybride")])
-                chip("Apprentissage", selection: $type, options: Pedagogy.types)
+                        .sorted { $0.entry.localizedFamilyLabel < $1.entry.localizedFamilyLabel }.map { Choice($0.entry.family, $0.entry.localizedFamilyLabel) })
+                chip(L10n.tr("Durée"), selection: $duration, options: [Choice("short", L10n.tr("30 min ou moins")), Choice("lesson", L10n.tr("31 à 60 min")), Choice("long", L10n.tr("Plus d’une heure"))])
+                chip(L10n.tr("Moments"), selection: $moments, options: [Choice("few", L10n.tr("1 à 3")), Choice("medium", L10n.tr("4 à 5")), Choice("many", L10n.tr("6 et plus"))])
+                chip(L10n.tr("Diffusion"), selection: $mode, options: [Choice("onsite", L10n.tr("Présentiel")), Choice("online", L10n.tr("Distanciel")), Choice("hybrid", L10n.tr("Hybride"))])
+                chip(L10n.tr("Apprentissage"), selection: $type, options: Pedagogy.types)
                 if filtersActive {
                     Button("Réinitialiser") { withAnimation(.snappy) { family = ""; duration = ""; moments = ""; mode = ""; type = "" } }
                         .buttonStyle(.borderless).foregroundStyle(.secondary)
@@ -256,13 +264,13 @@ struct TemplateLibrary: View {
                 ForEach(options) { Text($0.label).tag($0.id) }
             }.pickerStyle(.inline).labelsHidden()
         } label: {
-            Text(current.map { "\(title) : \($0.label)" } ?? title)
+            Text(current.map { L10n.fmt("%@ : %@", title, $0.label) } ?? title)
         }
         .menuStyle(.button).studioButtons().tint(current == nil ? nil : Color.accentColor).fixedSize()
     }
     private func matches(_ item: ScenarioTemplate) -> Bool {
         let e = item.entry
-        return (search.isEmpty || (e.titleFr + " " + e.summaryFr + " " + e.keywords).localizedStandardContains(search)) &&
+        return (search.isEmpty || [e.titleFr, e.titleEn ?? "", e.summaryFr, e.summaryEn ?? "", e.keywords].joined(separator: " ").localizedStandardContains(search)) &&
             (family.isEmpty || family == e.family) && (mode.isEmpty || mode == e.mode) &&
             (duration.isEmpty || (duration == "short" && e.minutes <= 30) || (duration == "lesson" && (31...60).contains(e.minutes)) || (duration == "long" && e.minutes > 60)) &&
             (moments.isEmpty || (moments == "few" && e.momentCount <= 3) || (moments == "medium" && (4...5).contains(e.momentCount)) || (moments == "many" && e.momentCount >= 6)) &&
@@ -271,16 +279,16 @@ struct TemplateLibrary: View {
     private func modelCard(_ item: ScenarioTemplate) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(item.entry.familyLabelFr).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+                Text(item.entry.localizedFamilyLabel).font(.caption.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 6)
                 Text("\(item.entry.minutes) min").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             }
-            Text(item.entry.titleFr).font(.headline).lineLimit(2, reservesSpace: true)
-            Text(item.entry.summaryFr).font(.callout).foregroundStyle(.secondary).lineLimit(3, reservesSpace: true)
+            Text(item.entry.localizedTitle).font(.headline).lineLimit(2, reservesSpace: true)
+            Text(item.entry.localizedSummary).font(.callout).foregroundStyle(.secondary).lineLimit(3, reservesSpace: true)
             Spacer(minLength: 2)
             TypeStrip(activities: item.design.moments.flatMap(\.activities))
             HStack {
-                Text("\(item.entry.momentCount) moments · \(item.entry.activityCount) activités")
+                Text(L10n.fmt("%lld moments · %lld activités", item.entry.momentCount, item.entry.activityCount))
                     .font(.caption).foregroundStyle(.tertiary)
                 Spacer()
                 Button("Importer") { use(item.design) }.studioButtons().controlSize(.small)
@@ -292,7 +300,7 @@ struct TemplateLibrary: View {
         .onTapGesture { withAnimation(.snappy) { preview = item } }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(item.entry.titleFr)
-        .accessibilityAction(named: "Visualiser") { preview = item }
+        .accessibilityLabel(item.entry.localizedTitle)
+        .accessibilityAction(named: L10n.tr("Visualiser")) { preview = item }
     }
 }

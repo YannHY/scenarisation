@@ -10,9 +10,9 @@ struct AISettingsView: View {
     private var configuration: AIConfiguration { settings.configuration }
     private var service: AIProvider { configuration.service }
     private var connectionTitle: String {
-        if manualModel { return "Vérifier la connexion" }
-        if setup.failure { return "Réessayer" }
-        return settings.models.isEmpty && setup.message == nil ? "Connecter" : "Actualiser les modèles"
+        if manualModel { return L10n.tr("Vérifier la connexion") }
+        if setup.failure { return L10n.tr("Réessayer") }
+        return settings.models.isEmpty && setup.message == nil ? L10n.tr("Connecter") : L10n.tr("Actualiser les modèles")
     }
 
     var body: some View {
@@ -37,33 +37,33 @@ struct AISettingsView: View {
                 }
                 .disabled(accounts.busy)
                 if service.isAccountConnection {
-                    Text(service.usesACP ? "Utilisez votre compte avec \(service.cliName), sans clé API."
-                         : service == .chatgpt ? "Utilisez votre abonnement ChatGPT, sans clé API."
-                         : "Connectez votre compte avec Claude Code. Il gère lui-même votre connexion.")
+                    Text(service.usesACP ? L10n.fmt("Utilisez votre compte avec %@, sans clé API.", service.cliName)
+                         : service == .chatgpt ? L10n.tr("Utilisez votre abonnement ChatGPT, sans clé API.")
+                         : L10n.tr("Connectez votre compte avec Claude Code. Il gère lui-même votre connexion."))
                         .font(.callout).foregroundStyle(.secondary)
                     if service == .claude, (try? ClaudeCodeClient.executable()) == nil, let url = service.setupURL {
                         Link("Installer Claude Code", destination: url)
                     }
                     if service.usesACP, (try? SubscriptionCLIClient.executable(provider: service)) == nil, let url = service.setupURL {
-                        Link("Installer \(service.cliName)", destination: url)
+                        Link(L10n.fmt("Installer %@", service.cliName), destination: url)
                     }
                 } else if service.isLocal {
                     Text(service == .ollama
-                         ? "Ouvrez Ollama avec un modèle téléchargé. Ses modèles sont détectés automatiquement."
-                         : "Chargez un modèle dans LM Studio et activez son serveur local.")
+                         ? LocalizedStringKey("Ouvrez Ollama avec un modèle téléchargé. Ses modèles sont détectés automatiquement.")
+                         : LocalizedStringKey("Chargez un modèle dans LM Studio et activez son serveur local."))
                         .font(.callout).foregroundStyle(.secondary)
                     if let url = service.setupURL {
-                        Link("Installer \(service.label)", destination: url).font(.callout)
+                        Link(L10n.fmt("Installer %@", service.label), destination: url).font(.callout)
                     }
                 } else {
                     if service == .anthropic || service == .gemini {
                         Text(service == .anthropic
-                             ? "Facturé à l’usage par Anthropic, indépendamment d’un abonnement Claude Pro ou Max."
-                             : "Google AI Studio propose une offre gratuite aux quotas limités ; au-delà, l’usage est facturé par Google.")
+                             ? LocalizedStringKey("Facturé à l’usage par Anthropic, indépendamment d’un abonnement Claude Pro ou Max.")
+                             : LocalizedStringKey("Google AI Studio propose une offre gratuite aux quotas limités ; au-delà, l’usage est facturé par Google."))
                             .font(.callout).foregroundStyle(.secondary)
                     }
                     if service == .compatible { endpointField }
-                    SecureField(service.requiresKey ? "Clé API" : "Clé API (si nécessaire)", text: $setup.key)
+                    SecureField(service.requiresKey ? LocalizedStringKey("Clé API") : LocalizedStringKey("Clé API (si nécessaire)"), text: $setup.key)
                         .autocorrectionDisabled()
                     if let url = service.setupURL {
                         Link("Obtenir une clé API", destination: url).font(.callout)
@@ -118,8 +118,8 @@ struct AISettingsView: View {
                     Text("Modèle")
                 } footer: {
                     Text(manualModel
-                         ? "Le test envoie un bref message, sans votre scénario. Le service peut le facturer."
-                         : "La détection récupère la liste des modèles sans envoyer votre scénario.")
+                         ? LocalizedStringKey("Le test envoie un bref message, sans votre scénario. Le service peut le facturer.")
+                         : LocalizedStringKey("La détection récupère la liste des modèles sans envoyer votre scénario."))
                 }
 
                 Section {
@@ -143,8 +143,8 @@ struct AISettingsView: View {
                     }
                 } footer: {
                     Text(configuration.isOnThisMac
-                         ? "Les demandes et votre scénario restent sur ce Mac."
-                         : "Votre scénario sera transmis à ce service uniquement lorsque vous solliciterez l’assistant.")
+                         ? LocalizedStringKey("Les demandes et votre scénario restent sur ce Mac.")
+                         : LocalizedStringKey("Votre scénario sera transmis à ce service uniquement lorsque vous solliciterez l’assistant."))
                 }
             }
             TeacherProfileSection(settings: settings)
@@ -177,13 +177,15 @@ struct AISettingsView: View {
 /// Informations permanentes que l’assistant connaît sans les redemander à chaque conversation.
 struct TeacherProfileSection: View {
     @ObservedObject var settings: AISettingsStore
-    private static let placeholder = """
-    Exemple :
-    J’enseigne le français au collège en France (cycle 3 et 4), surtout en 6e.
-    Séances de 55 minutes, classes de 25 élèves, vidéoprojecteur et iPads.
-    Référentiels : Socle commun et CRCN/Pix.
-    Je privilégie le travail en îlots et des consignes courtes.
-    """
+    private static var placeholder: String {
+        L10n.tr("""
+        Exemple :
+        J’enseigne le français au collège en France (cycle 3 et 4), surtout en 6e.
+        Séances de 55 minutes, classes de 25 élèves, vidéoprojecteur et iPads.
+        Référentiels : Socle commun et CRCN/Pix.
+        Je privilégie le travail en îlots et des consignes courtes.
+        """)
+    }
 
     var body: some View {
         Section {
@@ -200,9 +202,7 @@ struct TeacherProfileSection: View {
         } header: {
             Text("Mon contexte d’enseignement")
         } footer: {
-            Text("Matière, niveaux, système scolaire, durée des séances, effectifs, équipement, référentiels, habitudes… "
-                 + "L’assistant et l’Aide IA en tiennent compte sans vous les redemander ; une demande précise reste prioritaire. "
-                 + "Ce texte est transmis au service choisi avec chaque demande.")
+            Text("Matière, niveaux, système scolaire, durée des séances, effectifs, équipement, référentiels, habitudes… L’assistant et l’Aide IA en tiennent compte sans vous les redemander ; une demande précise reste prioritaire. Ce texte est transmis au service choisi avec chaque demande.")
         }
     }
 }
@@ -218,10 +218,10 @@ struct AIAccountSettingsPanel: View {
             : settings.claudeEnabled && accounts.claudeAccount != nil
     }
     private var title: String {
-        if service.usesACP { return ready ? "Actualiser" : "Continuer avec \(service == .grok ? "Grok" : "Google")" }
-        if service == .claude { return ready ? "Actualiser" : "Continuer avec Claude" }
-        if ready { return "Actualiser les modèles" }
-        return chatgpt.activeAccount?.connected == true ? "Autoriser mon abonnement" : "Continuer avec ChatGPT"
+        if service.usesACP { return ready ? L10n.tr("Actualiser") : L10n.fmt("Continuer avec %@", service == .grok ? "Grok" : "Google") }
+        if service == .claude { return ready ? L10n.tr("Actualiser") : L10n.tr("Continuer avec Claude") }
+        if ready { return L10n.tr("Actualiser les modèles") }
+        return chatgpt.activeAccount?.connected == true ? L10n.tr("Autoriser mon abonnement") : L10n.tr("Continuer avec ChatGPT")
     }
 
     var body: some View {
@@ -235,7 +235,7 @@ struct AIAccountSettingsPanel: View {
                     }.disabled(accounts.busy)
                 } else { LabeledContent("Compte", value: account.label) }
                 if account.connected {
-                    Label(account.canUsePlan ? "Abonnement ChatGPT activé" : "Autorisation de l’abonnement nécessaire",
+                    Label(account.canUsePlan ? LocalizedStringKey("Abonnement ChatGPT activé") : LocalizedStringKey("Autorisation de l’abonnement nécessaire"),
                           systemImage: account.canUsePlan ? "checkmark.circle" : "info.circle")
                         .font(.callout).foregroundStyle(.secondary)
                     Link("Gérer l’utilisation", destination: ChatGPTProtocol.usageURL)
@@ -287,15 +287,15 @@ struct AIAccountSettingsPanel: View {
         } header: {
             Text("Compte et modèle")
         } footer: {
-            Text((service.usesACP
-                 ? "Installez \(service.cliName), puis connectez votre compte dans le navigateur. Les droits et quotas de votre abonnement s’appliquent."
-                 : service == .chatgpt
-                 ? "La connexion s’ouvre dans votre navigateur. L’accès à l’abonnement dépend de votre compte et de votre autorisation."
-                 : "Une version récente de Claude Code est nécessaire. L’application ne lit ni ne conserve ses jetons.")
-                 + (ready && !settings.models.isEmpty && service.supportsEffort
-                    ? " L’effort réduit répond le plus vite. Un effort plus élevé laisse le modèle réfléchir plus longtemps avant d’écrire\u{00A0}: "
-                      + "utile pour une demande complexe, il allonge l’attente et consomme davantage votre quota."
-                    : ""))
+            let base = service.usesACP
+                ? L10n.fmt("Installez %@, puis connectez votre compte dans le navigateur. Les droits et quotas de votre abonnement s’appliquent.", service.cliName)
+                : service == .chatgpt
+                ? L10n.tr("La connexion s’ouvre dans votre navigateur. L’accès à l’abonnement dépend de votre compte et de votre autorisation.")
+                : L10n.tr("Une version récente de Claude Code est nécessaire. L’application ne lit ni ne conserve ses jetons.")
+            let effortNote = ready && !settings.models.isEmpty && service.supportsEffort
+                ? " " + L10n.tr("L’effort réduit répond le plus vite. Un effort plus élevé laisse le modèle réfléchir plus longtemps avant d’écrire\u{00A0}: utile pour une demande complexe, il allonge l’attente et consomme davantage votre quota.")
+                : ""
+            Text(base + effortNote)
         }
         Section {
             Text("Votre scénario est transmis au service choisi lorsque vous sollicitez l’assistant.")

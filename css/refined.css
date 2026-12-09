@@ -282,6 +282,7 @@ html:root body:not(.home-page) h3.analysis-export-group-title {
 :root .session-title,
 :root .session-objectives,
 :root .session-intentions,
+:root .activity-title,
 :root .activity-description,
 :root .activity-instructions,
 :root .session-notes-input {
@@ -873,7 +874,7 @@ html:root body .import-section-title {
 
 :root :is(
   .session-title, .session-objectives, .session-intentions,
-  .activity-description, .activity-instructions, .session-notes-input,
+  .activity-title, .activity-description, .activity-instructions, .session-notes-input,
   .panel-input, .panel-select, .panel-textarea,
   .account-form input:not([type="checkbox"]):not([type="radio"]), .account-form select,
   .expandable-field.preview-active:not(.fullscreen):not(.is-editing) .markdown-preview
@@ -887,7 +888,7 @@ html:root body .import-section-title {
 
 :root :is(
   .session-title, .session-objectives, .session-intentions,
-  .activity-description, .activity-instructions, .session-notes-input,
+  .activity-title, .activity-description, .activity-instructions, .session-notes-input,
   .panel-input, .panel-select, .panel-textarea,
   .account-form input:not([type="checkbox"]):not([type="radio"]), .account-form select,
   .expandable-field.preview-active:not(.fullscreen):not(.is-editing) .markdown-preview
@@ -897,7 +898,7 @@ html:root body .import-section-title {
 
 :root :is(
   .session-title, .session-objectives, .session-intentions,
-  .activity-description, .activity-instructions, .session-notes-input,
+  .activity-title, .activity-description, .activity-instructions, .session-notes-input,
   .panel-input, .panel-select, .panel-textarea,
   .account-form input:not([type="checkbox"]):not([type="radio"]), .account-form select
 ):focus {
@@ -1473,6 +1474,11 @@ html:root body .import-section-title {
 
 :root .session-title {
   font-size: 0.9375rem;
+}
+
+:root .activity-title {
+  font-size: 0.90625rem;
+  font-weight: 600;
 }
 
 :root .activity-field-label {

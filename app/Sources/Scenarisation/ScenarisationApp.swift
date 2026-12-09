@@ -63,7 +63,7 @@ struct ScenarisationApp: App {
             .windowResizability(.contentMinSize)
             .restorationBehavior(.disabled)
         Window("Mon compte et mes scénarios", id: "site-account") { SiteAccountView() }
-            .defaultSize(width: 780, height: 640)
+            .defaultSize(width: 980, height: 660)
             .restorationBehavior(.disabled)
         Settings { AISettingsView() }
     }

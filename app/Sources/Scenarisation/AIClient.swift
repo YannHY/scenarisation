@@ -9,14 +9,14 @@ enum AIProvider: String, CaseIterable, Identifiable {
         case .ollama: "Ollama"
         case .lmstudio: "LM Studio"
         case .chatgpt: "ChatGPT"
-        case .claude: "Claude (via Claude Code)"
+        case .claude: L10n.tr("Claude (via Claude Code)")
         case .antigravity: "Gemini / Antigravity"
         case .grok: "Grok"
         case .openai: "OpenAI"
         case .mistral: "Mistral"
-        case .anthropic: "Claude (clé API)"
-        case .gemini: "Gemini (clé API)"
-        case .compatible: "Autre service compatible"
+        case .anthropic: L10n.tr("Claude (clé API)")
+        case .gemini: L10n.tr("Gemini (clé API)")
+        case .compatible: L10n.tr("Autre service compatible")
         }
     }
     var isLocal: Bool { self == .ollama || self == .lmstudio }
@@ -66,16 +66,16 @@ enum AIEffort: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .low: "Réduit (plus rapide)"
-        case .medium: "Moyen"
-        case .high: "Élevé (plus lent)"
+        case .low: L10n.tr("Réduit (plus rapide)")
+        case .medium: L10n.tr("Moyen")
+        case .high: L10n.tr("Élevé (plus lent)")
         }
     }
     var shortLabel: String {
         switch self {
-        case .low: "réduit"
-        case .medium: "moyen"
-        case .high: "élevé"
+        case .low: L10n.tr("réduit")
+        case .medium: L10n.tr("moyen")
+        case .high: L10n.tr("élevé")
         }
     }
     /// Une réflexion plus longue retarde la réponse : les délais d’attente s’allongent d’autant.
@@ -108,28 +108,28 @@ struct AIConfiguration: Equatable, Sendable {
 
     func baseURL() throws -> URL {
         if service.isAccountConnection && endpoint != service.defaultEndpoint {
-            throw ScenarioError.invalid("L’adresse d’une connexion par compte ne peut pas être personnalisée.")
+            throw ScenarioError.invalid(L10n.tr("L’adresse d’une connexion par compte ne peut pas être personnalisée."))
         }
         guard let base = URL(string: endpoint.trimmingCharacters(in: .whitespacesAndNewlines)),
               let host = base.host, base.user == nil, base.password == nil, base.query == nil, base.fragment == nil,
               base.scheme == "https" || (base.scheme == "http" && ["localhost", "127.0.0.1", "::1", "[::1]"].contains(host)) else {
-            throw ScenarioError.invalid("Utilisez une adresse HTTPS, ou HTTP pour un serveur sur \(Platform.thisDevice).")
+            throw ScenarioError.invalid(L10n.fmt("Utilisez une adresse HTTPS, ou HTTP pour un serveur sur %@.", Platform.thisDevice))
         }
         return base
     }
 
     func modelsURL() throws -> URL {
-        guard !service.usesACP else { throw ScenarioError.invalid("Les modèles sont fournis par \(service.cliName).") }
-        guard service != .claude else { throw ScenarioError.invalid("La connexion Claude est gérée par Claude Code.") }
+        guard !service.usesACP else { throw ScenarioError.invalid(L10n.fmt("Les modèles sont fournis par %@.", service.cliName)) }
+        guard service != .claude else { throw ScenarioError.invalid(L10n.tr("La connexion Claude est gérée par Claude Code.")) }
         return try baseURL().appendingPathComponent(usesOllama ? "api/tags" : "models")
     }
 
     func requestURL() throws -> URL {
-        guard !service.usesACP else { throw ScenarioError.invalid("Les demandes passent par \(service.cliName).") }
-        guard service != .claude else { throw ScenarioError.invalid("Les demandes Claude passent par Claude Code.") }
+        guard !service.usesACP else { throw ScenarioError.invalid(L10n.fmt("Les demandes passent par %@.", service.cliName)) }
+        guard service != .claude else { throw ScenarioError.invalid(L10n.tr("Les demandes Claude passent par Claude Code.")) }
         let base = try baseURL()
         guard !model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ScenarioError.invalid("Choisissez un modèle dans les réglages de l’assistant.")
+            throw ScenarioError.invalid(L10n.tr("Choisissez un modèle dans les réglages de l’assistant."))
         }
         return base.appendingPathComponent(usesOllama ? "api/chat" : service == .chatgpt ? "responses" : "chat/completions")
     }
@@ -145,7 +145,7 @@ enum CredentialStore {
         let status = SecItemCopyMatching(query as CFDictionary, &result)
         if status == errSecItemNotFound { return "" }
         guard status == errSecSuccess, let data = result as? Data, let value = String(data: data, encoding: .utf8) else {
-            throw ScenarioError.invalid("Lecture du Trousseau impossible (\(status)).")
+            throw ScenarioError.invalid(L10n.fmt("Lecture du Trousseau impossible (%lld).", Int(status)))
         }
         return value
     }
@@ -155,7 +155,7 @@ enum CredentialStore {
         if value.isEmpty {
             let status = SecItemDelete(query as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound else {
-                throw ScenarioError.invalid("Suppression de la clé impossible (\(status)).")
+                throw ScenarioError.invalid(L10n.fmt("Suppression de la clé impossible (%lld).", Int(status)))
             }
             return
         }
@@ -167,7 +167,7 @@ enum CredentialStore {
             attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
             status = SecItemAdd(attributes as CFDictionary, nil)
         }
-        guard status == errSecSuccess else { throw ScenarioError.invalid("Enregistrement dans le Trousseau impossible (\(status)).") }
+        guard status == errSecSuccess else { throw ScenarioError.invalid(L10n.fmt("Enregistrement dans le Trousseau impossible (%lld).", Int(status))) }
     }
 }
 
@@ -189,7 +189,7 @@ struct AIClient {
             return try await ChatGPTAPI.models(token: key, sessionConfiguration: sessionConfiguration)
         }
         guard configuration.service != .claude else {
-            throw ScenarioError.invalid("Connectez votre compte avec Claude Code dans les réglages.")
+            throw ScenarioError.invalid(L10n.tr("Connectez votre compte avec Claude Code dans les réglages."))
         }
         var request = URLRequest(url: try configuration.modelsURL())
         request.timeoutInterval = 15
@@ -203,7 +203,7 @@ struct AIClient {
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         let root = try await perform(request, configuration: configuration, sessionConfiguration: sessionConfiguration)
         guard let entries = root[configuration.usesOllama ? "models" : "data"] as? [[String: Any]] else {
-            throw ScenarioError.invalid("Le service n’a pas renvoyé de liste de modèles. Vous pouvez saisir un modèle dans les options avancées.")
+            throw ScenarioError.invalid(L10n.tr("Le service n’a pas renvoyé de liste de modèles. Vous pouvez saisir un modèle dans les options avancées."))
         }
         var seen = Set<String>()
         var models: [AIModel] = []
@@ -251,7 +251,7 @@ struct AIClient {
             return
         }
         if configuration.service == .claude {
-            guard try await ClaudeCodeClient.account() != nil else { throw ScenarioError.invalid("Connectez votre compte Claude.") }
+            guard try await ClaudeCodeClient.account() != nil else { throw ScenarioError.invalid(L10n.tr("Connectez votre compte Claude.")) }
             return
         }
         var request = URLRequest(url: try configuration.requestURL())
@@ -260,14 +260,14 @@ struct AIClient {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         var body: [String: Any] = ["model": configuration.model, "stream": false,
-            "messages": [["role": "user", "content": "Réponds uniquement par OK."]]]
+            "messages": [["role": "user", "content": L10n.isEnglish ? "Reply only with OK." : "Réponds uniquement par OK."]]]
         if configuration.usesOllama { body["think"] = false }
         if configuration.service == .anthropic { body["max_tokens"] = 16 }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let root = try await perform(request, configuration: configuration, sessionConfiguration: sessionConfiguration)
         guard let content = content(root, configuration: configuration),
               !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ScenarioError.invalid("Le modèle n’a pas répondu. Vérifiez son nom ou choisissez un autre modèle.")
+            throw ScenarioError.invalid(L10n.tr("Le modèle n’a pas répondu. Vérifiez son nom ou choisissez un autre modèle."))
         }
     }
 
@@ -315,7 +315,7 @@ struct AIClient {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let root = try await perform(request, configuration: configuration, sessionConfiguration: sessionConfiguration)
         guard let text = content(root, configuration: configuration) else {
-            throw ScenarioError.invalid("Le modèle n’a pas renvoyé de réponse.")
+            throw ScenarioError.invalid(L10n.tr("Le modèle n’a pas renvoyé de réponse."))
         }
         return text
     }
@@ -325,7 +325,7 @@ struct AIClient {
         if text.hasPrefix("```") {
             var lines = text.components(separatedBy: "\n")
             guard lines.count >= 3, lines.last?.trimmingCharacters(in: .whitespaces) == "```" else {
-                throw ScenarioError.invalid("Le JSON généré est incomplet.")
+                throw ScenarioError.invalid(L10n.tr("Le JSON généré est incomplet."))
             }
             lines.removeFirst(); lines.removeLast()
             text = lines.joined(separator: "\n")
@@ -347,7 +347,7 @@ struct AIClient {
         sessionConfiguration.timeoutIntervalForResource = 1800
         let session = URLSession(configuration: sessionConfiguration, delegate: NoRedirect(), delegateQueue: nil)
         defer { session.invalidateAndCancel() }
-        let incomplete = ScenarioError.invalid("La réponse du modèle est incomplète. Réessayez.")
+        let incomplete = ScenarioError.invalid(L10n.tr("La réponse du modèle est incomplète. Réessayez."))
         do {
             let (bytes, response) = try await session.bytes(for: request)
             try check(response)
@@ -358,7 +358,7 @@ struct AIClient {
                 var data = Data()
                 for try await byte in bytes {
                     data.append(byte)
-                    guard data.count <= 20_000_000 else { throw ScenarioError.invalid("La réponse IA est trop volumineuse ou invalide.") }
+                    guard data.count <= 20_000_000 else { throw ScenarioError.invalid(L10n.tr("La réponse IA est trop volumineuse ou invalide.")) }
                 }
                 guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                       let text = content(root, configuration: configuration) else { throw incomplete }
@@ -380,7 +380,7 @@ struct AIClient {
                 guard let root = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) as? [String: Any] else { continue }
                 // Do not display the raw error: it may quote the document.
                 guard root["error"] == nil else {
-                    throw ScenarioError.invalid("\(configuration.service.label) n’a pas pu terminer la réponse. Réessayez ou choisissez un autre modèle.")
+                    throw ScenarioError.invalid(L10n.fmt("%@ n’a pas pu terminer la réponse. Réessayez ou choisissez un autre modèle.", configuration.service.label))
                 }
                 // Reasoning travels in separate fields, which are ignored.
                 let choice = (root["choices"] as? [[String: Any]])?.first
@@ -389,14 +389,14 @@ struct AIClient {
                 // Constrained JSON output can degenerate into endless whitespace.
                 let trailing = fragment.reversed().prefix { $0.isWhitespace }.count
                 blank = trailing == fragment.count ? blank + trailing : trailing
-                guard blank <= 400 else { throw ScenarioError.invalid("Le modèle s’est emballé sans terminer sa réponse. Réessayez ou choisissez un autre modèle.") }
-                guard text.utf8.count <= 20_000_000 else { throw ScenarioError.invalid("La réponse IA est trop volumineuse ou invalide.") }
+                guard blank <= 400 else { throw ScenarioError.invalid(L10n.tr("Le modèle s’est emballé sans terminer sa réponse. Réessayez ou choisissez un autre modèle.")) }
+                guard text.utf8.count <= 20_000_000 else { throw ScenarioError.invalid(L10n.tr("La réponse IA est trop volumineuse ou invalide.")) }
                 let reason = configuration.usesOllama
                     ? (root["done"] as? Bool == true ? root["done_reason"] as? String ?? "stop" : nil)
                     : choice?["finish_reason"] as? String
                 guard let reason else { continue }
                 guard reason != "length" else {
-                    throw ScenarioError.invalid("La réponse dépasse la capacité du modèle. Demandez une modification plus courte ou choisissez un autre modèle.")
+                    throw ScenarioError.invalid(L10n.tr("La réponse dépasse la capacité du modèle. Demandez une modification plus courte ou choisissez un autre modèle."))
                 }
                 return answer(text)
             }
@@ -415,14 +415,14 @@ struct AIClient {
         switch error.code {
         case .cannotConnectToHost, .cannotFindHost, .networkConnectionLost:
             let hint = configuration.isOnThisMac
-                ? "Ouvrez \(configuration.service.label) et démarrez son serveur, puis réessayez."
-                : "Vérifiez votre connexion et l’adresse du service."
-            return ScenarioError.invalid("Impossible de joindre le service. \(hint)")
+                ? L10n.fmt("Ouvrez %@ et démarrez son serveur, puis réessayez.", configuration.service.label)
+                : L10n.tr("Vérifiez votre connexion et l’adresse du service.")
+            return ScenarioError.invalid(L10n.fmt("Impossible de joindre le service. %@", hint))
         case .timedOut:
             return ScenarioError.invalid(configuration.isOnThisMac
-                ? "Le modèle local met trop de temps à répondre. Raccourcissez la demande ou choisissez un modèle plus léger."
-                : "Le service met trop de temps à répondre. Réessayez dans un instant.")
-        case .notConnectedToInternet: return ScenarioError.invalid("Votre \(Platform.deviceName) n’est pas connecté à Internet.")
+                ? L10n.tr("Le modèle local met trop de temps à répondre. Raccourcissez la demande ou choisissez un modèle plus léger.")
+                : L10n.tr("Le service met trop de temps à répondre. Réessayez dans un instant."))
+        case .notConnectedToInternet: return ScenarioError.invalid(L10n.fmt("Votre %@ n’est pas connecté à Internet.", Platform.deviceName))
         default: return error
         }
     }
@@ -440,22 +440,22 @@ struct AIClient {
         try check(response)
         guard data.count <= 20_000_000,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-            throw ScenarioError.invalid("La réponse IA est trop volumineuse ou invalide.")
+            throw ScenarioError.invalid(L10n.tr("La réponse IA est trop volumineuse ou invalide."))
         }
         return root
     }
 
     private static func check(_ response: URLResponse) throws {
-        guard let response = response as? HTTPURLResponse else { throw ScenarioError.invalid("Réponse réseau invalide.") }
+        guard let response = response as? HTTPURLResponse else { throw ScenarioError.invalid(L10n.tr("Réponse réseau invalide.")) }
         guard (200..<300).contains(response.statusCode) else {
             // Do not display raw responses: some gateways echo credentials or document contents.
             let hint: String
             switch response.statusCode {
-            case 401, 403: hint = "Vérifiez votre clé API et les autorisations du modèle."
-            case 404: hint = "Vérifiez l’adresse ou le modèle. Si la liste est indisponible, saisissez le modèle dans les options avancées."
-            case 429: hint = "Quota ou limite de requêtes atteint. Réessayez plus tard."
-            case 300..<400: hint = "Redirection refusée. Indiquez directement l’adresse finale."
-            default: hint = "Le serveur IA n’a pas pu traiter la demande."
+            case 401, 403: hint = L10n.tr("Vérifiez votre clé API et les autorisations du modèle.")
+            case 404: hint = L10n.tr("Vérifiez l’adresse ou le modèle. Si la liste est indisponible, saisissez le modèle dans les options avancées.")
+            case 429: hint = L10n.tr("Quota ou limite de requêtes atteint. Réessayez plus tard.")
+            case 300..<400: hint = L10n.tr("Redirection refusée. Indiquez directement l’adresse finale.")
+            default: hint = L10n.tr("Le serveur IA n’a pas pu traiter la demande.")
             }
             throw ScenarioError.invalid("HTTP \(response.statusCode). \(hint)")
         }

@@ -629,4 +629,51 @@ struct AssistantTests {
         #expect(document.truncated && document.text.count == AssistantDocumentReader.characterLimit)
         #expect(throws: ScenarioError.self) { try AssistantDocumentReader.document(Data("<p> </p>".utf8), name: "vide.html") }
     }
+
+    @Test func parallelDraftsShareAnIdenticalPrefixAndKeepConversationFirst() async throws {
+        let longText = String(repeating: "Contenu de cours détaillé. ", count: 200)
+        var dialoguePayloads: [String] = []
+        var draftPayloads: [String] = []
+        let reply = try await AssistantConversation.reply(scenario: .blank(),
+                                                          history: [.init(role: .user, content: longText)]) { system, user in
+            guard system == AssistantPrompt.drafting(profile: "") else {
+                dialoguePayloads.append(user)
+                return try json(plan(["Découvrir", "Pratiquer", "Produire"]))
+            }
+            draftPayloads.append(user)
+            let index = Int(try #require(try context(user)["moment_index"]?.number))
+            return try json(draft([25, 30], label: "Moment \(index)"))
+        }
+        #expect(reply.proposal?.moments.count == 3)
+        #expect(dialoguePayloads.first?.hasPrefix("{\"conversation\":") == true)
+        #expect(draftPayloads.count == 3)
+        // Chaque rédaction de moment partage exactement le même préfixe conversation + plan,
+        // avec moment_index à la fin pour préserver le cache de préfixe du fournisseur.
+        let marker = ",\"moment_index\":"
+        let prefixes = try draftPayloads.map { payload -> Substring in
+            let range = try #require(payload.range(of: marker))
+            return payload[..<range.lowerBound]
+        }
+        #expect(prefixes.allSatisfy { $0.hasPrefix("{\"conversation\":") && $0 == prefixes[0] })
+    }
+
+    @Test func longMessagesCollapseCleanlyAndDraftTracksRevisionOnlyOnExternalEdits() {
+        let short = ChatEntry(role: "Vous", text: "Une séance de 55 minutes")
+        #expect(!short.isLong && short.preview() == short.text)
+        let long = ChatEntry(role: "Vous", text: String(repeating: "paragraphe pédagogique ", count: 120))
+        #expect(long.isLong)
+        let preview = long.preview()
+        #expect(preview.hasSuffix("…") && preview.count <= ChatEntry.previewLimit + 1)
+
+        let draft = AssistantDraft()
+        #expect(!draft.hasText && draft.revision == 0)
+        draft.syncFromEditor("   \n ")
+        #expect(!draft.hasText && draft.revision == 0)
+        draft.syncFromEditor("Bonjour")
+        #expect(draft.hasText && draft.revision == 0)
+        draft.replace("Suggestion", focus: true)
+        #expect(draft.hasText && draft.revision == 1 && draft.focusRequest == 1 && draft.trimmedText == "Suggestion")
+        draft.replace("")
+        #expect(!draft.hasText && draft.revision == 2)
+    }
 }

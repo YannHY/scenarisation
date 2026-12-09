@@ -22,7 +22,7 @@ struct ScenarioDocument: FileDocument {
     }
     init(configuration: ReadConfiguration) throws {
         guard let data = configuration.file.regularFileContents else {
-            throw ScenarioError.invalid("Impossible de lire ce document.")
+            throw ScenarioError.invalid(L10n.tr("Impossible de lire ce document."))
         }
         let filename = configuration.file.preferredFilename ?? "scenario." + (configuration.contentType.preferredFilenameExtension ?? "json")
         try self.init(data: data, filename: filename)
@@ -37,7 +37,7 @@ struct ScenarioDocument: FileDocument {
     }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         guard configuration.contentType == .json else {
-            throw ScenarioError.invalid("Enregistrez le scénario importé au format JSON avec Fichier → Enregistrer sous.")
+            throw ScenarioError.invalid(L10n.tr("Enregistrez le scénario importé au format JSON avec Fichier → Enregistrer sous."))
         }
         return FileWrapper(regularFileWithContents: try Self.data(scenario, identity: syncIdentity,
                                                                   pendingUpload: pendingUpload && syncIdentity == nil))

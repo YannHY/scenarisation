@@ -15,16 +15,16 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .start: "Démarrer"; case .learningDesign: "Comprendre le learning design"; case .moments: "Moments et activités"
-        case .formatting: "Mise en forme Markdown"; case .latex: "Formules LaTeX"; case .types: "Types d’apprentissage"
-        case .outcomes: "Acquis et compétences"; case .analysis: "Analyse et chronologie"; case .files: "Enregistrer, importer, exporter"
-        case .sharing: "Partager avec des collègues"
-        case .assistant: "Assistant IA"; case .shortcuts: "Raccourcis clavier"; case .license: "Licence et crédits"
-        case .terms: "Conditions d’utilisation"; case .privacy: "Politique de confidentialité"
-        case .learningDesignReference: "Qu’est-ce que le learning design ?"; case .bloom: "Taxonomie de Bloom"
-        case .conversation: "Cadre conversationnel"; case .saveShare: "Sauvegarder, publier et réutiliser"
-        case .importExport: "Formats d’import et d’export"; case .markdownImport: "Importer en Markdown"
-        case .createWithAI: "Créer avec l’IA, la skill et le CLI"; case .improveWithAI: "Enrichir son scénario avec l’IA"
+        case .start: L10n.tr("Démarrer"); case .learningDesign: L10n.tr("Comprendre le learning design"); case .moments: L10n.tr("Moments et activités")
+        case .formatting: L10n.tr("Mise en forme Markdown"); case .latex: L10n.tr("Formules LaTeX"); case .types: L10n.tr("Types d’apprentissage")
+        case .outcomes: L10n.tr("Acquis et compétences"); case .analysis: L10n.tr("Analyse et chronologie"); case .files: L10n.tr("Enregistrer, importer, exporter")
+        case .sharing: L10n.tr("Partager avec des collègues")
+        case .assistant: L10n.tr("Assistant IA"); case .shortcuts: L10n.tr("Raccourcis clavier"); case .license: L10n.tr("Licence et crédits")
+        case .terms: L10n.tr("Conditions d’utilisation"); case .privacy: L10n.tr("Politique de confidentialité")
+        case .learningDesignReference: L10n.tr("Qu’est-ce que le learning design ?"); case .bloom: L10n.tr("Taxonomie de Bloom")
+        case .conversation: L10n.tr("Cadre conversationnel"); case .saveShare: L10n.tr("Sauvegarder, publier et réutiliser")
+        case .importExport: L10n.tr("Formats d’import et d’export"); case .markdownImport: L10n.tr("Importer en Markdown")
+        case .createWithAI: L10n.tr("Créer avec l’IA, la skill et le CLI"); case .improveWithAI: L10n.tr("Enrichir son scénario avec l’IA")
         }
     }
     /// Pages juridiques du site, affichées comme des documents séparés de l’aide.
@@ -88,15 +88,17 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable {
     }
     private static var pages: [String: String] = [:]
     static func page(_ name: String) -> String {
-        if let cached = pages[name] { return cached }
-        let text = resource(name + ".html")
-        guard !text.isEmpty else { return "<p>Cette page est introuvable dans l’application.</p>" }
-        pages[name] = text
+        let key = "\(L10n.language):\(name)"
+        if let cached = pages[key] { return cached }
+        let localized = L10n.isEnglish ? resource(name + ".en.html") : ""
+        let text = localized.isEmpty ? resource(name + ".html") : localized
+        guard !text.isEmpty else { return "<p>\(L10n.tr("Cette page est introuvable dans l’application."))</p>" }
+        pages[key] = text
         return text
     }
-    static let html = page("help")
-    static let terms = page(HelpTopic.terms.rawValue)
-    static let privacy = page(HelpTopic.privacy.rawValue)
+    static var html: String { page("help") }
+    static var terms: String { page(HelpTopic.terms.rawValue) }
+    static var privacy: String { page(HelpTopic.privacy.rawValue) }
 
     static let style = resource("help-site.css") + resource("help.css") + resource("help-icons.css")
     static let script = resource("help.js")
@@ -180,22 +182,22 @@ struct LicenseWindow: View {
                     BrandMark().frame(width: 46, height: 46)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Scénarisation pour \(Platform.deviceName)").font(.title.bold())
-                        Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "de développement")")
+                        Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L10n.tr("de développement"))")
                             .foregroundStyle(.secondary)
                     }
                 }
-                block("Crédits") {
+                block(L10n.tr("Crédits")) {
                     Text("Inspiré de l’[UCL Learning Designer](https://www.ucl.ac.uk/learning-designer/) (UCL Knowledge Lab, UCL Institute of Education, 2013–2026). Conçu et développé par Yann Houry et François Jourde (2026), à partir du [travail de François Jourde](https://github.com/jourde/learning-designer-revised).")
                     Text("Code source du site : [github.com/YannHY/scenarisation](https://github.com/YannHY/scenarisation)")
                 }
-                block("Licence : CC BY-SA 4.0") {
+                block(L10n.tr("Licence : CC BY-SA 4.0")) {
                     Text("Sauf mention contraire, le code, les textes d’aide, les modèles génériques et les autres contenus pédagogiques originaux sont proposés sous licence [Creative Commons Attribution – Partage dans les mêmes conditions 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/deed.fr). Vous pouvez les copier, les partager et les adapter, y compris à des fins commerciales, à condition :")
                     VStack(alignment: .leading, spacing: 4) {
-                        ForEach(["de créditer Yann Houry et François Jourde – Scénarisation ;",
-                                 "d’ajouter, dans la mesure du possible, un lien vers la ressource d’origine ;",
-                                 "de mentionner la licence CC BY-SA 4.0 et d’ajouter un lien vers celle-ci ;",
-                                 "d’indiquer clairement les modifications effectuées ;",
-                                 "de diffuser toute adaptation sous la même licence."], id: \.self) { item in
+                        ForEach([L10n.tr("de créditer Yann Houry et François Jourde – Scénarisation ;"),
+                                 L10n.tr("d’ajouter, dans la mesure du possible, un lien vers la ressource d’origine ;"),
+                                 L10n.tr("de mentionner la licence CC BY-SA 4.0 et d’ajouter un lien vers celle-ci ;"),
+                                 L10n.tr("d’indiquer clairement les modifications effectuées ;"),
+                                 L10n.tr("de diffuser toute adaptation sous la même licence.")], id: \.self) { item in
                             Label { Text(item) } icon: { Image(systemName: "checkmark.circle").foregroundStyle(.tint) }
                         }
                     }
@@ -208,20 +210,20 @@ struct LicenseWindow: View {
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
                         }
                     } else {
-                        Link("Lire le texte intégral de la licence", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/legalcode.fr")!)
+                        Link("Lire le texte intégral de la licence", destination: URL(string: L10n.isEnglish ? "https://creativecommons.org/licenses/by-sa/4.0/legalcode.en" : "https://creativecommons.org/licenses/by-sa/4.0/legalcode.fr")!)
                     }
                 }
-                block("Conditions et confidentialité") {
+                block(L10n.tr("Conditions et confidentialité")) {
                     Text("Les conditions d’utilisation et la politique de confidentialité du site sont intégrées à l’aide. L’app \(Platform.deviceName) fonctionne sans compte ni serveur : vos scénarios restent dans vos fichiers, et seul l’assistant IA transmet le scénario, au service que vous choisissez.")
                     HStack(spacing: 10) {
                         Button("Conditions d’utilisation") { HelpCenter.shared.show(.terms, openWindow) }
                         Button("Politique de confidentialité") { HelpCenter.shared.show(.privacy, openWindow) }
                     }
                 }
-                block("Vos scénarios") {
+                block(L10n.tr("Vos scénarios")) {
                     Text("Les scénarios que vous créez restent sous votre responsabilité et sous la licence de votre choix ; Scénarisation ne revendique aucun droit sur ces productions. Avant de diffuser un scénario, vérifiez que vous possédez les droits nécessaires sur tout son contenu et qu’il ne contient aucune donnée personnelle ou relative à un élève.")
                 }
-                block("Composants et contenus tiers") {
+                block(L10n.tr("Composants et contenus tiers")) {
                     Text("Ces éléments conservent leurs propres licences, qui ne sont pas modifiées par la licence CC BY-SA.")
                     VStack(alignment: .leading, spacing: 6) {
                         Text("• **KaTeX 0.16** — composition des formules, © Khan Academy et contributeurs, licence MIT.")
@@ -290,10 +292,10 @@ struct HelpCommands: Commands {
             if let link, let url = URL(string: link) { attributes[.link] = url }
             credits.append(NSAttributedString(string: text, attributes: attributes))
         }
-        add("Outil de scénarisation pédagogique.\nInspiré de l’"); add("UCL Learning Designer", link: "https://www.ucl.ac.uk/learning-designer/")
-        add(".\nConçu et développé par Yann Houry et François Jourde (2026).\nLicence "); add("CC BY-SA 4.0", link: "https://creativecommons.org/licenses/by-sa/4.0/deed.fr")
-        add(" · "); add("Code source", link: "https://github.com/YannHY/scenarisation")
-        add("\nFormules composées avec KaTeX (MIT).")
+        add(L10n.tr("Outil de scénarisation pédagogique.\nInspiré de l’")); add("UCL Learning Designer", link: "https://www.ucl.ac.uk/learning-designer/")
+        add(L10n.tr(".\nConçu et développé par Yann Houry et François Jourde (2026).\nLicence ")); add("CC BY-SA 4.0", link: L10n.isEnglish ? "https://creativecommons.org/licenses/by-sa/4.0/deed.en" : "https://creativecommons.org/licenses/by-sa/4.0/deed.fr")
+        add(" · "); add(L10n.tr("Code source"), link: "https://github.com/YannHY/scenarisation")
+        add(L10n.tr("\nFormules composées avec KaTeX (MIT)."))
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits, .applicationName: "Scénarisation"])
         NSApp.activate()
     }

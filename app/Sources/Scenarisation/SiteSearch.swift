@@ -11,14 +11,14 @@ enum SiteSearchCategory: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .all: "Tout"
-        case .help: "Aide"
-        case .models: "Modèles"
-        case .scenarios: "Scénarios partagés"
-        case .competencies: "Compétences"
-        case .prompts: "Prompts"
-        case .references: "Références"
-        case .other: "Autres pages"
+        case .all: L10n.tr("Tout")
+        case .help: L10n.tr("Aide")
+        case .models: L10n.tr("Modèles")
+        case .scenarios: L10n.tr("Scénarios partagés")
+        case .competencies: L10n.tr("Compétences")
+        case .prompts: L10n.tr("Prompts")
+        case .references: L10n.tr("Références")
+        case .other: L10n.tr("Autres pages")
         }
     }
     /// Pages du site rattachées à la catégorie.
@@ -81,13 +81,14 @@ struct SiteSearchResult: Identifiable, Equatable, Sendable {
 enum SiteSearch {
     static let site = URL(string: "https://scenarisation.eu/")!
     static let pageSize = 12
-    static let categoryLabels: [String: String] = [
-        "view.php": "Scénarios partagés", "share.php": "Scénarios partagés", "index.php": "Accueil",
-        "about.php": "À propos", "news.php": "Nouveautés", "bloom.php": "Taxonomie de Bloom",
-        "cadre-conversationnel.php": "Cadre conversationnel", "competencies.php": "Compétences", "help.php": "Aide",
-        "learning-design.php": "Learning design", "conditions-utilisation.php": "Conditions et licences",
-        "mentions-legales.php": "Informations légales", "models.php": "Modèles",
-        "politique-confidentialite.php": "Confidentialité", "prompts.php": "Prompts"]
+    static var categoryLabels: [String: String] {
+        ["view.php": L10n.tr("Scénarios partagés"), "share.php": L10n.tr("Scénarios partagés"), "index.php": L10n.tr("Accueil"),
+         "about.php": L10n.tr("À propos"), "news.php": L10n.tr("Nouveautés"), "bloom.php": L10n.tr("Taxonomie de Bloom"),
+         "cadre-conversationnel.php": L10n.tr("Cadre conversationnel"), "competencies.php": L10n.tr("Compétences"), "help.php": L10n.tr("Aide"),
+         "learning-design.php": L10n.tr("Learning design"), "conditions-utilisation.php": L10n.tr("Conditions et licences"),
+         "mentions-legales.php": L10n.tr("Informations légales"), "models.php": L10n.tr("Modèles"),
+         "politique-confidentialite.php": L10n.tr("Confidentialité"), "prompts.php": L10n.tr("Prompts")]
+    }
 
     static func filename(_ url: String) -> String {
         URL(string: url, relativeTo: site)?.absoluteURL.path.split(separator: "/").last.map(String.init) ?? "index.php"
@@ -139,14 +140,14 @@ enum SiteSearch {
         guard let url = resolve(destination, highlight: query) else { return nil }
         let title = anchored && section?.title.isEmpty == false ? section!.title : page.title
         return SiteSearchResult(category: page.label ?? categoryLabel(page.url),
-                                title: title.isEmpty ? "Page sans titre" : title,
+                                title: title.isEmpty ? L10n.tr("Page sans titre") : title,
                                 excerpt: section?.excerpt ?? page.excerpt, url: url)
     }
 
     static func result(_ item: PublicScenarioSearch.Item, query: String) -> SiteSearchResult? {
         guard let url = resolve(item.url, highlight: query) else { return nil }
         let title = item.meta?.title ?? ""
-        return SiteSearchResult(category: categoryLabel(item.url), title: title.isEmpty ? "Page sans titre" : title,
+        return SiteSearchResult(category: categoryLabel(item.url), title: title.isEmpty ? L10n.tr("Page sans titre") : title,
                                 excerpt: item.excerpt ?? "", url: url)
     }
 
@@ -244,7 +245,7 @@ final class SiteSearchEngine: NSObject, WKNavigationDelegate, SiteSearching {
 
     enum Failure: LocalizedError {
         case unavailable
-        var errorDescription: String? { "La recherche du site est indisponible pour le moment." }
+        var errorDescription: String? { L10n.tr("La recherche du site est indisponible pour le moment.") }
     }
 
     private var webView: WKWebView?
@@ -283,7 +284,7 @@ final class SiteSearchEngine: NSObject, WKNavigationDelegate, SiteSearching {
         guard let webView else { throw Failure.unavailable }
         let script = """
         if (!window.__siteSearch) {
-          window.__siteSearch = import(new URL("pagefind/fr/pagefind.js", document.baseURI).href).then(async (pagefind) => {
+          window.__siteSearch = import(new URL("pagefind/\(L10n.language)/pagefind.js", document.baseURI).href).then(async (pagefind) => {
             await pagefind.options({ excerptLength: 24 });
             await pagefind.init();
             return pagefind;
@@ -320,7 +321,7 @@ final class SiteSearchEngine: NSObject, WKNavigationDelegate, SiteSearching {
             let view = WKWebView(frame: .zero, configuration: configuration)
             view.navigationDelegate = self
             webView = view
-            view.loadHTMLString("<!doctype html><html lang=\"fr\"><head><meta charset=\"utf-8\"></head><body></body></html>",
+            view.loadHTMLString("<!doctype html><html lang=\"\(L10n.language)\"><head><meta charset=\"utf-8\"></head><body></body></html>",
                                 baseURL: SiteSearch.site)
         }
         try await withCheckedThrowingContinuation { loading.append($0) }
@@ -382,12 +383,13 @@ final class SiteSearchModel: ObservableObject {
 
     var statusText: String {
         switch status {
-        case .invitation: return "Saisissez au moins deux caractères pour lancer la recherche."
-        case .searching: return "Recherche en cours…"
+        case .invitation: return L10n.tr("Saisissez au moins deux caractères pour lancer la recherche.")
+        case .searching: return L10n.tr("Recherche en cours…")
         case let .done(count, partial):
-            let partialNote = "Une partie de la recherche est indisponible ; les résultats disponibles sont affichés."
-            if count == 0 { return partial ? partialNote : "Aucun résultat pour « \(trimmedQuery) »." }
-            let summary = (hasMorePages ? "Au moins " : "") + (count == 1 ? "1 résultat" : "\(count.formatted()) résultats")
+            let partialNote = L10n.tr("Une partie de la recherche est indisponible ; les résultats disponibles sont affichés.")
+            if count == 0 { return partial ? partialNote : L10n.fmt("Aucun résultat pour « %@ ».", trimmedQuery) }
+            let countText = count == 1 ? L10n.tr("1 résultat") : L10n.fmt("%@ résultats", count.formatted())
+            let summary = hasMorePages ? L10n.fmt("Au moins %@", countText) : countText
             return partial ? summary + " — " + partialNote : summary
         }
     }

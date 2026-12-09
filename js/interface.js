@@ -721,6 +721,9 @@ function applyLocalizedUI() {
   document.querySelectorAll(".session-intentions").forEach((input) => {
     input.placeholder = t("sessionIntentionsPlaceholder");
   });
+  document.querySelectorAll(".activity-title").forEach((input) => {
+    input.placeholder = t("activityTitlePlaceholder");
+  });
   document.querySelectorAll(".activity-duration-sr-label").forEach((label) => {
     label.textContent = t("durationMinutesSr");
   });
@@ -797,6 +800,7 @@ function hydrateState(parsed, fallback = defaultState()) {
             const normalized = {
               ...withoutKeys(activity, []),
               id: activity?.id || nextId(),
+              title: toPlainTextareaValue(activity?.title),
               type: activity?.type || "undefined",
               duration: Math.max(1, Number(activity?.duration) || 1),
               groupMode: activity?.groupMode,
@@ -1753,6 +1757,7 @@ function openChoiceMenu(trigger, options, currentValue, onSelect) {
 }
 
 function normalizeActivity(activity) {
+  activity.title = toPlainTextareaValue(activity.title);
   activity.description = toPlainTextareaValue(activity.description);
   activity.instructions = toPlainTextareaValue(activity.instructions);
   activity.aias = normalizeAiasState(activity.aias ?? activity.aiasLevel);
@@ -1871,6 +1876,7 @@ function normalizeAiasState(value) {
 function createActivity() {
   return {
     id: nextId(),
+    title: "",
     type: "undefined",
     duration: 10,
     groupMode: "whole",
@@ -2277,7 +2283,10 @@ function renderPartitionView() {
           block.appendChild(durationLabel);
 
           // Optional: Add hover tooltip with activity details
-          block.title = `${labelForType(activity.type)} - ${activity.duration}m`;
+          const actTitle = String(activity.title || "").trim();
+          block.title = actTitle
+            ? `${actTitle} · ${labelForType(activity.type)} — ${activity.duration}m`
+            : `${labelForType(activity.type)} - ${activity.duration}m`;
 
           track.appendChild(block);
         }
@@ -2958,7 +2967,9 @@ function renderModelPreview(payload) {
       const activityHeader = document.createElement("header");
       activityHeader.className = "import-model-preview-activity-header";
       const activityName = document.createElement("strong");
-      activityName.textContent = t("importModelPreviewActivity").replace("{number}", String(activityIndex + 1));
+      const previewActivityTitle = String(activity.title || "").trim();
+      const baseActivityLabel = t("importModelPreviewActivity").replace("{number}", String(activityIndex + 1));
+      activityName.textContent = previewActivityTitle ? `${baseActivityLabel} — ${previewActivityTitle}` : baseActivityLabel;
       const activityMeta = document.createElement("span");
       activityMeta.className = "import-model-preview-activity-meta";
       const typeLabel = document.createElement("span");
@@ -3447,13 +3458,13 @@ function toPlainTextareaValue(value) {
   return String(value);
 }
 
-function buildGridSessionRow(session, sIdx) {
+function buildGridSessionRow(session, sIdx, colCount = 13) {
   const tr = document.createElement("tr");
   tr.className = "grid-session-row";
   tr.dataset.sessionId = session.id;
 
   const td = document.createElement("td");
-  td.setAttribute("colspan", "12");
+  td.setAttribute("colspan", String(colCount));
 
   const totalDur = session.activities.reduce((s, a) => s + (Number(a.duration) || 0), 0);
 
@@ -3499,7 +3510,7 @@ function updateGridSessionTotal(session) {
   if (total) total.textContent = `— ${totalSessionMinutes(session)} min`;
 }
 
-function buildGridActivityRow(session, act, aIdx) {
+function buildGridActivityRow(session, act, aIdx, hideDetails = false) {
   normalizeActivity(act);
   const tr = document.createElement("tr");
   tr.className = "grid-activity-row";
@@ -3513,7 +3524,23 @@ function buildGridActivityRow(session, act, aIdx) {
   numTd.style.borderLeftColor = colorForType(act.type);
   tr.appendChild(numTd);
 
-  // Col 2 — Type
+  // Col 2 — Title
+  const titleTd = mkTd();
+  const titleInput = document.createElement("textarea");
+  titleInput.className = "grid-desc-input grid-title-input";
+  titleInput.rows = 1;
+  titleInput.value = toPlainTextareaValue(act.title);
+  titleInput.placeholder = t("activityTitlePlaceholder");
+  titleInput.setAttribute("aria-label", `${t("activityTitleLabel")} ${aIdx + 1}`);
+  titleInput.addEventListener("input", (e) => {
+    act.title = e.target.value;
+    saveState();
+    schedulePartitionRender();
+  });
+  titleTd.appendChild(titleInput);
+  tr.appendChild(titleTd);
+
+  // Col 3 — Type
   const typeTd = mkTd();
   const typeCell = document.createElement("div");
   typeCell.className = "grid-type-cell";
@@ -3615,33 +3642,35 @@ function buildGridActivityRow(session, act, aIdx) {
   aiasTd.appendChild(aiasSelect);
   tr.appendChild(aiasTd);
 
-  // Col 10 — Description
-  const descTd = mkTd();
-  const descInput = document.createElement("textarea");
-  descInput.className = "grid-desc-input";
-  descInput.rows = 1;
-  descInput.value = toPlainTextareaValue(act.description);
-  descInput.placeholder = t("activityDescriptionPlaceholder") || "—";
-  descInput.addEventListener("input", (e) => {
-    act.description = e.target.value;
-    saveState();
-  });
-  descTd.appendChild(descInput);
-  tr.appendChild(descTd);
+  if (!hideDetails) {
+    // Col 11 — Description
+    const descTd = mkTd();
+    const descInput = document.createElement("textarea");
+    descInput.className = "grid-desc-input";
+    descInput.rows = 1;
+    descInput.value = toPlainTextareaValue(act.description);
+    descInput.placeholder = t("activityDescriptionPlaceholder") || "—";
+    descInput.addEventListener("input", (e) => {
+      act.description = e.target.value;
+      saveState();
+    });
+    descTd.appendChild(descInput);
+    tr.appendChild(descTd);
 
-  // Col 11 — Instructions
-  const instructionsTd = mkTd();
-  const instructionsInput = document.createElement("textarea");
-  instructionsInput.className = "grid-desc-input";
-  instructionsInput.rows = 1;
-  instructionsInput.value = toPlainTextareaValue(act.instructions);
-  instructionsInput.placeholder = t("activityInstructionsPlaceholder") || "—";
-  instructionsInput.addEventListener("input", (event) => {
-    act.instructions = event.target.value;
-    saveState();
-  });
-  instructionsTd.appendChild(instructionsInput);
-  tr.appendChild(instructionsTd);
+    // Col 12 — Instructions
+    const instructionsTd = mkTd();
+    const instructionsInput = document.createElement("textarea");
+    instructionsInput.className = "grid-desc-input";
+    instructionsInput.rows = 1;
+    instructionsInput.value = toPlainTextareaValue(act.instructions);
+    instructionsInput.placeholder = t("activityInstructionsPlaceholder") || "—";
+    instructionsInput.addEventListener("input", (event) => {
+      act.instructions = event.target.value;
+      saveState();
+    });
+    instructionsTd.appendChild(instructionsInput);
+    tr.appendChild(instructionsTd);
+  }
 
   // Col 12 — Actions ↑ ↓ dupliquer ✕
   const actTd = mkTd();
@@ -3693,6 +3722,7 @@ function buildGridActivityRow(session, act, aIdx) {
 
 function renderGridView() {
   board.innerHTML = "";
+  const hideDetails = Boolean(state.intentionsCollapsed);
 
   const wrapper = document.createElement("div");
   wrapper.className = "grid-view-wrapper";
@@ -3703,20 +3733,25 @@ function renderGridView() {
   // Sticky header
   const thead = document.createElement("thead");
   const hRow = document.createElement("tr");
-  [
-    { cls: "grid-col-num",     label: "#" },
-    { cls: "grid-col-type",    label: t("gridColType") },
-    { cls: "grid-col-dur",     label: t("gridColDuration") },
-    { cls: "grid-col-loc",     label: t("gridColLocation") },
-    { cls: "grid-col-group",   label: t("gridColGroup") },
-    { cls: "grid-col-sync",    label: t("gridColSync") },
+  const columns = [
+    { cls: "grid-col-num",      label: "#" },
+    { cls: "grid-col-title",    label: t("gridColTitle") },
+    { cls: "grid-col-type",     label: t("gridColType") },
+    { cls: "grid-col-dur",      label: t("gridColDuration") },
+    { cls: "grid-col-loc",      label: t("gridColLocation") },
+    { cls: "grid-col-group",    label: t("gridColGroup") },
+    { cls: "grid-col-sync",     label: t("gridColSync") },
     { cls: "grid-col-teaching", label: t("gridColTeaching") },
-    { cls: "grid-col-eval",    label: t("gridColEval") },
-    { cls: "grid-col-aias",    label: t("gridColAias") },
-    { cls: "grid-col-desc",    label: t("gridColDesc") },
-    { cls: "grid-col-instructions", label: t("gridColInstructions") },
-    { cls: "grid-col-actions", label: "" },
-  ].forEach(({ cls, label }) => {
+    { cls: "grid-col-eval",     label: t("gridColEval") },
+    { cls: "grid-col-aias",     label: t("gridColAias") },
+    ...(hideDetails ? [] : [
+      { cls: "grid-col-desc",         label: t("gridColDesc") },
+      { cls: "grid-col-instructions", label: t("gridColInstructions") }
+    ]),
+    { cls: "grid-col-actions",  label: "" },
+  ];
+  const colCount = columns.length;
+  columns.forEach(({ cls, label }) => {
     const th = document.createElement("th");
     th.className = cls;
     th.textContent = label;
@@ -3728,16 +3763,16 @@ function renderGridView() {
   const tbody = document.createElement("tbody");
 
   state.sessions.forEach((session, sIdx) => {
-    tbody.appendChild(buildGridSessionRow(session, sIdx));
+    tbody.appendChild(buildGridSessionRow(session, sIdx, colCount));
     session.activities.forEach((act, aIdx) => {
-      tbody.appendChild(buildGridActivityRow(session, act, aIdx));
+      tbody.appendChild(buildGridActivityRow(session, act, aIdx, hideDetails));
     });
 
     // Add-activity row
     const addActRow = document.createElement("tr");
     addActRow.className = "grid-add-activity-row";
     const addActTd = document.createElement("td");
-    addActTd.setAttribute("colspan", "12");
+    addActTd.setAttribute("colspan", String(colCount));
     const addActBtn = document.createElement("button");
     addActBtn.className = "grid-add-activity-btn";
     addActBtn.type = "button";
@@ -3755,7 +3790,7 @@ function renderGridView() {
   const addSessRow = document.createElement("tr");
   addSessRow.className = "grid-add-session-row";
   const addSessTd = document.createElement("td");
-  addSessTd.setAttribute("colspan", "12");
+  addSessTd.setAttribute("colspan", String(colCount));
   const addSessBtn = document.createElement("button");
   addSessBtn.className = "grid-add-session-btn";
   addSessBtn.type = "button";
@@ -3795,16 +3830,16 @@ function render() {
   board.classList.toggle("intentions-collapsed", Boolean(state.intentionsCollapsed));
   const toggleIntentionsBtn = document.getElementById("toggle-intentions-btn");
   if (toggleIntentionsBtn) {
-    const intentionsVisible = !state.intentionsCollapsed;
+    const detailsVisible = !state.intentionsCollapsed;
     setButtonLabel(
       toggleIntentionsBtn,
-      intentionsVisible ? "fa-solid fa-eye" : "fa-solid fa-eye-slash",
-      t("intentions")
+      detailsVisible ? "fa-solid fa-eye" : "fa-solid fa-eye-slash",
+      t("details")
     );
-    const intentionsLabel = intentionsVisible ? t("hideIntentions") : t("showIntentions");
-    toggleIntentionsBtn.setAttribute("aria-pressed", intentionsVisible ? "true" : "false");
-    toggleIntentionsBtn.setAttribute("aria-label", intentionsLabel);
-    toggleIntentionsBtn.setAttribute("title", t("intentions"));
+    const detailsLabel = detailsVisible ? t("hideDetails") : t("showDetails");
+    toggleIntentionsBtn.setAttribute("aria-pressed", detailsVisible ? "true" : "false");
+    toggleIntentionsBtn.setAttribute("aria-label", detailsLabel);
+    toggleIntentionsBtn.setAttribute("title", detailsLabel);
   }
 
   if (boardLayout === "grid") {
@@ -3963,6 +3998,7 @@ function render() {
       const syncLabel = activityFrag.querySelector(".activity-sync-label");
       const locationLabel = activityFrag.querySelector(".activity-location-label");
       const evaluationLabel = activityFrag.querySelector(".activity-evaluation-label");
+      const activityTitle = activityFrag.querySelector(".activity-title");
       const description = activityFrag.querySelector(".activity-description");
       const instructions = activityFrag.querySelector(".activity-instructions");
       const descriptionLabel = activityFrag.querySelector(".activity-description-label");
@@ -4001,6 +4037,16 @@ function render() {
       durationInput.value = activity.duration;
       durationInput.setAttribute("inputmode", "numeric");
       durationInput.setAttribute("aria-label", `${t("activityDurationLabel")} ${activityIndex + 1}`);
+      if (activityTitle) {
+        activityTitle.value = activity.title || "";
+        activityTitle.placeholder = t("activityTitlePlaceholder");
+        activityTitle.setAttribute("aria-label", `${t("activityTitleLabel")} ${activityIndex + 1}`);
+        activityTitle.addEventListener("input", (e) => {
+          activity.title = e.target.value;
+          saveState();
+          schedulePartitionRender();
+        });
+      }
       description.value = activity.description;
       description.placeholder = t("activityDescriptionPlaceholder");
       description.setAttribute("aria-label", `${t("activityDescriptionLabel")} ${activityIndex + 1}`);
@@ -4970,7 +5016,7 @@ bindTopPanelEvents();
 // ── Collaboration : application des modifications des collègues ─────────
 
 const EDITABLE_FIELD_CLASSES = [
-  "activity-description", "activity-instructions", "activity-duration",
+  "activity-title", "activity-description", "activity-instructions", "activity-duration",
   "session-title", "session-objectives", "session-intentions", "session-notes-input"
 ];
 

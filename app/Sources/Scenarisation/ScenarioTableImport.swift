@@ -2,7 +2,7 @@ import Foundation
 
 enum ScenarioTableReader {
     static let keys = ["session_index", "session_title", "session_objectives", "session_intentions", "session_notes",
-        "activity_index", "learning_type", "duration_minutes", "group_size", "teaching_mode", "pacing", "delivery_mode", "assessment", "aias",
+        "activity_index", "activity_title", "learning_type", "duration_minutes", "group_size", "teaching_mode", "pacing", "delivery_mode", "assessment", "aias",
         "activity_description", "activity_instructions", "activity_notes", "activity_competencies", "design_title", "design_mode", "design_school_system",
         "design_level", "design_group_size", "design_designers", "design_trainers", "design_learning_time", "design_designed_time", "design_day_hours",
         "design_description", "design_institutional_brief", "design_teacher_materials", "design_personas", "design_sliders"]
@@ -28,7 +28,7 @@ enum ScenarioTableReader {
                     else { inQuotes = false; closedQuote = true }
                 } else { cell.append(char) }
             } else if char == "\"" {
-                guard cell.isEmpty && !closedQuote else { throw ScenarioError.invalid("Guillemets invalides dans le CSV, ligne \(rows.count + 1).") }
+                guard cell.isEmpty && !closedQuote else { throw ScenarioError.invalid(L10n.fmt("Guillemets invalides dans le CSV, ligne %lld.", rows.count + 1)) }
                 inQuotes = true
             } else if char == separator {
                 row.append(cell); cell = ""; closedQuote = false
@@ -36,36 +36,40 @@ enum ScenarioTableReader {
                 if char == "\r" && current == "\n" { current = iterator.next() }
                 row.append(cell); rows.append(row); row = []; cell = ""; closedQuote = false
             } else {
-                guard !closedQuote || char == " " else { throw ScenarioError.invalid("Caractère inattendu après les guillemets du CSV.") }
+                guard !closedQuote || char == " " else { throw ScenarioError.invalid(L10n.tr("Caractère inattendu après les guillemets du CSV.")) }
                 if !closedQuote { cell.append(char) }
             }
         }
-        guard !inQuotes else { throw ScenarioError.invalid("Le CSV contient un champ entre guillemets non terminé.") }
+        guard !inQuotes else { throw ScenarioError.invalid(L10n.tr("Le CSV contient un champ entre guillemets non terminé.")) }
         if !cell.isEmpty || !row.isEmpty || closedQuote { row.append(cell); rows.append(row) }
         return rows
     }
 
     static func scenario(_ rows: [[String]]) throws -> Scenario {
-        guard let header = rows.first else { throw ScenarioError.invalid("Le tableau est vide.") }
+        guard let header = rows.first else { throw ScenarioError.invalid(L10n.tr("Le tableau est vide.")) }
         var aliases: [String: String] = [:]
-        for (key, label) in zip(keys, ScenarioExporter.headers) {
+        for (key, label) in zip(keys, ScenarioExporter.frenchHeaders) {
             aliases[ImportValues.token(key)] = key; aliases[ImportValues.token(label)] = key
         }
+        for (key, label) in zip(keys, ScenarioExporter.englishHeaders) {
+            aliases[ImportValues.token(label)] = key
+        }
         for (label, key) in [("trainer_presence", "teaching_mode"), ("Présence de l’enseignant", "teaching_mode"),
-                             ("Teacher presence", "teaching_mode"), ("activity_tools", "activity_competencies")] {
+                             ("Teacher presence", "teaching_mode"), ("activity_tools", "activity_competencies"),
+                             ("Titre de l’activité", "activity_title")] {
             aliases[ImportValues.token(label)] = key
         }
         var index: [String: Int] = [:]
         for (column, label) in header.enumerated() {
             guard let key = aliases[ImportValues.token(label)] else { continue }
-            guard index[key] == nil else { throw ScenarioError.invalid("La colonne « \(label) » apparaît plusieurs fois.") }
+            guard index[key] == nil else { throw ScenarioError.invalid(L10n.fmt("La colonne « %@ » apparaît plusieurs fois.", label)) }
             index[key] = column
         }
         guard index["session_index"] != nil, index["session_title"] != nil else {
-            throw ScenarioError.invalid("Le tableau doit contenir les colonnes « N° de séance » et « Titre de la séance ».")
+            throw ScenarioError.invalid(L10n.tr("Le tableau doit contenir les colonnes « N° de séance » et « Titre de la séance »."))
         }
         let dataRows = rows.dropFirst().filter { $0.contains { !ImportValues.clean($0).isEmpty } }
-        guard let first = dataRows.first else { throw ScenarioError.invalid("Le tableau ne contient aucune séance.") }
+        guard let first = dataRows.first else { throw ScenarioError.invalid(L10n.tr("Le tableau ne contient aucune séance.")) }
         func read(_ row: [String], _ key: String) -> String {
             guard let column = index[key], column < row.count else { return "" }
             return row[column]
@@ -88,22 +92,22 @@ enum ScenarioTableReader {
         var moments: [Moment] = []; var positions: [String: Int] = [:]
         var activityOrders: [String: Double] = [:]; var sessionOrders: [String: Double] = [:]
         for (rowNumber, row) in dataRows.enumerated() {
-            guard row.count <= header.count else { throw ScenarioError.invalid("La ligne \(rowNumber + 2) contient plus de cellules que l’en-tête.") }
+            guard row.count <= header.count else { throw ScenarioError.invalid(L10n.fmt("La ligne %lld contient plus de cellules que l’en-tête.", rowNumber + 2)) }
             let sessionKey = ImportValues.clean(read(row, "session_index"))
-            guard !sessionKey.isEmpty else { throw ScenarioError.invalid("Le numéro de séance manque à la ligne \(rowNumber + 2).") }
+            guard !sessionKey.isEmpty else { throw ScenarioError.invalid(L10n.fmt("Le numéro de séance manque à la ligne %lld.", rowNumber + 2)) }
             let position: Int
             if let found = positions[sessionKey] { position = found }
             else {
                 position = moments.count; positions[sessionKey] = position
                 let title = ImportValues.clean(read(row, "session_title"))
-                var moment = Moment.blank(title: title.isEmpty ? "Séance \(sessionKey)" : title)
+                var moment = Moment.blank(title: title.isEmpty ? L10n.fmt("Séance %@", sessionKey) : title)
                 for (column, field) in [("session_objectives", "objectives"), ("session_intentions", "intentions"), ("session_notes", "notes")] {
                     moment[field] = read(row, column)
                 }
                 sessionOrders[moment.id] = Double(sessionKey) ?? Double(position + 1)
                 moments.append(moment)
             }
-            let activityKeys = keys[5..<18]
+            let activityKeys = keys[5..<19]
             guard activityKeys.contains(where: { !ImportValues.clean(read(row, $0)).isEmpty }) else { continue }
             var activity = Activity.blank()
             activity.duration = try ImportValues.duration(read(row, "duration_minutes"))
@@ -111,7 +115,7 @@ enum ScenarioTableReader {
                                     ("pacing", "syncMode"), ("delivery_mode", "locationMode"), ("assessment", "evaluationMode")] {
                 activity[field] = ImportValues.choice(read(row, column), key: field)
             }
-            for (column, field) in [("activity_description", "description"), ("activity_instructions", "instructions"), ("activity_notes", "notes")] {
+            for (column, field) in [("activity_title", "title"), ("activity_description", "description"), ("activity_instructions", "instructions"), ("activity_notes", "notes")] {
                 activity[field] = read(row, column)
             }
             ImportValues.aias(read(row, "aias"), activity: &activity)

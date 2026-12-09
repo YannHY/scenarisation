@@ -7,12 +7,14 @@ struct CompetencyCatalog: Decodable, Sendable {
         let labelEn: String?
         let groups: [Group]
         let sourceUrl: String
+        var localizedLabel: String { L10n.pick(fr: labelFr, en: labelEn) }
     }
     struct Group: Decodable, Identifiable, Sendable {
         let id: String
         let labelFr: String
         let labelEn: String?
         let sourceUrl: String
+        var localizedLabel: String { L10n.pick(fr: labelFr, en: labelEn) }
     }
     struct Competency: Decodable, Identifiable, Sendable {
         let id: String
@@ -25,6 +27,8 @@ struct CompetencyCatalog: Decodable, Sendable {
         let descriptionFr: String
         let descriptionEn: String?
         let sourceUrl: String
+        var localizedLabel: String { L10n.pick(fr: labelFr, en: labelEn) }
+        var localizedDescription: String { L10n.pick(fr: descriptionFr, en: descriptionEn) }
     }
     struct DomainSection: Identifiable {
         let framework: Framework
@@ -73,13 +77,13 @@ struct CompetencyCatalog: Decodable, Sendable {
     func shortLabel(for item: Competency) -> String {
         let framework = frameworks.first { $0.id == item.frameworkId }
         // Florimont recommence sa numérotation dans chacun des trois domaines.
-        let scope = item.frameworkId == "florimont" ? framework?.groups.first { $0.id == item.groupId }?.labelFr : framework?.labelFr
+        let scope = item.frameworkId == "florimont" ? framework?.groups.first { $0.id == item.groupId }?.localizedLabel : framework?.localizedLabel
         return "\(scope ?? item.frameworkId) \(item.code)"
     }
 
     func context(for item: Competency) -> String {
         guard let framework = frameworks.first(where: { $0.id == item.frameworkId }) else { return item.frameworkId }
-        return [framework.labelFr, framework.groups.first { $0.id == item.groupId }?.labelFr].compactMap { $0 }.joined(separator: " · ")
+        return [framework.localizedLabel, framework.groups.first { $0.id == item.groupId }?.localizedLabel].compactMap { $0 }.joined(separator: " · ")
     }
 
     private static func normalized(_ text: String) -> String {
@@ -88,7 +92,7 @@ struct CompetencyCatalog: Decodable, Sendable {
     }
     static let bundled: Result<CompetencyCatalog, Error> = Result {
         guard let url = Bundle.module.url(forResource: "competencies", withExtension: "json") else {
-            throw ScenarioError.invalid("Le catalogue de compétences est absent de l’application.")
+            throw ScenarioError.invalid(L10n.tr("Le catalogue de compétences est absent de l’application."))
         }
         return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
     }
@@ -98,13 +102,13 @@ struct SchoolCatalog: Decodable, Sendable {
     struct Option: Decodable, Sendable {
         let value: String
         let labels: [String: String]
-        var choice: Choice { Choice(value, labels["fr"] ?? value) }
+        var choice: Choice { Choice(value, labels[L10n.language] ?? labels["fr"] ?? value) }
     }
     let systems: [Option]
     let levels: [String: [Option]]
     static let bundled: Result<SchoolCatalog, Error> = Result {
         guard let url = Bundle.module.url(forResource: "schools", withExtension: "json") else {
-            throw ScenarioError.invalid("Le catalogue des niveaux scolaires est absent de l’application.")
+            throw ScenarioError.invalid(L10n.tr("Le catalogue des niveaux scolaires est absent de l’application."))
         }
         return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
     }
@@ -122,9 +126,9 @@ struct SchoolPicker: View {
         switch SchoolCatalog.bundled {
         case .failure(let error): Text(error.localizedDescription).foregroundStyle(.red)
         case .success(let catalog):
-            ChoicePicker(title: "Système scolaire", selection: field("schoolSystem"),
-                         choices: [Choice("", "À définir")] + catalog.systems.map(\.choice))
-            ChoicePicker(title: "Niveau", selection: field("schoolLevel"), choices: [Choice("", "À définir")] +
+            ChoicePicker(title: L10n.tr("Système scolaire"), selection: field("schoolSystem"),
+                         choices: [Choice("", L10n.tr("À définir"))] + catalog.systems.map(\.choice))
+            ChoicePicker(title: L10n.tr("Niveau"), selection: field("schoolLevel"), choices: [Choice("", L10n.tr("À définir"))] +
                          (catalog.levels[field("schoolSystem").wrappedValue] ?? []).map(\.choice))
                 .disabled(field("schoolSystem").wrappedValue.isEmpty)
         }
@@ -190,12 +194,12 @@ struct CompetencySheet: View {
         VStack(alignment: .leading, spacing: 10) {
             Picker("Référentiel", selection: $framework) {
                 Text("Tous les référentiels").tag("")
-                ForEach(catalog.frameworks) { Text($0.labelFr).tag($0.id) }
+                ForEach(catalog.frameworks) { Text($0.localizedLabel).tag($0.id) }
             }
             Picker("Domaine", selection: $domain) {
                 Text("Tous les domaines").tag("")
                 ForEach(catalog.frameworks.first { $0.id == framework }?.groups ?? []) { group in
-                    Text(group.labelFr).tag(group.id)
+                    Text(group.localizedLabel).tag(group.id)
                 }
             }.disabled(framework.isEmpty)
         }
@@ -220,8 +224,8 @@ struct CompetencySheet: View {
                         ForEach(section.competencies) { item in competencyRow(item, catalog: catalog) }
                     } header: {
                         VStack(alignment: .leading, spacing: 3) {
-                            if framework.isEmpty { Text(section.framework.labelFr).font(.caption).foregroundStyle(.secondary) }
-                            Text(section.group.labelFr).font(.callout.weight(.semibold)).foregroundStyle(.primary)
+                            if framework.isEmpty { Text(section.framework.localizedLabel).font(.caption).foregroundStyle(.secondary) }
+                            Text(section.group.localizedLabel).font(.callout.weight(.semibold)).foregroundStyle(.primary)
                         }.textCase(nil).padding(.vertical, 6)
                     }
                 }
@@ -233,7 +237,7 @@ struct CompetencySheet: View {
                     ContentUnavailableView {
                         Label("Aucune compétence trouvée", systemImage: "magnifyingglass")
                     } description: {
-                        Text(selectionOnly ? "Modifiez les filtres ou désactivez « Afficher la sélection »." : "Essayez un autre mot-clé ou élargissez les filtres.")
+                        Text(selectionOnly ? LocalizedStringKey("Modifiez les filtres ou désactivez « Afficher la sélection ».") : LocalizedStringKey("Essayez un autre mot-clé ou élargissez les filtres."))
                     }
                 }
             }
@@ -249,14 +253,14 @@ struct CompetencySheet: View {
         })) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.code).font(.caption.monospaced()).foregroundStyle(.secondary)
-                Text(item.labelFr).fixedSize(horizontal: false, vertical: true)
-                if !item.descriptionFr.isEmpty {
-                    Text(item.descriptionFr).font(.caption).foregroundStyle(.secondary).lineLimit(3)
-                        .help(item.descriptionFr)
+                Text(item.localizedLabel).fixedSize(horizontal: false, vertical: true)
+                if !item.localizedDescription.isEmpty {
+                    Text(item.localizedDescription).font(.caption).foregroundStyle(.secondary).lineLimit(3)
+                        .help(item.localizedDescription)
                 }
             }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
         }
         .checkboxStyle()
-        .accessibilityLabel("\(catalog.context(for: item)), \(item.code), \(item.labelFr)")
+        .accessibilityLabel("\(catalog.context(for: item)), \(item.code), \(item.localizedLabel)")
     }
 }

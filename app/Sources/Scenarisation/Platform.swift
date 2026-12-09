@@ -12,14 +12,14 @@ enum Platform {
 #if os(macOS)
     static let deviceName = "Mac"
     /// « ce Mac » / « cet iPad », « le Mac » / « l’iPad », « du Mac » / « de l’iPad » pour les textes de l’interface.
-    static let thisDevice = "ce Mac"
-    static let theDevice = "le Mac"
-    static let ofTheDevice = "du Mac"
+    static var thisDevice: String { L10n.isEnglish ? "this Mac" : "ce Mac" }
+    static var theDevice: String { L10n.isEnglish ? "your Mac" : "le Mac" }
+    static var ofTheDevice: String { L10n.isEnglish ? "on this Mac" : "du Mac" }
 #else
     static let deviceName = "iPad"
-    static let thisDevice = "cet iPad"
-    static let theDevice = "l’iPad"
-    static let ofTheDevice = "de l’iPad"
+    static var thisDevice: String { L10n.isEnglish ? "this iPad" : "cet iPad" }
+    static var theDevice: String { L10n.isEnglish ? "your iPad" : "l’iPad" }
+    static var ofTheDevice: String { L10n.isEnglish ? "on this iPad" : "de l’iPad" }
 #endif
 
     /// Ouvre un lien externe dans le navigateur par défaut.

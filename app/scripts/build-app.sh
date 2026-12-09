@@ -15,6 +15,11 @@ for resource in "$binary_dir"/*.bundle; do
     [ -d "$resource" ] || continue
     case "$(basename "$resource")" in *Tests.bundle) continue ;; esac
     ditto "$resource" "$app_dir/Contents/Resources/$(basename "$resource")"
+    # SwiftUI et AppKit résolvent les chaînes et InfoPlist dans Bundle.main (Contents/Resources/*.lproj).
+    for lproj in "$resource"/Contents/Resources/*.lproj; do
+        [ -d "$lproj" ] || continue
+        ditto "$lproj" "$app_dir/Contents/Resources/$(basename "$lproj")"
+    done
 done
 # Sparkle (mises à jour) : framework dynamique chargé via le rpath @executable_path/../Frameworks.
 rm -rf "$app_dir/Contents/Frameworks"

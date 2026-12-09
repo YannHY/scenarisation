@@ -12,15 +12,85 @@ struct SiteDesignSummary: Codable, Equatable, Identifiable, Sendable {
     let title: String
     let revision: Int
     let updatedAt: String
+    var createdAt: String? = nil
     /// Collaboration : « owner », « editor » ou « viewer », nom du propriétaire et partage actif.
     /// Absents des réponses d’un site antérieur au partage.
     var role: String? = nil
     var owner: String? = nil
     var shared: Bool? = nil
+    /// Classement personnel du compte (dossiers, favoris, étiquettes). Absents d’un site antérieur.
+    var folderId: Int? = nil
+    var isFavorite: Bool? = nil
+    var tags: [String]? = nil
     /// Scénario d’un autre enseignant, partagé avec ce compte.
     var sharedWithMe: Bool { SiteShareRole(rawValue: role ?? "") != nil }
     /// Partagé en consultation seule.
     var readOnly: Bool { role == SiteShareRole.viewer.rawValue }
+}
+
+/// Dossier personnel renvoyé par le site.
+struct SiteRemoteFolder: Codable, Equatable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let color: String
+}
+
+/// Liste des scénarios et dossiers renvoyée par `list_designs.php`.
+struct SiteListPayload: Equatable, Sendable {
+    let items: [SiteDesignSummary]
+    /// `nil` lorsque le serveur ne prend pas encore en charge le classement.
+    let folders: [SiteRemoteFolder]?
+}
+
+struct SiteRemoteOrganization: Codable, Equatable, Sendable {
+    let designId: Int?
+    let folderId: Int?
+    let isFavorite: Bool?
+    let tags: [String]?
+}
+
+struct SiteOrganizationRequest: Encodable, Sendable {
+    let action: String
+    var id: Int? = nil
+    var name: String? = nil
+    var color: String? = nil
+    var autoNumber: Bool? = nil
+    var designId: Int? = nil
+    var designIds: [Int]? = nil
+    var folderId: Int? = nil
+    var includeFolderId: Bool = false
+    var favorite: Bool? = nil
+    var tags: [String]? = nil
+    var tag: String? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case action, id, name, color, autoNumber, designId, designIds, folderId, favorite, tags, tag
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(action, forKey: .action)
+        try container.encodeIfPresent(id, forKey: .id)
+        try container.encodeIfPresent(name, forKey: .name)
+        try container.encodeIfPresent(color, forKey: .color)
+        try container.encodeIfPresent(autoNumber, forKey: .autoNumber)
+        try container.encodeIfPresent(designId, forKey: .designId)
+        try container.encodeIfPresent(designIds, forKey: .designIds)
+        if includeFolderId {
+            if let folderId { try container.encode(folderId, forKey: .folderId) }
+            else { try container.encodeNil(forKey: .folderId) }
+        }
+        try container.encodeIfPresent(favorite, forKey: .favorite)
+        try container.encodeIfPresent(tags, forKey: .tags)
+        try container.encodeIfPresent(tag, forKey: .tag)
+    }
+}
+
+struct SiteOrganizationResponse: Decodable, Equatable, Sendable {
+    let success: Bool
+    var folder: SiteRemoteFolder? = nil
+    var id: Int? = nil
+    var organization: SiteRemoteOrganization? = nil
 }
 
 /// Droits d’un enseignant invité sur un scénario partagé.
@@ -29,8 +99,8 @@ enum SiteShareRole: String, Codable, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .editor: "Peut modifier"
-        case .viewer: "Peut consulter"
+        case .editor: L10n.tr("Peut modifier")
+        case .viewer: L10n.tr("Peut consulter")
         }
     }
 }
@@ -111,6 +181,8 @@ struct SiteSaveRequest: Codable, Sendable {
 
 protocol SiteSyncService: Sendable {
     func list() async throws -> [SiteDesignSummary]
+    /// Liste des scénarios et des dossiers personnels du compte.
+    func listWithFolders() async throws -> SiteListPayload
     func download(_ id: Int) async throws -> SiteDesign
     func save(_ request: SiteSaveRequest) async throws -> SiteDesignSummary
     /// Supprime le scénario du compte s’il est encore à cette révision.
@@ -123,37 +195,42 @@ protocol SiteSyncService: Sendable {
     func setRole(_ id: Int, userID: Int, role: SiteShareRole) async throws -> SiteSharing
     /// Retire un enseignant du partage ; `nil` lorsque ce compte vient de quitter le partage.
     func unshare(_ id: Int, userID: Int) async throws -> SiteSharing?
+    /// Synchronise un dossier, un favori ou les étiquettes avec le site.
+    func organize(_ request: SiteOrganizationRequest) async throws -> SiteOrganizationResponse
 }
 
 extension SiteSyncService {
+    func listWithFolders() async throws -> SiteListPayload { SiteListPayload(items: try await list(), folders: nil) }
     func delete(_ id: Int, expectedRevision: Int) async throws { throw SiteSyncError.deletionUnavailable }
     func presence(_ request: SitePresenceRequest) async throws -> SitePresence { throw SiteSyncError.collaborationUnavailable }
     func sharing(_ id: Int) async throws -> SiteSharing { throw SiteSyncError.collaborationUnavailable }
     func share(_ id: Int, email: String, role: SiteShareRole) async throws -> SiteSharing { throw SiteSyncError.collaborationUnavailable }
     func setRole(_ id: Int, userID: Int, role: SiteShareRole) async throws -> SiteSharing { throw SiteSyncError.collaborationUnavailable }
     func unshare(_ id: Int, userID: Int) async throws -> SiteSharing? { throw SiteSyncError.collaborationUnavailable }
+    func organize(_ request: SiteOrganizationRequest) async throws -> SiteOrganizationResponse { throw SiteSyncError.organizationUnavailable }
 }
 
 enum SiteSyncError: LocalizedError, Equatable {
     case unavailable, unauthorized, forbidden, conflict, missing, invalidResponse, wrongAccount, busy, localChanged
-    case changedBeforeDeletion, deletionUnavailable, collaborationUnavailable
+    case changedBeforeDeletion, deletionUnavailable, collaborationUnavailable, organizationUnavailable
     /// Refus expliqué par le site (adresse inconnue, invitation impossible…).
     case rejected(String)
     var errorDescription: String? {
         switch self {
-        case .collaborationUnavailable: "Le partage n’est pas encore disponible sur le site. Réessayez après sa mise à jour."
+        case .collaborationUnavailable: L10n.tr("Le partage n’est pas encore disponible sur le site. Réessayez après sa mise à jour.")
+        case .organizationUnavailable: L10n.tr("La synchronisation du classement n’est pas encore disponible sur le site.")
         case .rejected(let message): message
-        case .unavailable: "La connexion au site est temporairement indisponible. Réessayez."
-        case .unauthorized: "Votre session a expiré. Reconnectez votre compte avant de synchroniser."
-        case .forbidden: "Votre compte n’autorise pas cette opération. Vos changements restent sur \(Platform.thisDevice)."
-        case .conflict: "Le scénario a aussi été modifié sur le site. Vos changements sont conservés."
-        case .missing: "Ce scénario n’est plus disponible sur le site. Votre copie locale est conservée."
-        case .invalidResponse: "Le site a renvoyé une réponse inattendue. Votre copie locale est conservée."
-        case .wrongAccount: "Ce document est associé à un autre compte. Ouvrez ce compte pour le synchroniser."
-        case .busy: "Une synchronisation est déjà en cours."
-        case .localChanged: "Une autre fenêtre a modifié la copie locale. Enregistrez votre document avant de poursuivre."
-        case .changedBeforeDeletion: "Ce scénario a été modifié sur le site depuis la dernière synchronisation. Il n’a pas été supprimé : synchronisez-le pour voir ces changements, puis supprimez-le si vous le souhaitez."
-        case .deletionUnavailable: "Le site ne permet pas encore de supprimer un scénario depuis l’app. Rien n’a été supprimé."
+        case .unavailable: L10n.tr("La connexion au site est temporairement indisponible. Réessayez.")
+        case .unauthorized: L10n.tr("Votre session a expiré. Reconnectez votre compte avant de synchroniser.")
+        case .forbidden: L10n.fmt("Votre compte n’autorise pas cette opération. Vos changements restent sur %@.", Platform.thisDevice)
+        case .conflict: L10n.tr("Le scénario a aussi été modifié sur le site. Vos changements sont conservés.")
+        case .missing: L10n.tr("Ce scénario n’est plus disponible sur le site. Votre copie locale est conservée.")
+        case .invalidResponse: L10n.tr("Le site a renvoyé une réponse inattendue. Votre copie locale est conservée.")
+        case .wrongAccount: L10n.tr("Ce document est associé à un autre compte. Ouvrez ce compte pour le synchroniser.")
+        case .busy: L10n.tr("Une synchronisation est déjà en cours.")
+        case .localChanged: L10n.tr("Une autre fenêtre a modifié la copie locale. Enregistrez votre document avant de poursuivre.")
+        case .changedBeforeDeletion: L10n.tr("Ce scénario a été modifié sur le site depuis la dernière synchronisation. Il n’a pas été supprimé : synchronisez-le pour voir ces changements, puis supprimez-le si vous le souhaitez.")
+        case .deletionUnavailable: L10n.tr("Le site ne permet pas encore de supprimer un scénario depuis l’app. Rien n’a été supprimé.")
         }
     }
 }
@@ -177,11 +254,11 @@ enum SiteSyncStatus: String, Codable, Sendable {
     case local, pending, synced, conflict, missing
     var label: String {
         switch self {
-        case .local: "Sur \(Platform.thisDevice)"
-        case .pending: "Modifications en attente"
-        case .synced: "Synchronisé"
-        case .conflict: "Conflit à examiner"
-        case .missing: "Supprimé sur le site"
+        case .local: L10n.fmt("Sur %@", Platform.thisDevice)
+        case .pending: L10n.tr("Modifications en attente")
+        case .synced: L10n.tr("Synchronisé")
+        case .conflict: L10n.tr("Conflit à examiner")
+        case .missing: L10n.tr("Supprimé sur le site")
         }
     }
     var symbol: String {

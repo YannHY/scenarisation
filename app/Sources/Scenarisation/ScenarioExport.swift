@@ -34,11 +34,11 @@ struct ScenarioExportView: View {
                 } header: {
                     Text("Exporter le scénario")
                 } footer: {
-                    Text(students ? "Les moments, les activités et les consignes destinées aux élèves." : "Toutes les informations du scénario pédagogique.")
+                    Text(students ? LocalizedStringKey("Les moments, les activités et les consignes destinées aux élèves.") : LocalizedStringKey("Toutes les informations du scénario pédagogique."))
                 }
-                Section("Moments à exporter (\(selected.count)/\(scenario.moments.count))") {
+                Section(L10n.fmt("Moments à exporter (%lld/%lld)", selected.count, scenario.moments.count)) {
                     ForEach(scenario.moments) { moment in
-                        Toggle(moment["title"].isEmpty ? "Sans titre" : moment["title"], isOn: Binding(
+                        Toggle(moment["title"].isEmpty ? L10n.tr("Sans titre") : moment["title"], isOn: Binding(
                             get: { selected.contains(moment.id) }, set: { if $0 { selected.insert(moment.id) } else { selected.remove(moment.id) } }))
                     }
                 }
@@ -47,7 +47,7 @@ struct ScenarioExportView: View {
             HStack {
                 Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction).studioButtons()
                 Spacer()
-                Button { export() } label: { ActionLabel(title: "Exporter…", icon: "export") }
+                Button { export() } label: { ActionLabel(title: L10n.tr("Exporter…"), icon: "export") }
                     .disabled(!scenario.moments.isEmpty && selected.isEmpty)
                     .keyboardShortcut(.defaultAction).studioButtons(prominent: true)
             }.padding([.horizontal, .bottom], 20).padding(.top, 4)
@@ -69,15 +69,16 @@ struct ScenarioExportView: View {
             let data = try ScenarioExporter.data(scenario, format: format, students: students, moments: selected)
             let type = UTType(filenameExtension: format.rawValue) ?? .data
             let filename = scenario.name.isEmpty ? "scenario" : scenario.name.replacingOccurrences(of: "/", with: "-")
+            let suffix = students ? L10n.tr(" — élèves") : ""
 #if os(macOS)
             let panel = NSSavePanel()
             panel.allowedContentTypes = [type]
-            panel.nameFieldStringValue = filename + (students ? " — élèves" : "") + "." + format.rawValue
+            panel.nameFieldStringValue = filename + suffix + "." + format.rawValue
             guard panel.runModal() == .OK, let url = panel.url else { return }
             try data.write(to: url, options: .atomic)
             dismiss()
 #else
-            exported = ExportedFile(data: data, type: type, name: filename + (students ? " — élèves" : ""))
+            exported = ExportedFile(data: data, type: type, name: filename + suffix)
 #endif
         } catch { self.error = error.localizedDescription }
     }
@@ -95,6 +96,7 @@ enum ScenarioExporter {
                 copy["id"] = moment.id
                 copy.activities = moment.activities.map { activity in
                     var item = Activity.blank(); item["id"] = activity.id
+                    item["title"] = activity["title"]
                     item.duration = activity.duration; item["type"] = activity["type"]
                     item["instructions"] = activity["instructions"]
                     return item
@@ -121,31 +123,32 @@ enum ScenarioExporter {
     static func markdown(_ scenario: Scenario, students: Bool) -> String {
         var parts = ["# " + scenario.name]
         if !students {
-            for (key, title) in [("description", "Description"), ("command", "Commande institutionnelle"),
-                ("teacherMaterials", "Matériel enseignant"), ("personas", "Objectifs")] {
+            for (key, title) in [("description", L10n.tr("Description")), ("command", L10n.tr("Commande institutionnelle")),
+                ("teacherMaterials", L10n.tr("Matériel enseignant")), ("personas", L10n.tr("Objectifs"))] {
                 if let text = scenario.meta[key]?.string, !text.isEmpty { parts.append("## \(title)\n\n\(text)") }
             }
             let outcomes = scenario.meta["sliders"]?.array ?? []
-            if !outcomes.isEmpty { parts.append("## Acquis d’apprentissage\n\n" + outcomes.map { "- " + ($0.object["text"]?.string ?? "") }.joined(separator: "\n")) }
+            if !outcomes.isEmpty { parts.append("## \(L10n.tr("Acquis d’apprentissage"))\n\n" + outcomes.map { "- " + ($0.object["text"]?.string ?? "") }.joined(separator: "\n")) }
         }
         for moment in scenario.moments {
-            parts.append("## \(moment["title"])\n\nDurée : \(moment.duration.formatted()) min")
+            parts.append("## \(moment["title"])\n\n\(L10n.fmt("Durée\u{a0}: %@ min", moment.duration.formatted()))")
             if !students {
-                if !moment["objectives"].isEmpty { parts.append("### Objectifs\n\n" + moment["objectives"]) }
-                if !moment["intentions"].isEmpty { parts.append("### Intentions pédagogiques\n\n" + moment["intentions"]) }
+                if !moment["objectives"].isEmpty { parts.append("### \(L10n.tr("Objectifs"))\n\n" + moment["objectives"]) }
+                if !moment["intentions"].isEmpty { parts.append("### \(L10n.tr("Intentions pédagogiques"))\n\n" + moment["intentions"]) }
             }
             for (index, activity) in moment.activities.enumerated() {
-                parts.append("### Activité \(index + 1) — \(activity.duration.formatted()) min")
+                parts.append("### \(L10n.fmt("Activité %lld — %@ min", index + 1, activity.duration.formatted()))")
+                if !activity["title"].isEmpty { parts.append("- \(L10n.tr("Titre")): \(activity["title"])") }
                 if !students {
                     parts.append([Pedagogy.label(activity["type"], in: Pedagogy.types), Pedagogy.label(activity["groupMode"], in: Pedagogy.groups),
                         Pedagogy.label(activity["teachingMode"], in: Pedagogy.teaching), Pedagogy.label(activity["locationMode"], in: Pedagogy.locations),
-                        Pedagogy.label(activity["evaluationMode"], in: Pedagogy.evaluations), "AIAS : " + activity.aiasSelection].joined(separator: " · "))
+                        Pedagogy.label(activity["evaluationMode"], in: Pedagogy.evaluations), L10n.fmt("AIAS\u{a0}: %@", activity.aiasSelection)].joined(separator: " · "))
                     parts.append(activity["description"])
                 }
-                parts.append("**Consignes pour les élèves**\n\n" + activity["instructions"])
-                if !students && !activity["notes"].isEmpty { parts.append("**Notes**\n\n" + activity["notes"]) }
+                parts.append("**\(L10n.tr("Consignes pour les élèves"))**\n\n" + activity["instructions"])
+                if !students && !activity["notes"].isEmpty { parts.append("**\(L10n.tr("Notes"))**\n\n" + activity["notes"]) }
             }
-            if !students && !moment["notes"].isEmpty { parts.append("### Notes de l’enseignant\n\n" + moment["notes"]) }
+            if !students && !moment["notes"].isEmpty { parts.append("### \(L10n.tr("Notes de l’enseignant"))\n\n" + moment["notes"]) }
         }
         return parts.joined(separator: "\n\n") + "\n"
     }
@@ -163,13 +166,22 @@ enum ScenarioExporter {
         try ExportHTML.document(scenario, students: students, math: RichText.containsMath(markdown(scenario, students: students)))
     }
 
-    static let headers = ["N° de séance", "Titre de la séance", "Objectifs de la séance", "Choix pédagogiques de la séance", "Notes de la séance",
-        "N° d'activité", "Type d'apprentissage", "Durée (minutes)", "Organisation du groupe", "Enseignement", "Rythme", "Modalité", "Évaluation", "AIAS",
+    static let frenchHeaders = ["N° de séance", "Titre de la séance", "Objectifs de la séance", "Choix pédagogiques de la séance", "Notes de la séance",
+        "N° d'activité", "Titre de l'activité", "Type d'apprentissage", "Durée (minutes)", "Organisation du groupe", "Enseignement", "Rythme", "Modalité", "Évaluation", "AIAS",
         "Description de l'activité", "Consignes pour les élèves", "Notes de l'activité", "Compétences", "Titre du scénario", "Mode du scénario", "Système scolaire",
         "Niveau", "Taille du groupe", "Concepteur(s)", "Enseignant(s)", "Durée prévue", "Durée conçue", "Heures par jour", "Description du scénario",
         "Commande institutionnelle", "Matériel enseignant", "Personas", "Objectifs / curseurs"]
+    static let englishHeaders = ["Session #", "Session title", "Session objectives", "Session pedagogical choices", "Session notes",
+        "Activity #", "Activity title", "Learning type", "Duration (minutes)", "Group mode", "Teaching", "Pacing", "Mode of delivery", "Assessment", "AIAS",
+        "Activity description", "Instructions for students", "Activity notes", "Competencies", "Scenario title", "Scenario mode", "School system",
+        "Level", "Group size", "Designer(s)", "Teacher(s)", "Learning time", "Designed time", "Hours per day", "Scenario description",
+        "Institutional brief", "Teacher materials", "Objectives", "Learning outcomes"]
+    static var headers: [String] { L10n.isEnglish ? englishHeaders : frenchHeaders }
     static func rows(_ scenario: Scenario, students: Bool) -> [[String]] {
-        var result = [students ? ["Titre du scénario", "N° de séance", "Titre de la séance", "N° d’activité", "Consignes pour les élèves"] : headers]
+        let studentHeaders = L10n.isEnglish
+            ? ["Scenario title", "Session #", "Session title", "Activity #", "Activity title", "Instructions for students"]
+            : ["Titre du scénario", "N° de séance", "Titre de la séance", "N° d’activité", "Titre de l’activité", "Consignes pour les élèves"]
+        var result = [students ? studentHeaders : headers]
         func meta(_ key: String) -> String {
             guard let value = scenario.meta[key] else { return "" }
             if case .number(let number) = value { return String(number) }
@@ -178,12 +190,12 @@ enum ScenarioExporter {
         for (sessionIndex, moment) in scenario.moments.enumerated() {
             let activities = moment.activities.isEmpty ? [Activity.blank()] : moment.activities
             for (index, activity) in activities.enumerated() {
-                if students { result.append([scenario.name, String(sessionIndex + 1), moment["title"], moment.activities.isEmpty ? "" : String(index + 1), activity["instructions"]]); continue }
-                var activityRow = [String(sessionIndex + 1), moment["title"], moment["objectives"], moment["intentions"], moment["notes"], String(index + 1),
+                if students { result.append([scenario.name, String(sessionIndex + 1), moment["title"], moment.activities.isEmpty ? "" : String(index + 1), moment.activities.isEmpty ? "" : activity["title"], activity["instructions"]]); continue }
+                var activityRow = [String(sessionIndex + 1), moment["title"], moment["objectives"], moment["intentions"], moment["notes"], String(index + 1), activity["title"],
                     activity["type"], moment.activities.isEmpty ? "" : String(activity.duration), activity["groupMode"], activity["teachingMode"], activity["syncMode"],
                     activity["locationMode"], activity["evaluationMode"], activity.aiasSelection, activity["description"], activity["instructions"], activity["notes"],
                     (activity.fields["tools"]?.array ?? []).map(\.string).joined(separator: " | ")]
-                if moment.activities.isEmpty { for column in 5..<18 { activityRow[column] = "" } }
+                if moment.activities.isEmpty { for column in 5..<19 { activityRow[column] = "" } }
                 let planned = (scenario.meta["learningDays"]?.number ?? 0) * (scenario.meta["dayHours"]?.number ?? 7) * 60 +
                     (scenario.meta["learningHours"]?.number ?? 0) * 60 + (scenario.meta["learningMinutes"]?.number ?? 0)
                 let metadata = [scenario.name, meta("modeDelivery"), meta("schoolSystem"), meta("schoolLevel"), meta("sizeClass"), meta("designers"), meta("trainers"),
@@ -207,7 +219,7 @@ enum ScenarioExporter {
         return StoredZip.archive([
             ("[Content_Types].xml", "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>"),
             ("_rels/.rels", "<?xml version=\"1.0\"?><Relationships xmlns=\"\(packageRelationships)\"><Relationship Id=\"rId1\" Type=\"\(documentRelationships)/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>"),
-            ("xl/workbook.xml", "<?xml version=\"1.0\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"\(documentRelationships)\"><sheets><sheet name=\"Scénario\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"),
+            ("xl/workbook.xml", "<?xml version=\"1.0\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"\(documentRelationships)\"><sheets><sheet name=\"\(xml(L10n.tr("Scénario")))\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"),
             ("xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\"?><Relationships xmlns=\"\(packageRelationships)\"><Relationship Id=\"rId1\" Type=\"\(documentRelationships)/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"),
             ("xl/worksheets/sheet1.xml", "<?xml version=\"1.0\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>\(sheetRows)</sheetData></worksheet>")])
     }

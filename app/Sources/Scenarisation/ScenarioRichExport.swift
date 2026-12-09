@@ -11,6 +11,7 @@ struct ExportContent {
     struct Share { let type: String; let label: String; let minutes: Double }
     struct Step {
         let number: String
+        let title: String
         let type: String
         let typeLabel: String
         let minutes: Double
@@ -40,74 +41,77 @@ struct ExportContent {
     let shares: [Share]
     var minutes: Double { parts.reduce(0) { $0 + $1.minutes } }
     var activityCount: Int { parts.reduce(0) { $0 + $1.steps.count } }
-    var instructionsLabel: String { students ? "Consignes" : "Consignes pour les élèves" }
+    var instructionsLabel: String { students ? L10n.tr("Consignes") : L10n.tr("Consignes pour les élèves") }
 
-    static let aias = ["undecided": "À définir", "not_applicable": "Non pertinent", "1": "1 · Sans IA", "2": "2 · Planification",
-                       "3": "3 · Collaboration", "4": "4 · IA intégrale", "5": "5 · Exploration"]
+    static var aias: [String: String] {
+        ["undecided": L10n.tr("À définir"), "not_applicable": L10n.tr("Non pertinent"),
+         "1": L10n.tr("1 · Sans IA"), "2": L10n.tr("2 · Planification"),
+         "3": L10n.tr("3 · Collaboration"), "4": L10n.tr("4 · IA intégrale"), "5": L10n.tr("5 · Exploration")]
+    }
 
     init(_ scenario: Scenario, students: Bool) {
         self.students = students
-        title = scenario.name.isEmpty ? "Scénario sans titre" : scenario.name
+        title = scenario.name.isEmpty ? L10n.tr("Scénario sans titre") : scenario.name
         let meta = scenario.meta
         func text(_ key: String) -> String { ImportValues.clean(meta[key]?.string ?? "") }
 
         var facts: [Fact] = []
         if students {
-            facts = [Fact(label: "Durée totale", value: Self.clock(scenario.duration)),
-                     Fact(label: "Séances", value: String(scenario.moments.count))]
+            facts = [Fact(label: L10n.tr("Durée totale"), value: Self.clock(scenario.duration)),
+                     Fact(label: L10n.tr("Séances"), value: String(scenario.moments.count))]
         } else {
-            let modes = ["onsite": "Présentiel", "online": "Distanciel", "hybrid": "Hybride"]
-            if let mode = modes[text("modeDelivery")] { facts.append(Fact(label: "Mode", value: mode)) }
+            let modes = ["onsite": L10n.tr("Présentiel"), "online": L10n.tr("Distanciel"), "hybrid": L10n.tr("Hybride")]
+            if let mode = modes[text("modeDelivery")] { facts.append(Fact(label: L10n.tr("Mode"), value: mode)) }
             if case .success(let catalog) = SchoolCatalog.bundled {
                 let system = text("schoolSystem"), level = text("schoolLevel")
                 if !system.isEmpty {
-                    facts.append(Fact(label: "Système scolaire", value: catalog.systems.first { $0.value == system }?.choice.label ?? system))
+                    facts.append(Fact(label: L10n.tr("Système scolaire"), value: catalog.systems.first { $0.value == system }?.choice.label ?? system))
                 }
                 if !level.isEmpty {
-                    facts.append(Fact(label: "Niveau", value: (catalog.levels[system] ?? []).first { $0.value == level }?.choice.label ?? level))
+                    facts.append(Fact(label: L10n.tr("Niveau"), value: (catalog.levels[system] ?? []).first { $0.value == level }?.choice.label ?? level))
                 }
             }
-            for (key, label) in [("sizeClass", "Taille du groupe"), ("designers", "Concepteur(s)"), ("trainers", "Enseignant(s)")] where !text(key).isEmpty {
+            for (key, label) in [("sizeClass", L10n.tr("Taille du groupe")), ("designers", L10n.tr("Concepteur(s)")), ("trainers", L10n.tr("Enseignant(s)"))] where !text(key).isEmpty {
                 facts.append(Fact(label: label, value: text(key)))
             }
             let days = meta["learningDays"]?.number ?? 0, hours = meta["learningHours"]?.number ?? 0, minutes = meta["learningMinutes"]?.number ?? 0
-            let planned = [(days, "j"), (hours, "h"), (minutes, "min")].filter { $0.0 > 0 }.map { Self.number($0.0) + " " + $0.1 }
-            if !planned.isEmpty { facts.append(Fact(label: "Durée prévue", value: planned.joined(separator: " "))) }
-            facts.append(Fact(label: "Durée conçue", value: Self.clock(scenario.duration)))
-            if days > 0 { facts.append(Fact(label: "Heures par jour", value: Self.number(meta["dayHours"]?.number ?? 7) + " h")) }
+            let planned = [(days, L10n.tr("j")), (hours, "h"), (minutes, "min")].filter { $0.0 > 0 }.map { Self.number($0.0) + " " + $0.1 }
+            if !planned.isEmpty { facts.append(Fact(label: L10n.tr("Durée prévue"), value: planned.joined(separator: " "))) }
+            facts.append(Fact(label: L10n.tr("Durée conçue"), value: Self.clock(scenario.duration)))
+            if days > 0 { facts.append(Fact(label: L10n.tr("Heures par jour"), value: Self.number(meta["dayHours"]?.number ?? 7) + " h")) }
         }
         self.facts = facts
 
-        sections = students ? [] : [("description", "Description"), ("command", "Commande institutionnelle"),
-            ("teacherMaterials", "Matériel enseignant"), ("personas", "Objectifs")].compactMap { key, title in
+        sections = students ? [] : [("description", L10n.tr("Description")), ("command", L10n.tr("Commande institutionnelle")),
+            ("teacherMaterials", L10n.tr("Matériel enseignant")), ("personas", L10n.tr("Objectifs"))].compactMap { key, title in
                 text(key).isEmpty ? nil : Section(title: title, markdown: text(key))
             }
         outcomes = students ? [] : (meta["sliders"]?.array ?? []).compactMap { item in
             let verb = ImportValues.clean(item.object["verb"]?.string ?? ""), body = ImportValues.clean(item.object["text"]?.string ?? "")
             if body.isEmpty { return verb.isEmpty ? nil : verb }
-            return verb.isEmpty ? body : "**\(verb)** : \(body)"
+            return verb.isEmpty ? body : (L10n.isEnglish ? "**\(verb)**: \(body)" : "**\(verb)** : \(body)")
         }
 
         let catalog = try? CompetencyCatalog.bundled.get()
         parts = scenario.moments.enumerated().map { index, moment in
-            Part(number: index + 1, title: moment["title"].isEmpty ? "Sans titre" : moment["title"], minutes: moment.duration,
+            Part(number: index + 1, title: moment["title"].isEmpty ? L10n.tr("Sans titre") : moment["title"], minutes: moment.duration,
                  objectives: students ? "" : ImportValues.clean(moment["objectives"]),
                  intentions: students ? "" : ImportValues.clean(moment["intentions"]),
                  notes: students ? "" : ImportValues.clean(moment["notes"]),
                  steps: moment.activities.enumerated().map { position, activity in
-                var facts = [Fact(label: "Durée", value: Self.number(activity.duration) + " min")]
+                var facts = [Fact(label: L10n.tr("Durée"), value: Self.number(activity.duration) + " min")]
                 if !students {
-                    for (key, label, choices) in [("groupMode", "Groupe", Pedagogy.groups), ("teachingMode", "Enseignement", Pedagogy.teaching),
-                                                  ("syncMode", "Rythme", Pedagogy.rhythms), ("locationMode", "Modalité", Pedagogy.locations),
-                                                  ("evaluationMode", "Évaluation", Pedagogy.evaluations)] where !activity[key].isEmpty {
+                    for (key, label, choices) in [("groupMode", L10n.tr("Groupe"), Pedagogy.groups), ("teachingMode", L10n.tr("Enseignement"), Pedagogy.teaching),
+                                                  ("syncMode", L10n.tr("Rythme"), Pedagogy.rhythms), ("locationMode", L10n.tr("Modalité"), Pedagogy.locations),
+                                                  ("evaluationMode", L10n.tr("Évaluation"), Pedagogy.evaluations)] where !activity[key].isEmpty {
                         facts.append(Fact(label: label, value: Pedagogy.label(activity[key], in: choices)))
                     }
                     facts.append(Fact(label: "AIAS", value: Self.aias[activity.aiasSelection] ?? activity.aiasSelection))
                 }
                 let competencies = students ? [] : (activity.fields["tools"]?.array ?? []).map(\.string).map { id in
-                    catalog?.competencies.first { $0.id == id }.map { "\($0.code) · \($0.labelFr)" } ?? id
+                    catalog?.competencies.first { $0.id == id }.map { "\($0.code) · \($0.localizedLabel)" } ?? id
                 }
-                return Step(number: "\(index + 1).\(position + 1)", type: activity["type"],
+                return Step(number: "\(index + 1).\(position + 1)", title: ImportValues.clean(activity["title"]), type: activity["type"],
                             typeLabel: Pedagogy.label(activity["type"], in: Pedagogy.types), minutes: activity.duration,
                             facts: facts, competencies: competencies,
                             description: students ? "" : ImportValues.clean(activity["description"]),
@@ -122,12 +126,12 @@ struct ExportContent {
         }
     }
 
-    /// Nombre à la française, sans décimales inutiles (12 ; 12,5).
+    /// Nombre formaté selon la langue, sans décimales inutiles (12 ; 12,5 / 12.5).
     static func number(_ value: Double) -> String {
         if value == value.rounded() { return String(Int(value)) }
         var text = String(format: "%.2f", value)
         while text.hasSuffix("0") { text.removeLast() }
-        return text.replacingOccurrences(of: ".", with: ",")
+        return L10n.isEnglish ? text : text.replacingOccurrences(of: ".", with: ",")
     }
     /// Durée lisible : 45 min, 2 h, 1 h 05.
     static func clock(_ minutes: Double) -> String {
@@ -136,12 +140,19 @@ struct ExportContent {
         if rest < 0.01 { return "\(hours) h" }
         return "\(hours) h " + (rest < 10 ? "0" : "") + number(rest)
     }
-    static func plural(_ count: Int, _ word: String) -> String { "\(count) \(word)\(count > 1 ? "s" : "")" }
+    static func plural(_ count: Int, singular: String, plural: String) -> String {
+        "\(count) \(count > 1 ? plural : singular)"
+    }
     func partSummary(_ part: Part) -> String {
-        "Durée : \(Self.clock(part.minutes)) · " + (part.steps.isEmpty ? "aucune activité" : Self.plural(part.steps.count, "activité"))
+        let activitySummary = part.steps.isEmpty
+            ? L10n.tr("aucune activité")
+            : Self.plural(part.steps.count, singular: L10n.tr("activité"), plural: L10n.tr("activités"))
+        return L10n.fmt("Durée : %@ · %@", Self.clock(part.minutes), activitySummary)
     }
     var summary: [String] {
-        [Self.clock(minutes), Self.plural(parts.count, "séance"), Self.plural(activityCount, "activité")]
+        [Self.clock(minutes),
+         Self.plural(parts.count, singular: L10n.tr("séance"), plural: L10n.tr("séances")),
+         Self.plural(activityCount, singular: L10n.tr("activité"), plural: L10n.tr("activités"))]
     }
 
     // Couleurs (hexadécimal RVB).
@@ -224,13 +235,14 @@ enum ExportHTML {
     }
     private static func facts(_ facts: [ExportContent.Fact], className: String) -> String {
         guard !facts.isEmpty else { return "" }
+        let competenciesLabel = L10n.tr("Compétences")
         // Liste d’intitulés et de valeurs ; les deux-points masqués guident l’import d’un document retouché.
         return "<ul class=\"\(className)\">" + facts.map {
-            "<li\($0.label == "Compétences" ? " class=\"wide\"" : "")><strong>\(e($0.label))<span class=\"vh\"> :</span></strong> <span>\(e($0.value))</span></li>"
+            "<li\($0.label == competenciesLabel ? " class=\"wide\"" : "")><strong>\(e($0.label))<span class=\"vh\"> :</span></strong> <span>\(e($0.value))</span></li>"
         }.joined() + "</ul>"
     }
     private static func percent(_ part: Double, _ total: Double) -> String {
-        total > 0 ? "\(Int((part / total * 100).rounded())) %" : ""
+        total > 0 ? (L10n.isEnglish ? "\(Int((part / total * 100).rounded()))%" : "\(Int((part / total * 100).rounded())) %") : ""
     }
     private static func typeStyle(_ type: String) -> String {
         let color = ExportContent.color(type)
@@ -240,13 +252,13 @@ enum ExportHTML {
     static func body(_ content: ExportContent, date: Date) -> String {
         var html: [String] = []
         // En-tête : titre, chiffres clés, fiche, répartition des types d’apprentissage.
-        html.append("<header class=\"cover\"><div class=\"eyebrow\">\(content.students ? "Consignes pour les élèves" : "Scénario pédagogique")</div>")
+        html.append("<header class=\"cover\"><div class=\"eyebrow\">\(e(content.students ? L10n.tr("Consignes pour les élèves") : L10n.tr("Scénario pédagogique")))</div>")
         html.append("<h1>\(e(content.title))</h1>")
         html.append("<div class=\"summary\">" + content.summary.map { "<span>\(e($0))</span>" }.joined() + "</div>")
         if !content.students { html.append(facts(content.facts, className: "facts")) }
         let steps = content.parts.flatMap(\.steps)
         if content.minutes > 0 {
-            html.append("<div class=\"timeline\" role=\"img\" aria-label=\"Déroulé des activités, proportionnel à leur durée\">" + steps.map { step in
+            html.append("<div class=\"timeline\" role=\"img\" aria-label=\"\(e(L10n.tr("Déroulé des activités, proportionnel à leur durée")))\">" + steps.map { step in
                 "<span style=\"flex:\(step.minutes) 1 0;\(typeStyle(step.type))\" title=\"\(e(step.number + " · " + step.typeLabel + " · " + ExportContent.clock(step.minutes)))\"></span>"
             }.joined() + "</div>")
             html.append("<div class=\"legend\">" + content.shares.map { share in
@@ -254,7 +266,7 @@ enum ExportHTML {
             }.joined() + "</div>")
         }
         if !content.parts.isEmpty {
-            html.append("<table class=\"overview\"><thead><tr><th>Séance</th><th>Activités</th><th class=\"time\">Durée</th></tr></thead><tbody>" + content.parts.map { part in
+            html.append("<table class=\"overview\"><thead><tr><th>\(e(L10n.tr("Séance")))</th><th>\(e(L10n.tr("Activités")))</th><th class=\"time\">\(e(L10n.tr("Durée")))</th></tr></thead><tbody>" + content.parts.map { part in
                 "<tr><td><span class=\"num\">\(part.number).</span> \(e(part.title))</td><td><span class=\"dots\">" +
                     part.steps.map { "<i style=\"\(typeStyle($0.type))\" title=\"\(e($0.typeLabel))\"></i>" }.joined() +
                     "</span></td><td class=\"time\">\(ExportContent.clock(part.minutes))</td></tr>"
@@ -266,36 +278,40 @@ enum ExportHTML {
             html.append("<section class=\"intro\"><h2>\(e(section.title))</h2><div class=\"md\">\(markdown(section.markdown))</div></section>")
         }
         if !content.outcomes.isEmpty {
-            html.append("<section class=\"intro\"><h2>Acquis d’apprentissage</h2><ul class=\"outcomes\">" +
+            html.append("<section class=\"intro\"><h2>\(e(L10n.tr("Acquis d’apprentissage")))</h2><ul class=\"outcomes\">" +
                 content.outcomes.map { "<li>\(RichText.inline($0))</li>" }.joined() + "</ul></section>")
         }
 
         for part in content.parts {
             html.append("<section class=\"moment\"><h2><span class=\"num\">\(part.number).</span> \(e(part.title))</h2>")
             html.append("<p class=\"moment-meta\">\(e(content.partSummary(part)))</p>")
-            let panels = [("Objectifs", part.objectives), ("Intentions pédagogiques", part.intentions)].filter { !$0.1.isEmpty }
+            let panels = [(L10n.tr("Objectifs"), part.objectives), (L10n.tr("Intentions pédagogiques"), part.intentions)].filter { !$0.1.isEmpty }
             if !panels.isEmpty {
                 html.append("<div class=\"panels\">" + panels.map { "<div class=\"panel\"><h3>\(e($0.0))</h3><div class=\"md\">\(markdown($0.1))</div></div>" }.joined() + "</div>")
             }
             for step in part.steps {
                 html.append("<article class=\"activity\" style=\"\(typeStyle(step.type))\">")
                 html.append("<h3><span class=\"badge\">\(step.number)</span> <span class=\"kind\">\(e(step.typeLabel))</span></h3>")
+                if !step.title.isEmpty {
+                    html.append("<p class=\"step-title\"><strong class=\"vh\">\(e(L10n.tr("Titre"))) :</strong> \(e(step.title))</p>")
+                }
                 var fiche = step.facts
-                if !step.competencies.isEmpty { fiche.append(.init(label: "Compétences", value: step.competencies.joined(separator: " ; "))) }
+                if !step.competencies.isEmpty { fiche.append(.init(label: L10n.tr("Compétences"), value: step.competencies.joined(separator: " ; "))) }
                 html.append(facts(fiche, className: content.students ? "fiche compact" : "fiche"))
-                if !step.description.isEmpty { html.append(label("Description") + "<div class=\"md\">\(markdown(step.description))</div>") }
+                if !step.description.isEmpty { html.append(label(L10n.tr("Description")) + "<div class=\"md\">\(markdown(step.description))</div>") }
                 if !step.instructions.isEmpty {
                     html.append("<div class=\"consignes\">" + label(content.instructionsLabel) + "<div class=\"md\">\(markdown(step.instructions))</div></div>")
                 }
-                if !step.notes.isEmpty { html.append(label("Notes") + "<div class=\"md muted\">\(markdown(step.notes))</div>") }
+                if !step.notes.isEmpty { html.append(label(L10n.tr("Notes")) + "<div class=\"md muted\">\(markdown(step.notes))</div>") }
                 html.append("</article>")
             }
             if !part.notes.isEmpty {
-                html.append("<div class=\"panel teacher-notes\"><h3>Notes de l’enseignant</h3><div class=\"md\">\(markdown(part.notes))</div></div>")
+                html.append("<div class=\"panel teacher-notes\"><h3>\(e(L10n.tr("Notes de l’enseignant")))</h3><div class=\"md\">\(markdown(part.notes))</div></div>")
             }
             html.append("</section>")
         }
-        html.append("<footer><span>Exporté depuis Scénarisation le \(date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))</span></footer>")
+        let formattedDate = date.formatted(.dateTime.day().month(.wide).year().locale(L10n.locale))
+        html.append("<footer><span>\(e(L10n.fmt("Exporté depuis Scénarisation le %@", formattedDate)))</span></footer>")
         return html.joined(separator: "\n")
     }
 
@@ -336,6 +352,7 @@ enum ExportHTML {
     .teacher-notes{margin-top:18px;background:#fff8e6}
     article.activity{border:1px solid var(--line);border-left:6px solid var(--c);border-radius:14px;padding:18px 22px 16px;margin:16px 0}
     article.activity h3{display:flex;align-items:center;gap:10px;font-size:18px;line-height:1.3;margin:0 0 14px}
+    .step-title{margin:-6px 0 12px;font-size:16px;font-weight:650;color:var(--ink)}
     .badge{display:inline-block;min-width:44px;text-align:center;padding:2px 10px;border-radius:999px;background:var(--tint);color:var(--deep);font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
     ul.fiche{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:10px 18px;padding:12px 16px;background:var(--soft);border-radius:12px;margin-bottom:6px}
     ul.fiche .wide{grid-column:1/-1}
@@ -376,7 +393,7 @@ enum ExportHTML {
         let payload = try ExportPayload.encode(scenario, checksum: StoredZip.crc32(Data(body.utf8)))
             .replacingOccurrences(of: "<", with: "\\u003c")
         return """
-        <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Scénarisation">
+        <!doctype html><html lang="\(L10n.language)"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="Scénarisation">
         <title>\(e(content.title))</title>
         \(math ? KaTeX.head : "")
         <style>\(style)</style>
@@ -509,13 +526,14 @@ final class ExportWord {
     private static func fiche(_ facts: [ExportContent.Fact], fill: String) -> String {
         let columns = 4, width = Self.width / columns
         let caption = RunStyle(bold: true, caps: true, color: "667085", size: 15)
+        let competenciesLabel = L10n.tr("Compétences")
         var rows: [[Cell]] = []
         // Les compétences occupent toute une ligne, sous les modalités.
-        let regular = facts.filter { $0.label != "Compétences" }
+        let regular = facts.filter { $0.label != competenciesLabel }
         let groups = stride(from: 0, to: regular.count, by: columns).map { Array(regular[$0..<min($0 + columns, regular.count)]) }
-            + facts.filter { $0.label == "Compétences" }.map { [$0] }
+            + facts.filter { $0.label == competenciesLabel }.map { [$0] }
         for slice in groups {
-            let wide = slice[0].label == "Compétences"
+            let wide = slice[0].label == competenciesLabel
             func cells(_ text: (ExportContent.Fact) -> String) -> [Cell] {
                 if wide { return [Cell(xml: text(slice[0]), width: width * columns, fill: fill, span: columns)] }
                 return (0..<columns).map { index in
@@ -524,7 +542,7 @@ final class ExportWord {
             }
             rows.append(cells { paragraph(run($0.label, caption), spacing: "w:before=\"0\" w:after=\"0\"") })
             rows.append(cells { fact in
-                fact.label == "Compétences"
+                fact.label == competenciesLabel
                     ? fact.value.components(separatedBy: " ; ").map { paragraph(run($0, RunStyle(size: 19)), spacing: "w:before=\"0\" w:after=\"20\"") }.joined()
                     : paragraph(run(fact.value, RunStyle(bold: true, size: 20)), spacing: "w:before=\"0\" w:after=\"40\"")
             })
@@ -535,7 +553,7 @@ final class ExportWord {
     private func build(date: Date) -> String {
         var xml: [String] = []
         let c = content
-        xml.append(Self.paragraph(Self.run(c.students ? "Consignes pour les élèves" : "Scénario pédagogique"), style: "Eyebrow"))
+        xml.append(Self.paragraph(Self.run(c.students ? L10n.tr("Consignes pour les élèves") : L10n.tr("Scénario pédagogique")), style: "Eyebrow"))
         xml.append(Self.paragraph(Self.run(c.title), style: "Title"))
         xml.append(Self.paragraph(Self.run(c.summary.joined(separator: "  ·  ")), style: "Subtitle"))
 
@@ -566,7 +584,7 @@ final class ExportWord {
                      fill: ExportContent.hex(ExportContent.color(step.type)),
                      borders: Self.line("right", "FFFFFF", size: 12))
             }
-            xml.append(Self.paragraph(Self.run("Déroulé", RunStyle(bold: true, caps: true, color: "667085", size: 16)), keepNext: true, spacing: "w:before=\"200\" w:after=\"80\""))
+            xml.append(Self.paragraph(Self.run(L10n.tr("Déroulé"), RunStyle(bold: true, caps: true, color: "667085", size: 16)), keepNext: true, spacing: "w:before=\"200\" w:after=\"80\""))
             xml.append(Self.table([cells], columns: widths, borders: Self.none, margins: (0, 0), height: 220))
             // Légende des types d’apprentissage.
             let legend = c.shares.map { share in
@@ -582,9 +600,9 @@ final class ExportWord {
             let columns = [5600, 2638, 1400]
             let header = RunStyle(bold: true, caps: true, color: "667085", size: 15)
             let bottom = Self.line("bottom", "E4E7EC")
-            var rows = [[Cell(xml: Self.paragraph(Self.run("Séance", header), spacing: "w:before=\"0\" w:after=\"0\""), width: columns[0], borders: bottom),
-                         Cell(xml: Self.paragraph(Self.run("Activités", header), spacing: "w:before=\"0\" w:after=\"0\""), width: columns[1], borders: bottom),
-                         Cell(xml: Self.paragraph(Self.run("Durée", header), spacing: "w:before=\"0\" w:after=\"0\"", align: "right"), width: columns[2], borders: bottom)]]
+            var rows = [[Cell(xml: Self.paragraph(Self.run(L10n.tr("Séance"), header), spacing: "w:before=\"0\" w:after=\"0\""), width: columns[0], borders: bottom),
+                         Cell(xml: Self.paragraph(Self.run(L10n.tr("Activités"), header), spacing: "w:before=\"0\" w:after=\"0\""), width: columns[1], borders: bottom),
+                         Cell(xml: Self.paragraph(Self.run(L10n.tr("Durée"), header), spacing: "w:before=\"0\" w:after=\"0\"", align: "right"), width: columns[2], borders: bottom)]]
             for part in c.parts {
                 let dots = part.steps.map { Self.run("■", RunStyle(color: ExportContent.hex(ExportContent.color($0.type)), size: 22)) }.joined(separator: Self.run(" ", RunStyle(size: 22)))
                 rows.append([Cell(xml: Self.paragraph(Self.run("\(part.number). ", RunStyle(color: "667085")) + Self.run(part.title, RunStyle(bold: true)), spacing: "w:before=\"0\" w:after=\"0\""), width: columns[0], borders: bottom),
@@ -600,14 +618,14 @@ final class ExportWord {
             xml.append(markdown(section.markdown))
         }
         if !c.outcomes.isEmpty {
-            xml.append(Self.paragraph(Self.run("Acquis d’apprentissage"), style: "Heading1"))
+            xml.append(Self.paragraph(Self.run(L10n.tr("Acquis d’apprentissage")), style: "Heading1"))
             xml.append(c.outcomes.map { Self.paragraph(inline($0), style: "ListParagraph", numbering: 1) }.joined())
         }
 
         for part in c.parts {
             xml.append(Self.paragraph(Self.run("\(part.number). ", RunStyle(color: "98A2B3")) + Self.run(part.title), style: "Heading1"))
             xml.append(Self.paragraph(Self.run(c.partSummary(part)), style: "Meta"))
-            for (title, text) in [("Objectifs", part.objectives), ("Intentions pédagogiques", part.intentions)] where !text.isEmpty {
+            for (title, text) in [(L10n.tr("Objectifs"), part.objectives), (L10n.tr("Intentions pédagogiques"), part.intentions)] where !text.isEmpty {
                 xml.append(Self.paragraph(Self.run(title), style: "Heading3"))
                 xml.append(markdown(text))
             }
@@ -618,11 +636,15 @@ final class ExportWord {
                 xml.append(Self.paragraph(Self.run(step.number + " ", RunStyle(color: deep)) + Self.run(step.typeLabel), style: "Heading2",
                                           border: "<w:left w:val=\"single\" w:sz=\"36\" w:space=\"8\" w:color=\"\(ExportContent.hex(color))\"/>",
                                           fill: tint))
+                if !step.title.isEmpty {
+                    xml.append(Self.paragraph(Self.run(L10n.tr("Titre")), style: "FieldLabel"))
+                    xml.append(Self.paragraph(Self.run(step.title, RunStyle(bold: true, size: 22)), spacing: "w:before=\"0\" w:after=\"120\""))
+                }
                 var facts = step.facts
-                if !step.competencies.isEmpty { facts.append(.init(label: "Compétences", value: step.competencies.joined(separator: " ; "))) }
+                if !step.competencies.isEmpty { facts.append(.init(label: L10n.tr("Compétences"), value: step.competencies.joined(separator: " ; "))) }
                 xml.append(Self.fiche(facts, fill: soft))
                 if !step.description.isEmpty {
-                    xml.append(Self.paragraph(Self.run("Description"), style: "FieldLabel"))
+                    xml.append(Self.paragraph(Self.run(L10n.tr("Description")), style: "FieldLabel"))
                     xml.append(markdown(step.description))
                 }
                 if !step.instructions.isEmpty {
@@ -633,17 +655,18 @@ final class ExportWord {
                                           borders: Self.line("left", ExportContent.hex(color), size: 24), margins: (60, 200), cantSplit: false))
                 }
                 if !step.notes.isEmpty {
-                    xml.append(Self.paragraph(Self.run("Notes"), style: "FieldLabel"))
+                    xml.append(Self.paragraph(Self.run(L10n.tr("Notes")), style: "FieldLabel"))
                     xml.append(markdown(step.notes, RunStyle(color: "475467")))
                 }
                 xml.append(Self.spacer(8))
             }
             if !part.notes.isEmpty {
-                xml.append(Self.paragraph(Self.run("Notes de l’enseignant"), style: "Heading3"))
+                xml.append(Self.paragraph(Self.run(L10n.tr("Notes de l’enseignant")), style: "Heading3"))
                 xml.append(markdown(part.notes))
             }
         }
-        xml.append(Self.paragraph(Self.run("Exporté depuis Scénarisation le \(date.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "fr_FR"))))"), style: "Meta"))
+        let formattedDate = date.formatted(.dateTime.day().month(.wide).year().locale(L10n.locale))
+        xml.append(Self.paragraph(Self.run(L10n.fmt("Exporté depuis Scénarisation le %@", formattedDate)), style: "Meta"))
         return xml.joined()
     }
 
@@ -680,8 +703,9 @@ final class ExportWord {
         let settings = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:settings xmlns:w=\"\(w)\"><w:defaultTabStop w:val=\"708\"/><w:hyphenationZone w:val=\"425\"/><w:characterSpacingControl w:val=\"doNotCompress\"/>" +
             "<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
 
+        let docLang = L10n.isEnglish ? "en-US" : "fr-FR"
         let core = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">" +
-            "<dc:title>\(x(builder.content.title))</dc:title><dc:creator>Scénarisation</dc:creator><dc:language>fr-FR</dc:language>" +
+            "<dc:title>\(x(builder.content.title))</dc:title><dc:creator>Scénarisation</dc:creator><dc:language>\(docLang)</dc:language>" +
             "<dcterms:created xsi:type=\"dcterms:W3CDTF\">\(ISO8601DateFormatter().string(from: date))</dcterms:created></cp:coreProperties>"
 
         let main = "application/vnd.openxmlformats-officedocument.wordprocessingml"
@@ -712,8 +736,9 @@ final class ExportWord {
                 (next.map { "<w:next w:val=\"\($0)\"/>" } ?? "") + "<w:qFormat/>" +
                 "<w:pPr>\(pPr)\(outline.map { "<w:outlineLvl w:val=\"\($0)\"/>" } ?? "")</w:pPr><w:rPr>\(rPr)</w:rPr></w:style>"
         }
+        let docLang = L10n.isEnglish ? "en-US" : "fr-FR"
         return "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:styles xmlns:w=\"\(w)\">" +
-            "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:eastAsia=\"Arial\" w:cs=\"Arial\"/><w:color w:val=\"1F2933\"/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"fr-FR\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>" +
+            "<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:eastAsia=\"Arial\" w:cs=\"Arial\"/><w:color w:val=\"1F2933\"/><w:sz w:val=\"21\"/><w:szCs w:val=\"21\"/><w:lang w:val=\"\(docLang)\" w:eastAsia=\"en-US\" w:bidi=\"ar-SA\"/></w:rPr></w:rPrDefault>" +
             "<w:pPrDefault><w:pPr><w:spacing w:after=\"100\" w:line=\"284\" w:lineRule=\"auto\"/></w:pPr></w:pPrDefault></w:docDefaults>" +
             "<w:style w:type=\"paragraph\" w:default=\"1\" w:styleId=\"Normal\"><w:name w:val=\"Normal\"/><w:qFormat/><w:rPr><w:rFonts w:ascii=\"Arial\" w:hAnsi=\"Arial\" w:eastAsia=\"Arial\" w:cs=\"Arial\"/></w:rPr></w:style>" +
             paragraphStyle("Eyebrow", "Surtitre", pPr: "<w:spacing w:before=\"0\" w:after=\"40\"/>", rPr: "<w:b/><w:caps/><w:color w:val=\"667085\"/><w:spacing w:val=\"20\"/><w:sz w:val=\"17\"/><w:szCs w:val=\"17\"/>") +

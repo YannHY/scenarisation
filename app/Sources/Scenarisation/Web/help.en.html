@@ -1,0 +1,125 @@
+<section id="demarrer">
+<h1>Design, analyze and share a learning scenario</h1>
+<p class="lead">Scénarisation for Mac lets you design and analyze your learning scenarios offline. This section introduces the app’s controls and features.</p>
+<p>The sidebar also provides access to the <a href="https://scenarisation.eu/help.php">complete website guide</a> and pedagogical references: <a href="https://scenarisation.eu/learning-design.php">learning design</a>, <a href="https://scenarisation.eu/bloom.php">Bloom’s taxonomy</a>, and the <a href="https://scenarisation.eu/cadre-conversationnel.php">Conversational Framework</a>. These documents, along with their icons and diagrams, are bundled in the app and available offline.</p>
+<h2>Getting started</h2>
+<p>On launch, the welcome window offers four starting points:</p>
+<ul>
+<li><strong>Create a scenario</strong> opens a blank designer;</li>
+<li><strong>Import a template</strong> opens the library of 28 templates from the website;</li>
+<li><strong>Open a scenario</strong> loads a file exported from the website or the app;</li>
+<li><strong>Create with AI</strong> opens a guided chat to build your scenario.</li>
+</ul>
+<p>The designer follows macOS conventions: the sidebar gives access to <strong>Design</strong>, <strong>Settings</strong>, <strong>Analysis</strong>, <strong>Timeline</strong>, <strong>AI Assistant</strong>, and the list of moments. At the top, the <strong>Search</strong> field (<kbd>⌥⌘F</kbd>) queries scenarisation.eu just like its search engine: help, templates, shared scenarios, competencies, prompts, references, and other pages, with the same category filters. Results temporarily replace the sidebar during a search and open in your browser; <kbd>Esc</kbd> clears the search. Only your search terms are sent to the website, without signing in. The toolbar brings together view modes, templates, import, AI assistant, export, account sync, and sharing. <strong>File → Save</strong> chooses where to store the document; macOS then handles autosave automatically. <strong>Edit → Undo</strong> reverts any change.</p>
+<p>With <strong>Create with AI</strong>, your configured service is reused automatically. If no model is ready yet, pick a service in Settings: ChatGPT, Claude, Gemini, Grok, Mistral, OpenAI, a local model on your Mac (Ollama, LM Studio), or another compatible service. The <strong>Working with the AI assistant</strong> section details these options. You can switch services or models from the chat menu. The assistant follows the CLI workflow questions in small steps: topic, audience, duration, delivery mode, objectives, learning outcomes, constraints, and frameworks. After reviewing the proposal, <strong>Apply</strong> opens your scenario in the designer.</p>
+</section>
+
+<section id="mise-en-forme">
+<h2>Formatting text (Markdown)</h2>
+<p>Long fields—descriptions, instructions, objectives, intentions, and notes—support lightweight Markdown formatting, identical to the website. Click the <strong>Expand</strong> icon on any field to open the full editor with its <strong>formatting bar</strong>, <strong>formula assistant</strong>, and <strong>live preview</strong> (Write, Side by Side, or Preview). Inside cards, Markdown and formulas are always displayed rendered. To enter or edit text, click the <strong>Expand</strong> arrows (or click the content directly) to open the expanded editor.</p>
+<table>
+<tr><th>To get</th><th>Type</th><th>Button</th><th>Shortcut</th></tr>
+<tr><td><strong>Bold</strong></td><td><code>**text**</code></td><td>B</td><td><kbd>⌘B</kbd></td></tr>
+<tr><td><em>Italic</em></td><td><code>*text*</code></td><td>I</td><td><kbd>⌘I</kbd></td></tr>
+<tr><td>Heading</td><td><code>## Heading</code></td><td>Aa</td><td><kbd>⇧⌘H</kbd></td></tr>
+<tr><td>Bulleted list</td><td><code>- item</code></td><td>•</td><td><kbd>⇧⌘L</kbd></td></tr>
+<tr><td>Numbered list</td><td><code>1. item</code></td><td>1.</td><td><kbd>⇧⌘7</kbd></td></tr>
+<tr><td>Quote</td><td><code>&gt; quote</code></td><td>❝</td><td><kbd>⇧⌘Q</kbd></td></tr>
+<tr><td>Link or resource</td><td><code>[title](https://…)</code></td><td>Link</td><td><kbd>⌘K</kbd></td></tr>
+<tr><td>Formula</td><td><code>$…$</code> or <code>$$…$$</code></td><td>∑</td><td><kbd>⇧⌘M</kbd></td></tr>
+</table>
+<p>With no selection, a button inserts a pre-selected placeholder that you can immediately type over. To create a link, select its label, press <kbd>⌘K</kbd>, then replace <code>https://</code> with the target URL. Inside a list, <kbd>Return</kbd> creates the next bullet or number; on an empty item, it ends the list; <kbd>⇧Return</kbd> inserts a plain line break. All edits can be undone with <kbd>⌘Z</kbd>.</p>
+</section>
+
+<section id="latex">
+<h2>Writing math formulas with LaTeX</h2>
+<p>In the expanded editor, click <strong>∑</strong> (or press <kbd>⇧⌘M</kbd>). The assistant lets you type a formula, check its rendered preview immediately, and start from templates grouped by category: essentials, operators, relations, sets, Greek letters, and structures. Any formula selected in the text is loaded into the assistant for editing.</p>
+<table>
+<tr><th>Use</th><th>Syntax</th><th>Output</th></tr>
+<tr><td>Inline formula</td><td><code>The circle satisfies $x^2 + y^2 = 1$.</code></td><td>The circle satisfies $x^2 + y^2 = 1$.</td></tr>
+<tr><td>Centered formula</td><td><code>$$\frac{a}{b}$$</code></td><td>$$\frac{a}{b}$$</td></tr>
+<tr><td>Linear function</td><td><code>$f(x) = ax + b$</code></td><td>$f(x) = ax + b$</td></tr>
+</table>
+<p>The <strong>Inline</strong> button wraps the formula in single <code>$</code> signs; <strong>Centered</strong> places it on its own lines between <code>$$</code>. Rendering uses KaTeX bundled in the app and works offline. HTML export also renders formulas; JSON, Markdown, CSV, and Excel exports keep the LaTeX source so it remains editable and reimportable.</p>
+</section>
+
+<section id="fichiers">
+<h2>Saving, importing and exporting</h2>
+<p>The native document format is a <strong>JSON</strong> file compatible with the website. Any fields not yet shown in the app are preserved on save.</p>
+<h3>Accessing your scenarios from the website</h3>
+<p><strong>File → My Account &amp; Scenarios… → Sign in to Scénarisation</strong> opens your browser. Sign in to your website account and authorize the app, then return to your Mac. <strong>Open</strong> downloads a scenario from the website to this Mac. Any scenario created in the app is added to your account as soon as it has a title or a moment while signed in; it stays private unless you share it.</p>
+<p>Syncing is automatic: your edits are sent to the website a few seconds after you stop typing, and changes made elsewhere (on the website, on another device, or by a colleague) are fetched on open and merged field by field. The sync button in the toolbar shows the scenario’s status and lets you trigger a sync; offline, edits wait safely on your Mac. If two versions cannot be merged, <strong>Keep both versions</strong> preserves the website version and creates a copy of your work. A scenario deleted on the website is also removed from this Mac unless it has unsent edits, in which case it stays marked “Deleted on website”. <strong>Account → Sign out</strong> keeps local copies and their changes; sign back in with the same account to resume syncing.</p>
+<p><strong>Scenario → Import Scenario</strong> (<kbd>⇧⌘I</kbd>), the welcome window, and <strong>File → Open</strong> accept JSON, Markdown, CSV, Excel (<code>.xlsx</code>), HTML, Word (<code>.docx</code>), and legacy LDJ files. Both teacher and student exports from the website are recognized. Only information present in the file is imported; when a duration is missing, it defaults to 10 minutes and can be adjusted. Save the scenario as JSON afterward to preserve its full editable structure.</p>
+<h3>Export formats</h3>
+<table>
+<tr><th>Format</th><th>Best for…</th></tr>
+<tr><td>JSON</td><td>Keeping all structured data and reimporting the scenario on the website or in the app.</td></tr>
+<tr><td>Markdown</td><td>Editing as plain text, version control, or sharing with an AI. LaTeX code stays editable.</td></tr>
+<tr><td>HTML</td><td>Sharing a standalone page readable in any browser, with rendered math formulas.</td></tr>
+<tr><td>Word</td><td>Reviewing, commenting, printing, or distributing an office document.</td></tr>
+<tr><td>Excel, CSV</td><td>Analyzing, filtering, or reworking activities in a spreadsheet.</td></tr>
+</table>
+<p>Export offers both <strong>teacher</strong> and <strong>student</strong> versions; the student version omits teacher-only metadata, objectives, notes, and descriptions.</p>
+<h3>Starting from a template</h3>
+<p><strong>Scenario → Import Template</strong> (<kbd>⇧⌘M</kbd>) opens the website’s template library with search and filters. Simply replace bracketed placeholders such as <code>[SUBJECT]</code> or <code>[CONCEPT 1]</code> with your own course content.</p>
+</section>
+
+<section id="partager">
+<h2>Sharing a scenario with colleagues</h2>
+<p>Any scenario linked to your account can be shared with other teachers. Click <strong>Share</strong> in the designer toolbar, enter a colleague’s account email address, choose their permissions, and click <strong>Invite</strong>. Your colleague must have a verified account on scenarisation.eu; the scenario then appears in <strong>My Account &amp; Scenarios</strong> on Mac or iPad.</p>
+<table>
+<tr><th>Permission</th><th>What the teacher can do</th></tr>
+<tr><td>Can edit</td><td>Edit the scenario alongside you; changes appear for everyone within a few seconds.</td></tr>
+<tr><td>Can view</td><td>Browse the scenario, follow updates, and export it without making edits. A <strong>View only</strong> banner indicates this mode.</td></tr>
+<tr><td>Owner</td><td>Invite people, change permissions, remove collaborators, and delete the scenario.</td></tr>
+</table>
+<p>To change an invited teacher’s permissions, choose <strong>Can edit</strong> or <strong>Can view</strong> in the menu next to their name; the ⊗ button removes them from sharing. The change takes effect within seconds if they have the scenario open, or next time they open it.</p>
+<h3>Collaborating together</h3>
+<p>The initials of active colleagues replace the <strong>Share</strong> button. A card a colleague is working on is highlighted in their color with their name; in the expanded editor, a banner alerts you when they are editing the same text. Changes merge field by field and, within the same text, line by line: if two people edit the exact same sentence at the same time, the last saved version wins. <strong>Edit → Undo</strong> only reverts your own edits. Moment layout and collapsed intentions remain personal to each user.</p>
+<p>An invited teacher can <strong>Leave share</strong> from the share window or from <strong>My Account &amp; Scenarios</strong>: the scenario is removed from their account and device while the owner keeps it. If the owner deletes the scenario, it is removed for everyone. A scenario can be shared with up to 20 teachers. The website does not display shared scenarios yet.</p>
+</section>
+
+<section id="assistant">
+<h2>Working with the AI assistant</h2>
+<p>The <strong>AI Assistant</strong> inspector (<kbd>⌥⌘I</kbd>) connects to the AI service of your choice: ChatGPT, Claude, Gemini, Grok, Mistral, a local model on your Mac, and more. Each request sends the full scenario and conversation to the chosen service; nothing is sent during ordinary editing. The assistant can ask clarifying questions, explain choices, or draft a proposal grounded in Bloom’s learning outcomes, learning types, and constructive alignment with assessment.</p>
+<p>To avoid repeating your subject, grade levels, or school system, fill in <strong>My teaching context</strong> in Assistant Settings. This text is sent with every chat and AI Help request, while specific instructions in your prompt always take precedence.</p>
+<p>It can query catalogs, calculate durations, and prepare targeted edits. All changes stay in a temporary copy: <strong>Preview</strong> shows both versions side by side, <strong>Apply</strong> replaces the scenario (undoable), and <strong>Discard</strong> leaves your document untouched. Technical validation never replaces your pedagogical judgment. <strong>New conversation</strong> clears the chat and any pending proposal; conversations are not saved in the scenario file.</p>
+<p>For quick help on a single field, open the expanded editor for an activity description, instructions, or objective, then click the <strong>AI Help</strong> (sparkles) icon at the top of the window. Describe what you need and click <strong>Generate</strong>, or use <strong>Rephrase</strong>, <strong>Shorten</strong>, or <strong>Refine</strong> on existing text. The configured model receives the text and its pedagogical context. Review and adjust the suggestion before choosing <strong>Insert</strong> or <strong>Replace</strong>: only that field is changed, and you can undo with <kbd>⌘Z</kbd>. Closing the window discards the suggestion.</p>
+<h3>Choosing an AI service</h3>
+<p>In Assistant Settings, the <strong>Service</strong> menu offers three ways to connect.</p>
+<ul>
+<li><strong>With your account</strong>: use your existing subscription, without an API key, within its limits. For <strong>ChatGPT</strong>, click <strong>Continue with ChatGPT</strong> and authorize subscription access; <strong>Manage usage</strong> opens your limits. <strong>Claude</strong>, <strong>Gemini / Antigravity</strong>, and <strong>Grok</strong> connect through each provider’s official tool (<strong>Claude Code</strong>, <strong>Antigravity CLI</strong>, or <strong>Grok Build</strong>): install it using the link in Settings, then click <strong>Continue</strong>. Removing the account from the app preserves the tool’s own login. These three services are only available on Mac.</li>
+<li><strong>On this Mac</strong>: <strong>Ollama</strong> or <strong>LM Studio</strong> run models locally on your Mac; your scenario never leaves your computer.</li>
+<li><strong>With an API key</strong>: <strong>OpenAI</strong>, <strong>Mistral</strong>, <strong>Claude (API key)</strong>, or <strong>Gemini (API key)</strong>. Create a key on the provider’s website via <strong>Get an API key</strong>, paste it, and click <strong>Connect</strong>. Keys are stored in Keychain. <strong>Other compatible service</strong> accepts the URL of any OpenAI-compatible API endpoint.</li>
+</ul>
+<p><strong>Subscription or API key?</strong> An API key is billed per use by the provider, separately from any consumer subscription: a Claude Pro or ChatGPT Plus subscription does not include API credits. Google offers a free tier with limited quotas for Gemini. How a provider handles your prompts depends on your plan and country—check their terms.</p>
+<p><strong>On iPad</strong>, CLI tools (Claude Code, Antigravity CLI, Grok Build) and local servers (Ollama, LM Studio) cannot run. iPad therefore offers ChatGPT with your account and API-key services. To use Claude or Gemini on iPad, select <strong>Claude (API key)</strong> or <strong>Gemini (API key)</strong>.</p>
+<p><strong>Reasoning effort</strong>: with an account-connected service, this setting—available in the model menu at the top of the assistant and beneath the model picker in Settings—controls how long the model reasons before writing. <strong>Low</strong>, the default, replies fastest. <strong>Medium</strong> or <strong>High</strong> can help with complex requests, but increases wait time and uses more of your quota. API-key services and models on this Mac keep each model’s default setting.</p>
+<p><strong>Switching services</strong> never disconnects anything: each service remembers its sign-in, key, and selected model. Use the menu beneath the assistant title to switch back to a configured service or pick another model.</p>
+</section>
+
+<section id="raccourcis">
+<h2>Keyboard shortcuts</h2>
+<table>
+<tr><th>Action</th><th>Shortcut</th></tr>
+<tr><td>New scenario · Open · Save</td><td><kbd>⌘N</kbd> · <kbd>⌘O</kbd> · <kbd>⌘S</kbd></td></tr>
+<tr><td>Home</td><td><kbd>⇧⌘0</kbd></td></tr>
+<tr><td>Add a moment</td><td><kbd>⇧⌘N</kbd></td></tr>
+<tr><td>Import template · Import file</td><td><kbd>⇧⌘M</kbd> · <kbd>⇧⌘I</kbd></td></tr>
+<tr><td>Export</td><td><kbd>⇧⌘E</kbd></td></tr>
+<tr><td>List · Columns · Grid</td><td><kbd>⌘1</kbd> · <kbd>⌘2</kbd> · <kbd>⌘3</kbd></td></tr>
+<tr><td>AI Assistant</td><td><kbd>⌥⌘I</kbd></td></tr>
+<tr><td>Search the website</td><td><kbd>⌥⌘F</kbd></td></tr>
+<tr><td>Send a message to the assistant</td><td><kbd>↩</kbd> or <kbd>⌘↩</kbd></td></tr>
+<tr><td>New line in a message</td><td><kbd>⇧↩</kbd></td></tr>
+<tr><td>Help</td><td><kbd>⌘?</kbd></td></tr>
+<tr><td>Formatting (in an expanded field)</td><td><kbd>⌘B</kbd> <kbd>⌘I</kbd> <kbd>⌘K</kbd> <kbd>⇧⌘H</kbd> <kbd>⇧⌘L</kbd> <kbd>⇧⌘7</kbd> <kbd>⇧⌘Q</kbd> <kbd>⇧⌘M</kbd></td></tr>
+</table>
+<p class="note">Inside an expanded field, <kbd>⇧⌘M</kbd> opens the formula assistant instead of the template library.</p>
+</section>
+
+<section id="licence">
+<h2>License and credits</h2>
+<p>Scénarisation is inspired by the <a href="https://www.ucl.ac.uk/learning-designer/">UCL Learning Designer</a> (UCL Knowledge Lab, UCL Institute of Education, 2013–2026). Designed and developed by Yann Houry and François Jourde (2026). Website source code: <a href="https://github.com/YannHY/scenarisation">github.com/YannHY/scenarisation</a>.</p>
+<p>Original code and content are licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.en">Creative Commons Attribution–ShareAlike 4.0 International (CC BY-SA 4.0)</a>. Full terms, third-party components, and the complete license text appear in <strong>Help → License and Credits</strong>. The website’s <a href="https://scenarisation.eu/conditions-utilisation.php">terms of use</a> and <a href="https://scenarisation.eu/politique-confidentialite.php">privacy policy</a> are bundled in the <strong>Legal information</strong> section of this window.</p>
+</section>

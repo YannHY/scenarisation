@@ -222,6 +222,7 @@ function native_api_unshare(PDO $db, int $userId, array $input): array
     try {
         $db->prepare('DELETE FROM design_collaborators WHERE design_id = ? AND user_id = ?')->execute([$designId, $target]);
         $db->prepare('DELETE FROM design_presence WHERE design_id = ? AND user_id = ?')->execute([$designId, $target]);
+        $db->prepare('DELETE FROM design_organization WHERE design_id = ? AND user_id = ?')->execute([$designId, $target]);
         $db->commit();
     } catch (Throwable $error) {
         if ($db->inTransaction()) $db->rollBack();
