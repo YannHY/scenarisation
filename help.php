@@ -30,7 +30,7 @@ CANDIDAT list competencies --framework crcn --search sources
 CANDIDAT init --help
 CANDIDAT add-activity --help
 
-Le CLI retenu doit réussir toutes les commandes de catalogue, y compris celles des référentiels et des libellés de compétences. L’aide de `init` doit inclure `--school-system`, `--school-level`, `--competency-framework` et `--teacher-materials`. L’aide de `add-activity` doit inclure `--group`, `--teaching`, `--pacing`, `--mode`, `--evaluation` et `--aias`. Le CLI doit également prendre en charge `validate --strict-pedagogy`. Un simple succès de `--help` ne suffit pas.
+Le CLI retenu doit réussir toutes les commandes de catalogue, y compris celles des référentiels et des libellés de compétences. L’aide de `init` doit inclure `--school-system`, `--school-level`, `--competency-framework` et `--teacher-materials`. L’aide de `add-activity` doit inclure `--title`, `--group`, `--teaching`, `--pacing`, `--mode`, `--evaluation` et `--aias`. Le CLI doit également prendre en charge `validate --strict-pedagogy`. Un simple succès de `--help` ne suffit pas.
 
 Si la commande globale existe mais n’est pas compatible, indique-moi simplement qu’elle doit être mise à jour et demande-moi l’autorisation de lancer `scenarisation upgrade`. Après mon accord explicite, effectue la mise à jour et recommence les vérifications.
 
@@ -146,7 +146,7 @@ Utilise les valeurs canoniques ci-dessus pour `--pacing` et `--mode` ; le CLI ac
 
 Ne mets jamais de phrases longues dans les champs contrôlés comme `--school-system`, `--school-level`, `--group`, `--teaching`, `--evaluation`, `--type` ou `--pacing`.
 
-Utilise `--description` pour décrire l’activité du point de vue pédagogique et `--instructions` pour les consignes directement adressées aux élèves. Place les critères, supports, rôle de l’enseignant, modalités de différenciation et autres détails dans `--notes`, `--objectives` ou `--intentions` selon leur portée.
+Utilise `--title` pour nommer brièvement chaque activité, `--description` pour décrire l’activité du point de vue pédagogique et `--instructions` pour les consignes directement adressées aux élèves. Place les critères, supports, rôle de l’enseignant, modalités de différenciation et autres détails dans `--notes`, `--objectives` ou `--intentions` selon leur portée.
 
 Commandes à utiliser obligatoirement autant que possible :
 - $SCENARISATION init
@@ -166,7 +166,7 @@ Procédure recommandée :
 7. Exécute `prompt design.json`.
 
 Le scénario doit inclure :
-- des moments clairement titrés ;
+- des moments et des activités clairement titrés ;
 - des intentions pédagogiques explicites ;
 - des activités variées ;
 - des durées réalistes ;
@@ -279,7 +279,7 @@ CANDIDATE list competencies --framework crcn --search sources
 CANDIDATE init --help
 CANDIDATE add-activity --help
 
-The selected CLI must successfully run every catalog command, including the competency-framework and competency-label commands. The `init` help must include `--school-system`, `--school-level`, `--competency-framework`, and `--teacher-materials`. The `add-activity` help must include `--group`, `--teaching`, `--pacing`, `--mode`, `--evaluation`, and `--aias`. The CLI must also support `validate --strict-pedagogy`. A successful `--help` alone is not sufficient.
+The selected CLI must successfully run every catalog command, including the competency-framework and competency-label commands. The `init` help must include `--school-system`, `--school-level`, `--competency-framework`, and `--teacher-materials`. The `add-activity` help must include `--title`, `--group`, `--teaching`, `--pacing`, `--mode`, `--evaluation`, and `--aias`. The CLI must also support `validate --strict-pedagogy`. A successful `--help` alone is not sufficient.
 
 If the global command exists but is incompatible, simply tell me that it must be updated and ask for permission to run `scenarisation upgrade`. After my explicit approval, perform the update and repeat the checks.
 
@@ -395,7 +395,7 @@ Use the canonical values above for `--pacing` and `--mode`; the CLI also accepts
 
 Never put long sentences in controlled fields such as `--school-system`, `--school-level`, `--group`, `--teaching`, `--evaluation`, `--type`, or `--pacing`.
 
-Use `--description` for the pedagogical description of the activity and `--instructions` for directions addressed directly to students. Put criteria, resources, the teacher’s role, differentiation, and other details in `--notes`, `--objectives`, or `--intentions` according to their scope.
+Use `--title` to give each activity a short title, `--description` for the pedagogical description of the activity, and `--instructions` for directions addressed directly to students. Put criteria, resources, the teacher’s role, differentiation, and other details in `--notes`, `--objectives`, or `--intentions` according to their scope.
 
 Use these commands whenever possible:
 - $SCENARISATION init
@@ -415,7 +415,7 @@ Recommended process:
 7. Run `prompt design.json`.
 
 The scenario must include:
-- clearly titled moments;
+- clearly titled moments and activities;
 - explicit pedagogical intentions;
 - varied activities;
 - realistic durations;
@@ -573,7 +573,7 @@ PROMPT;
                     <li><strong>Décrire le contexte.</strong> Renseignez le titre, la description, la commande institutionnelle, les objectifs d’enseignement, les concepteurs, les enseignants, le matériel enseignant (outils, équipements, logiciels et services en ligne nécessaires), la taille du groupe, la modalité et la durée prévue. Pour le niveau, choisissez d’abord un système ou une classification, puis la classe correspondante. Le catalogue couvre la France, la Suisse, les États-Unis, les trois communautés belges, les quatre systèmes du Royaume-Uni et les systèmes transnationaux des Écoles européennes et du Baccalauréat international (IB). ISCED 2011 est proposé séparément comme classification internationale de comparaison. La durée peut être exprimée en jours, heures et minutes&nbsp;; le nombre d’heures correspondant à une journée est configurable.</li>
                     <li><strong>Formuler les acquis attendus.</strong> Indiquez ce que les apprenants devront être capables de faire à la fin. Reliez si nécessaire chaque acquis à un niveau de la taxonomie révisée de Bloom et choisissez un verbe d’action observable.</li>
                     <li><strong>Structurer le parcours en moments.</strong> Un moment correspond à une phase cohérente de la séance ou de la séquence : lancement, exploration, entraînement, mise en commun, production ou évaluation.</li>
-                    <li><strong>Ajouter les activités.</strong> Pour chacune, précisez le type d’apprentissage, la durée, l’organisation du groupe, le mode d’enseignement, le rythme, la modalité, l’évaluation, les consignes et les ressources.</li>
+                    <li><strong>Ajouter les activités.</strong> Pour chacune, précisez un titre, le type d’apprentissage, la durée, l’organisation du groupe, le mode d’enseignement, le rythme, la modalité, l’évaluation, les consignes et les ressources.</li>
                     <li><strong>Visualiser puis ajuster.</strong> Comparez la durée prévue avec la somme des activités et observez les graphiques de répartition. Ces indicateurs éclairent votre décision ; ils ne remplacent pas votre jugement pédagogique.</li>
                 </ol>
                 <div class="help-callout">
@@ -585,7 +585,7 @@ PROMPT;
 
             <article class="help-section" id="moments-activites">
                 <h2>Organiser les moments et les activités</h2>
-                <p>Chaque moment correspond à une phase cohérente de la séance ou de la séquence : lancement, exploration, mise en commun, entraînement, production, évaluation, etc. Un moment possède un titre, des objectifs, des choix pédagogiques et des notes. Les moments et les activités peuvent être réordonnés ou dupliqués.</p>
+                <p>Chaque moment correspond à une phase cohérente de la séance ou de la séquence&nbsp;: lancement, exploration, mise en commun, entraînement, production, évaluation, etc. Un moment possède un titre, des objectifs, des choix pédagogiques et des notes, et regroupe des activités disposant chacune d’un titre, de réglages pédagogiques et de contenus. Les moments et les activités peuvent être réordonnés ou dupliqués.</p>
                 <h3 id="dupliquer-moment-activite">Dupliquer un moment ou une activité</h3>
                 <p>La duplication permet de reprendre rapidement une structure existante avant d’en adapter seulement les éléments qui changent.</p>
                 <div class="help-grid">
@@ -595,7 +595,7 @@ PROMPT;
                     </div>
                     <div class="help-card">
                         <strong><span class="help-card-icon"><i class="fa-regular fa-copy" aria-hidden="true"></i></span>Dupliquer une activité</strong>
-                        <span>Utilisez l’icône de copie dans la barre d’outils de l’activité, juste avant la croix de suppression. Tous ses réglages et contenus — durée, modalités, AIAS, compétences, description, consignes et notes — sont repris dans une nouvelle activité placée juste après l’originale.</span>
+                        <span>Utilisez l’icône de copie dans la barre d’outils de l’activité, juste avant la croix de suppression. Tous ses réglages et contenus — titre, durée, modalités, AIAS, compétences, description, consignes et notes — sont repris dans une nouvelle activité placée juste après l’originale.</span>
                     </div>
                 </div>
                 <div class="help-callout">
@@ -627,6 +627,7 @@ PROMPT;
                             <tr><td>Modalité</td><td>En classe, sur site, en ligne, hybride ou autre</td><td>Décrit le lieu et le mode de participation.</td></tr>
                             <tr><td>Évaluation</td><td>Aucune, diagnostique, formative, sommative, certificative</td><td>Rend explicite la fonction évaluative de l’activité.</td></tr>
                             <tr><td>AIAS</td><td>À définir, non pertinent ou niveaux 1 à 5</td><td>Décrit le rôle de l’IA dans la tâche, indépendamment de sa fonction évaluative.</td></tr>
+                            <tr><td>Titre de l’activité</td><td>Texte libre</td><td>Nomme brièvement l’activité au-dessus de sa description&nbsp;; apparaît dans le tableau, la grille, la chronologie, la page publique et les exports.</td></tr>
                             <tr><td>Description de l’activité</td><td>Texte libre</td><td>Décrit l’intention pédagogique, le déroulement et l’organisation de l’activité du point de vue de l’enseignant.</td></tr>
                             <tr><td>Consignes pour les élèves</td><td>Texte libre</td><td>Formule les actions attendues dans un langage directement adressé aux élèves : étapes, production attendue et critères utiles.</td></tr>
                             <tr><td>Ressources</td><td>Liens Markdown dans les textes</td><td>Associe les supports, documents, vidéos ou outils avec la syntaxe <code>[titre](URL)</code>.</td></tr>
@@ -739,8 +740,8 @@ PROMPT;
                 </ul>
                 <h3>Consulter la chronologie des activités</h3>
                 <p>Dans ce même panneau supérieur, cliquez sur l’onglet <strong>Chronologie</strong>. Chaque activité y est positionnée selon sa durée et son ordre afin de donner une autre lecture de la séquence.</p>
-                <h3>Choisir l’affichage du scénario</h3>
-                <p>Plus bas dans l’éditeur, la barre d’outils située au-dessus du scénario permet de choisir <strong>Liste</strong> pour une lecture linéaire, <strong>Colonnes</strong> pour comparer les moments ou <strong>Grille</strong> pour obtenir une vue plus compacte. Ces trois boutons modifient uniquement la présentation des moments et des activités.</p>
+                <h3 id="affichage-scenario">Choisir l’affichage du scénario</h3>
+                <p>Plus bas dans l’éditeur, la barre d’outils située au-dessus du scénario permet de choisir <strong>Liste</strong> pour une lecture linéaire, <strong>Colonnes</strong> pour comparer les moments ou <strong>Grille</strong> pour obtenir une vue tabulaire plus compacte. Le bouton <strong>Détails</strong> masque ou réaffiche les objectifs et les choix pédagogiques de chaque moment, ainsi que la description, les consignes et les compétences de chaque activité&nbsp;: il ne reste alors que les titres et les choix pédagogiques pour embrasser une séquence d’un coup d’œil.</p>
                 <h3 id="reglages-affichage">Adapter l’affichage du site</h3>
                 <p>Le menu du compte, ouvert par l’icône de profil en haut à droite, contient une section <strong>Affichage</strong>, disponible avec ou sans connexion&nbsp;:</p>
                 <ul>
@@ -760,8 +761,17 @@ PROMPT;
                 <h3 id="sauvegarde-avec-compte">Avec un compte</h3>
                 <p>Le bouton <strong>Enregistrer</strong> associe le scénario à votre compte. Vous pouvez ensuite le retrouver, le rouvrir, le renommer ou le supprimer depuis la page de vos scénarios.</p>
                 <p>Lorsque vous êtes connecté, vos modifications sont aussi sauvegardées automatiquement quelques dizaines de secondes après la dernière saisie, et presque immédiatement dans un scénario partagé. Si la version enregistrée a changé ailleurs entre-temps, les deux versions sont fusionnées&nbsp;: voir <a href="#fusion-modifications">Fusion automatique des modifications</a>.</p>
-                <h3 id="app-mac">Retrouver ses scénarios dans l’app pour Mac</h3>
-                <p><a href="app.php">Scénarisation pour Mac</a> est une app native qui fonctionne hors ligne. Connectez-vous avec votre compte Scénarisation pour retrouver les mêmes scénarios dans l’app et sur le site&nbsp;: la synchronisation est automatique et les modifications faites hors connexion sont envoyées dès le retour du réseau. Les scénarios partagés avec vous y apparaissent également.</p>
+                <h3 id="classer-scenarios">Classer et retrouver ses scénarios</h3>
+                <p>Sur la page <a href="my-designs.php">Mes scénarios</a>, vous pouvez organiser votre bibliothèque grâce aux dossiers, aux étiquettes et aux favoris&nbsp;:</p>
+                <ul>
+                    <li><strong>Dossiers</strong>&nbsp;: créez des dossiers en couleur, renommez-les ou changez leur teinte, puis déplacez-y vos scénarios par glisser-déposer ou avec le bouton <strong>Classer</strong>. Supprimer un dossier laisse ses scénarios dans votre bibliothèque.</li>
+                    <li><strong>Étiquettes</strong>&nbsp;: ajoutez une ou plusieurs étiquettes à chaque scénario, puis cliquez sur une étiquette dans la barre de filtres pour n’afficher que les scénarios associés.</li>
+                    <li><strong>Favoris</strong>&nbsp;: marquez vos scénarios importants d’une étoile pour les retrouver en un clic dans la vue <strong>Favoris</strong>.</li>
+                    <li><strong>Recherche, filtres et tri</strong>&nbsp;: filtrez par titre, dossier, étiquette ou date de modification, et triez par date ou par ordre alphabétique.</li>
+                </ul>
+                <p>Ce classement est propre à votre compte&nbsp;: il se synchronise automatiquement entre le site, le Mac et l’iPad, et ranger un scénario partagé avec vous ne modifie pas le classement de ses autres membres.</p>
+                <h3 id="app-mac">Retrouver ses scénarios sur Mac et iPad</h3>
+                <p>Les apps <a href="app.php">Scénarisation pour Mac et pour iPad</a> fonctionnent hors ligne. Connectez-vous avec votre compte Scénarisation pour retrouver les mêmes scénarios, dossiers, étiquettes et favoris dans les apps et sur le site&nbsp;: la synchronisation est automatique et les modifications faites hors connexion sont envoyées dès le retour du réseau. Les scénarios partagés avec vous y apparaissent également. Lorsque votre Mac ou votre iPad est réglé en anglais, l’interface et l’aide des apps s’affichent en anglais.</p>
                 <h3 id="publier-lien">Publier un lien consultable</h3>
                 <p>Un scénario enregistré peut être publié pour générer une page de lecture partageable. Cette page présente les paramètres, les moments, les activités, les durées, les liens et les compétences numériques, mais ne permet pas aux visiteurs de modifier l’original.</p>
                 <ul>
@@ -797,7 +807,7 @@ PROMPT;
 
             <article class="help-section" id="collaboration">
                 <h2>Travailler à plusieurs</h2>
-                <p>Invitez des collègues à concevoir un scénario avec vous ou simplement à le consulter. Chacun travaille sur son propre appareil, sur le site ou dans l’app pour Mac.</p>
+                <p>Invitez des collègues à concevoir un scénario avec vous ou simplement à le consulter. Chacun travaille sur son propre appareil, sur le site ou dans l’app pour Mac ou iPad.</p>
                 <h3 id="inviter-collegues">Inviter des collègues</h3>
                 <ol>
                     <li>Enregistrez d’abord le scénario dans votre compte.</li>
@@ -892,6 +902,9 @@ Description générale du scénario.
 ### Commande institutionnelle
 Contexte ou demande de départ.
 
+### Matériel enseignant
+Vidéoprojecteur et tablettes.
+
 ### Objectifs
 Objectifs généraux de la formation.
 
@@ -909,6 +922,7 @@ Objectifs généraux de la formation.
 &gt; Notes de la séance
 
 ### 1.1 Investiguer
+- Titre: Comparer trois propositions
 - Durée: 30 min
 - Groupe: Sous-groupes
 - Enseignement: Enseignement guidé
@@ -945,7 +959,7 @@ Objectifs généraux de la formation.
                 <h3 id="markdown-modifications">Ce que vous pouvez modifier</h3>
                 <p>Vous pouvez modifier le titre, les paramètres, la description, la commande institutionnelle, les objectifs, les acquis d’apprentissage, les titres et contenus des moments, ainsi que les activités et tous leurs champs.</p>
                 <h3 id="markdown-libelles">Libellés à conserver</h3>
-                <p>Évitez de changer les libellés fixes <code>## Paramètres</code>, <code>## Séances</code>, <code>- Système scolaire:</code>, <code>- Niveau:</code>, <code>- Durée:</code>, <code>- Groupe:</code>, <code>- Enseignement:</code>, <code>- Rythme:</code>, <code>- Modalité:</code>, <code>- Évaluation:</code>, <code>- AIAS:</code>, <code>- Description:</code> et <code>- Consignes pour les élèves:</code>. S’ils changent trop, certaines informations risquent de ne plus être reconnues.</p>
+                <p>Évitez de changer les libellés fixes <code>## Paramètres</code>, <code>### Matériel enseignant</code>, <code>## Séances</code>, <code>- Système scolaire:</code>, <code>- Niveau:</code>, <code>- Titre:</code>, <code>- Durée:</code>, <code>- Groupe:</code>, <code>- Enseignement:</code>, <code>- Rythme:</code>, <code>- Modalité:</code>, <code>- Évaluation:</code>, <code>- AIAS:</code>, <code>- Description:</code> et <code>- Consignes pour les élèves:</code>. S’ils changent trop, certaines informations risquent de ne plus être reconnues.</p>
                 <h3 id="markdown-import">Procédure d’import</h3>
                 <ol>
                     <li>Ouvrez Scénarisation.</li>
@@ -963,9 +977,9 @@ Objectifs généraux de la formation.
                 <h3 id="ia-app">Dans l’app pour Mac ou iPad</h3>
                 <p>Les apps <a href="app.php">Scénarisation pour Mac et pour iPad</a> (bêta publique) intègrent un assistant IA. Il n’y a rien à installer ni à recopier : vous dialoguez avec le service d’IA de votre choix, et aucune modification n’est faite sans votre accord.</p>
                 <ul>
-                    <li><strong>Créer avec l’IA</strong>, depuis l’accueil de l’app : un court dialogue de cadrage (sujet, public, durée, objectifs, contraintes, référentiels), puis un scénario complet à examiner avant de l’ouvrir dans le concepteur.</li>
-                    <li><strong>Assistant IA</strong>, dans le concepteur : demandez une adaptation, une évaluation formative ou l’explication d’un choix pédagogique. Chaque proposition se compare à la version actuelle avant d’être appliquée et reste annulable.</li>
-                    <li><strong>Aide IA</strong>, dans l’éditeur agrandi d’un champ : générez, reformulez, raccourcissez ou précisez une consigne, une description ou un objectif.</li>
+                    <li><strong>Créer avec l’IA</strong>, depuis l’accueil de l’app&nbsp;: un court dialogue de cadrage (sujet, public, durée, objectifs, contraintes, référentiels), puis un scénario complet à examiner avant de l’ouvrir dans le concepteur. Pour une séquence de plusieurs séances, l’assistant établit d’abord un plan puis rédige les séances en parallèle.</li>
+                    <li><strong>Assistant IA</strong>, dans le concepteur&nbsp;: demandez une adaptation, une évaluation formative ou l’explication d’un choix pédagogique. L’aperçu d’une proposition liste ce qui change (moments et activités ajoutés, supprimés ou modifiés, et champs concernés), le surligne et masque par défaut ce qui reste identique avant toute application, toujours annulable.</li>
+                    <li><strong>Aide IA</strong>, dans l’éditeur agrandi d’un champ&nbsp;: générez, reformulez, raccourcissez ou précisez une consigne, une description ou un objectif.</li>
                 </ul>
                 <p>Dans les réglages de l’assistant, <strong>Mon contexte d’enseignement</strong> indique une fois pour toutes votre matière, vos niveaux et votre système scolaire.</p>
 
@@ -990,7 +1004,8 @@ Objectifs généraux de la formation.
                     <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
                     <p><strong>Abonnement et clé API sont facturés séparément.</strong> Un abonnement ChatGPT Plus ou Claude Pro ne donne pas de crédits API, et une clé API est facturée à l’usage par le fournisseur. Google propose pour Gemini une offre gratuite aux quotas limités. Chaque demande transmet le scénario et la conversation au service choisi, dont les conditions s’appliquent, sauf avec un modèle local.</p>
                 </div>
-                <p>Changer de service ne déconnecte pas les autres : chaque service garde sa connexion, sa clé et son modèle, et le menu de l’assistant permet de revenir à un service déjà configuré.</p>
+                <p><strong>Effort de réflexion</strong>&nbsp;: avec un service connecté par votre compte (ChatGPT, Claude, Gemini ou Grok), le menu du modèle en haut de l’assistant et les réglages proposent trois niveaux&nbsp;: <strong>Réduit</strong> (par défaut, le plus rapide), <strong>Moyen</strong> ou <strong>Élevé</strong>. Un effort plus élevé peut aider pour une demande complexe, mais allonge l’attente et consomme davantage votre quota.</p>
+                <p>Changer de service ne déconnecte pas les autres&nbsp;: chaque service garde sa connexion, sa clé et son modèle, et le menu de l’assistant permet de revenir à un service déjà configuré.</p>
 
                 <h3 id="ia-guide">Utiliser un prompt</h3>
                 <h4>L’IA crée et publie</h4>
@@ -1190,10 +1205,10 @@ scenarisation init design.json --title "Atelier IA" --lang fr --duration 120 --m
                     </div>
                     <div>
                         <strong>3. Ajouter des activités</strong>
-                        <p>Une activité précise le type d’apprentissage, ses paramètres, sa description pédagogique et les consignes directement adressées aux élèves.</p>
+                        <p>Une activité précise son titre, son type d’apprentissage, ses paramètres, sa description pédagogique et les consignes directement adressées aux élèves.</p>
                         <div class="help-code-wrap">
                             <button class="help-copy-btn" type="button" aria-label="Copier la commande" title="Copier"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-                            <pre class="help-code">scenarisation add-activity design.json --type investigate --duration 30 --group subgroups --teaching guided --pacing sync --mode onsite --evaluation formative --aias 3 --competencies 2.2,2.3 --description "Comparer trois exemples d'usages de l'IA." --instructions "Relevez deux points communs et une différence."</pre>
+                            <pre class="help-code">scenarisation add-activity design.json --title "Comparer des usages de l’IA" --type investigate --duration 30 --group subgroups --teaching guided --pacing sync --mode onsite --evaluation formative --aias 3 --competencies 2.2,2.3 --description "Comparer trois exemples d'usages de l'IA." --instructions "Relevez deux points communs et une différence."</pre>
                         </div>
                     </div>
                     <div>
@@ -1295,7 +1310,7 @@ scenarisation upgrade</pre>
                 <h3 id="prompts-prets-emploi">Utiliser des prompts prêts à l’emploi</h3>
                 <div class="help-callout">
                     <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
-                    <p><strong>Une bibliothèque de prompts pédagogiques est en préparation.</strong> Vous pourrez y choisir des prompts conçus pour interroger, enrichir ou compléter votre scénario. Les premiers sont consacrés à la conception universelle de l’apprentissage, la différenciation pédagogique et au modèle SAMR.<br><br><a href="prompts.php">Découvrir la page des prompts</a>.</p>
+                    <p><strong>La bibliothèque de prompts pédagogiques est disponible.</strong> Vous pouvez y choisir des prompts prêts à copier pour interroger, enrichir ou compléter votre scénario&nbsp;: conception universelle de l’apprentissage, différenciation pédagogique, modèle SAMR, charge de travail et planification, fiche élève d’activité et scénario multilingue.<br><br><a href="prompts.php">Découvrir la page des prompts</a>.</p>
                 </div>
 
                 <h3 id="creer-contenus-ia">Créer les contenus nécessaires au scénario</h3>
@@ -1333,7 +1348,7 @@ window.helpPromptTranslations = <?= json_encode([
     ],
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
-<script src="js/help-i18n.js?v=20261129-ai-apps"></script>
+<script src="js/help-i18n.js?v=20261209-updates"></script>
 <script>
 var initialHelpLanguage = 'fr';
 try {

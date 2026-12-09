@@ -49,14 +49,20 @@ struct ScenarioDocument: FileDocument {
         // Tant qu’il n’est pas lié au compte, le fichier garde sa demande d’envoi, même hors connexion.
         if pendingUpload { file.fields[ScenarioFolder.uploadMarker] = .bool(true) }
         if let identity {
-            file.fields["_scenarisationMac"] = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(identity))
+            file.fields["_scenarisationMac"] = .object([
+                "id": .string(identity.id.uuidString),
+                "accountKey": .string(identity.accountKey)
+            ])
         }
         return try file.encoded()
     }
     static func extractIdentity(from scenario: inout Scenario) -> SyncDocumentIdentity? {
         guard let value = scenario.fields.removeValue(forKey: "_scenarisationMac"),
-              let data = try? JSONEncoder().encode(value) else { return nil }
-        return try? JSONDecoder().decode(SyncDocumentIdentity.self, from: data)
+              case .object(let dict) = value,
+              let idString = dict["id"]?.string,
+              let uuid = UUID(uuidString: idString),
+              let accountKey = dict["accountKey"]?.string else { return nil }
+        return SyncDocumentIdentity(id: uuid, accountKey: accountKey)
     }
 }
 

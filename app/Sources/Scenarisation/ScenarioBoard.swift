@@ -43,26 +43,13 @@ enum BoardDropTarget: Hashable {
     }
 }
 
-private struct BoardDropEnabled: EnvironmentKey { static let defaultValue = true }
-private extension EnvironmentValues {
-    var boardDropEnabled: Bool {
-        get { self[BoardDropEnabled.self] }
-        set { self[BoardDropEnabled.self] = newValue }
-    }
-}
-
 struct DropSlot: Hashable {
     let moment: String
     let target: BoardDropTarget
     var horizontal = false
 }
 
-private struct SlotFrames: PreferenceKey {
-    static var defaultValue: [DropSlot: CGRect] { [:] }
-    static func reduce(value: inout [DropSlot: CGRect], nextValue: () -> [DropSlot: CGRect]) {
-        value.merge(nextValue()) { _, next in next }
-    }
-}
+private final class DropFrameOwner {}
 
 @Observable final class BoardMotion {
     /// Repère du contenu du tableau. Il ne bouge pas quand on fait défiler la page ou les colonnes :
@@ -77,9 +64,21 @@ private struct SlotFrames: PreferenceKey {
     @ObservationIgnored var scrolling = false
     /// Cadres des cibles, dans le repère du tableau, tels que la mise en page les signale.
     @ObservationIgnored var frames: [DropSlot: CGRect] = [:]
+    @ObservationIgnored private var frameOwners: [DropSlot: ObjectIdentifier] = [:]
     /// Cadre de l’élément saisi au début du geste : le sien suit ensuite le pointeur
     /// et ne dit plus où il se trouvait dans la liste.
     @ObservationIgnored private var origin: CGRect?
+
+    func setFrame(_ frame: CGRect, for slot: DropSlot, owner: ObjectIdentifier) {
+        frames[slot] = frame
+        frameOwners[slot] = owner
+    }
+
+    func clearFrame(for slot: DropSlot, owner: ObjectIdentifier) {
+        guard frameOwners[slot] == owner else { return }
+        frames.removeValue(forKey: slot)
+        frameOwners.removeValue(forKey: slot)
+    }
 
     private func isOwn(_ slot: DropSlot, _ item: BoardDrag) -> Bool {
         slot.moment == item.moment && slot.target == (item.activity.map(BoardDropTarget.activity) ?? .moment)
@@ -211,34 +210,39 @@ private struct BoardPan: UIGestureRecognizerRepresentable {
 private extension EnvironmentValues { @Entry var boardDocument: Binding<Scenario>? = nil }
 
 private struct BoardDropModifier: ViewModifier {
-    @Environment(\.boardDropEnabled) var enabled
     @Environment(BoardMotion.self) var motion
+    @State private var owner = DropFrameOwner()
     let slot: DropSlot
 
     func body(content: Content) -> some View {
-        if enabled {
-            let source = motion.drag
-            let moving = source.map { slot.moment == $0.moment && slot.target == ($0.activity.map(BoardDropTarget.activity) ?? .moment) } ?? false
-            let after = motion.after
-            let alignment: Alignment = slot.horizontal ? (after ? .trailing : .leading) : (after ? .bottom : .top)
-            // Le trait se place au milieu de l’espace entre deux cartes (20 pt entre moments,
-            // 12 entre activités, 16 au-dessus du bouton « Activité »).
-            let gap: CGFloat = (slot.target == .moment ? 10 : slot.target == .end ? 8 : 6) + 1.5
-            content
-                .shadow(color: moving ? .black.opacity(0.22) : .clear, radius: 14, y: 6)
-                .opacity(moving ? 0.92 : 1)
-                .offset(moving ? motion.offset : .zero)
-                .overlay(alignment: alignment) {
-                    if motion.slot == slot && !moving {
-                        Capsule().fill(Color.accentColor)
-                            .frame(width: slot.horizontal ? 3 : nil, height: slot.horizontal ? nil : 3)
-                            .offset(x: slot.horizontal ? (after ? gap : -gap) : 0, y: slot.horizontal ? 0 : (after ? gap : -gap))
-                            .allowsHitTesting(false)
-                    }
+        let source = motion.drag
+        let moving = source.map { slot.moment == $0.moment && slot.target == ($0.activity.map(BoardDropTarget.activity) ?? .moment) } ?? false
+        let isTarget = !moving && motion.slot == slot
+        let after = isTarget ? motion.after : false
+        let alignment: Alignment = slot.horizontal ? (after ? .trailing : .leading) : (after ? .bottom : .top)
+        // Le trait se place au milieu de l’espace entre deux cartes (20 pt entre moments,
+        // 12 entre activités, 16 au-dessus du bouton « Activité »).
+        let gap: CGFloat = (slot.target == .moment ? 10 : slot.target == .end ? 8 : 6) + 1.5
+        let ownerID = ObjectIdentifier(owner)
+        content
+            // Mesuré avant `.offset` : le glissement ne déclenche aucun recalcul des cadres.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: BoardMotion.space) } action: { frame in
+                motion.setFrame(frame, for: slot, owner: ownerID)
+            }
+            .onChange(of: slot) { oldSlot, _ in motion.clearFrame(for: oldSlot, owner: ownerID) }
+            .onDisappear { motion.clearFrame(for: slot, owner: ownerID) }
+            .shadow(color: moving ? .black.opacity(0.22) : .clear, radius: 14, y: 6)
+            .opacity(moving ? 0.92 : 1)
+            .offset(moving ? motion.offset : .zero)
+            .overlay(alignment: alignment) {
+                if isTarget {
+                    Capsule().fill(Color.accentColor)
+                        .frame(width: slot.horizontal ? 3 : nil, height: slot.horizontal ? nil : 3)
+                        .offset(x: slot.horizontal ? (after ? gap : -gap) : 0, y: slot.horizontal ? 0 : (after ? gap : -gap))
+                        .allowsHitTesting(false)
                 }
-                .background { GeometryReader { geometry in Color.clear.preference(key: SlotFrames.self, value: [slot: geometry.frame(in: BoardMotion.space)]) } }
-                .zIndex(moving || (slot.target == .moment && source?.moment == slot.moment) ? 1 : 0)
-        } else { content }
+            }
+            .zIndex(moving || (slot.target == .moment && source?.moment == slot.moment) ? 1 : 0)
     }
 }
 
@@ -269,11 +273,6 @@ struct ScenarioBoard: View {
     let openModels: () -> Void
     @State private var deleteID: String?
     @State private var viewport: CGFloat = 0
-    /// Chaque disposition garde ses vues et sa géométrie, même avant son premier clic.
-    @State private var mountedLayouts: Set<String> = []
-    /// Disposition une fois le changement affiché : la vue masquée n’est désactivée qu’ensuite,
-    /// pour que la bascule apparaisse sans attendre.
-    @State private var settledLayout: String?
     @Environment(\.scenarioReadOnly) private var readOnly
     private var hideDetails: Bool { scenario.fields["intentionsCollapsed"] == .bool(true) }
     private var grid: Bool { layout == "grid" }
@@ -282,8 +281,9 @@ struct ScenarioBoard: View {
     private var gridWidth: CGFloat { max(GridColumns.minimumWidth(hideDetails: hideDetails), viewport - 56) }
 
     var body: some View {
+        let moments = scenario.moments
         Group {
-            if scenario.moments.isEmpty {
+            if moments.isEmpty {
                 ContentUnavailableView {
                     Label("Votre scénario commence ici", systemImage: "square.stack.3d.up")
                 } description: {
@@ -295,135 +295,120 @@ struct ScenarioBoard: View {
                         Button(action: askAI) { ActionLabel(title: L10n.tr("Assistant IA"), icon: "wand") }.studioButtons()
                     }.controlSize(.large).disabled(readOnly)
                 }.frame(maxWidth: .infinity).padding(.vertical, 40)
+            } else if layout == "list" {
+                // `VStack` mesure la hauteur exacte de chaque moment (pas de saut de barre de défilement
+                // ni de cible manquante lors d’un `scrollTo`), tandis que `StableLayer` isole chaque carte.
+                VStack(spacing: 20) {
+                    ForEach(Array(moments.enumerated()), id: \.element.id) { index, moment in
+                        card(moment, index: index, count: moments.count, mode: "list")
+                    }
+                    addCard
+                }
+                .frame(maxWidth: 764)
+                .frame(maxWidth: .infinity)
+                .coordinateSpace(BoardMotion.space)
+                .padding(.horizontal, 28).padding(.vertical, 6).padding(.bottom, 14)
+                .disabled(readOnly)
+            } else if grid {
+                ScrollView(.horizontal) {
+                    ScenarioGrid(scenario: $scenario, moments: moments, hideDetails: hideDetails, width: gridWidth,
+                                 addMoment: addMoment, duplicateMoment: duplicateMoment, moveMoment: moveMoment,
+                                 removeMoment: { deleteID = $0 })
+                        .coordinateSpace(BoardMotion.space)
+                        .padding(.horizontal, 28).padding(.vertical, 6).padding(.bottom, 14)
+                        .disabled(readOnly)
+                }
+                .scrollDisabled(!(gridWidth > viewport - 56))
+                .scrollClipDisabled()
+                .onScrollPhaseChange { _, phase in motion.scrolling = phase.isScrolling }
             } else {
-                // Les trois dispositions restent montées après leur préparation différée.
-                // Liste et colonnes ont chacune leurs aperçus à la bonne largeur.
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal) {
-                        ZStack(alignment: .topLeading) {
-                            ForEach(["list", "columns"], id: \.self) { cardMode in
-                                if layout == cardMode || mountedLayouts.contains(cardMode) {
-                                    // En liste, les cartes prennent la largeur visible ; en colonnes, elles défilent.
-                                    let width = cardMode != "list" || viewport == 0 ? nil : max(0, viewport - 56)
-                                    StableLayer(key: CardsKey(moments: scenario.fields["sessions"], hideDetails: hideDetails, mode: cardMode, width: width)) {
-                                        BoardLayout(mode: cardMode) {
-                                            ForEach(Array(scenario.moments.enumerated()), id: \.element.id) { index, _ in card(index, mode: cardMode) }
-                                            addCard.layoutValue(key: BoardColumnWidth.self, value: 220)
-                                        }
-                                        .frame(width: width, alignment: .topLeading)
-                                    }
-                                    .equatable()
-                                    .boardLayer(visible: layout == cardMode, settled: settledLayout.map { $0 != cardMode } ?? false)
-                                }
+                        // `HStack` mesure la hauteur réelle de toutes les colonnes : un `LazyHStack` dans
+                        // un défilement horizontal imbriqué plafonne la hauteur et tronque le bas des moments longs.
+                        HStack(alignment: .top, spacing: 20) {
+                            ForEach(Array(moments.enumerated()), id: \.element.id) { index, moment in
+                                card(moment, index: index, count: moments.count, mode: "columns")
+                                    .frame(width: 460)
                             }
-                            if grid || mountedLayouts.contains("grid") {
-                                StableLayer(key: GridKey(moments: scenario.fields["sessions"], hideDetails: hideDetails, width: gridWidth)) {
-                                    ScenarioGrid(scenario: $scenario, hideDetails: hideDetails, width: gridWidth, addMoment: addMoment,
-                                                 duplicateMoment: duplicateMoment, moveMoment: moveMoment,
-                                                 removeMoment: { deleteID = scenario.moments[$0].id })
-                                }
-                                .equatable()
-                                .boardLayer(visible: grid, settled: settledLayout.map { $0 != "grid" } ?? false)
-                            }
+                            addCard.frame(width: 220)
                         }
                         .coordinateSpace(BoardMotion.space)
                         .padding(.horizontal, 28).padding(.vertical, 6).padding(.bottom, 14)
                         // Désactivé à l’intérieur du défilement : en consultation seule, les colonnes défilent encore.
                         .disabled(readOnly)
                     }
-                    .scrollDisabled(!columns && !(grid && gridWidth > viewport - 56))
                     .scrollClipDisabled()
                     .onScrollPhaseChange { _, phase in motion.scrolling = phase.isScrolling }
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { viewport = $0 }
                     .onChange(of: focusMoment) { _, id in
-                        if columns, let id { withAnimation(.smooth) { proxy.scrollTo("columns-moment-" + id, anchor: .leading) } }
+                        if let id { withAnimation(.smooth) { proxy.scrollTo("columns-moment-" + id, anchor: .leading) } }
                     }
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+            if abs(viewport - width) >= 1 { viewport = width }
+        }
         .environment(motion)
         .environment(\.boardDocument, $scenario)
-        .onPreferenceChange(SlotFrames.self) { motion.frames = $0 }
-        .onChange(of: layout, initial: true) { _, value in
+        .onChange(of: layout) { _, _ in
             motion.reset()
-            mountedLayouts.insert(value)
-            // La disposition visible n’est jamais désactivée : un ordre en retard reste sans effet.
-            Task { @MainActor in
-                guard layout == value else { return }
-                settledLayout = value
-            }
-        }
-        .task(id: scenario.moments.isEmpty) {
-            guard !scenario.moments.isEmpty else { return }
-            // Laisse d’abord apparaître la disposition choisie, puis prépare une vue à la fois.
-            // SwiftUI/WebKit doivent être créés sur le thread principal ; l’attente le libère.
-            for mode in ["list", "columns", "grid"] {
-                guard !mountedLayouts.contains(mode) else { continue }
-                do {
-                    try await Task.sleep(for: .milliseconds(250))
-                    // Monter une disposition fige un instant l’affichage : jamais pendant un défilement
-                    // ou le déplacement d’une carte, qui sinon accrochent juste après l’ouverture.
-                    while motion.scrolling || motion.drag != nil { try await Task.sleep(for: .milliseconds(200)) }
-                } catch { return }
-                guard !Task.isCancelled else { return }
-                mountedLayouts.insert(mode)
-            }
         }
         .confirmationDialog("Supprimer ce moment et ses activités ?", isPresented: Binding(
             get: { deleteID != nil }, set: { if !$0 { deleteID = nil } })) {
                 Button("Supprimer", role: .destructive) { scenario.moments.removeAll { $0.id == deleteID }; deleteID = nil }
             }
     }
-    private func card(_ index: Int, mode: String) -> some View {
-        StableLayer(key: CardKey(value: scenario.moments[index], index: index, count: scenario.moments.count, hideDetails: hideDetails)) {
-            MomentCard(moment: $scenario.moments[index], hideDetails: hideDetails, remove: { deleteID = scenario.moments[index].id },
+
+    private func momentBinding(at index: Int, fallback: Moment) -> Binding<Moment> {
+        Binding(
+            get: { scenario.moment(at: index) ?? fallback },
+            set: { scenario.setMoment($0, at: index) }
+        )
+    }
+
+    private func card(_ moment: Moment, index: Int, count: Int, mode: String) -> some View {
+        let momentID = moment.id
+        return StableLayer(key: CardKey(value: moment, index: index, count: count, hideDetails: hideDetails)) {
+            MomentCard(moment: momentBinding(at: index, fallback: moment), hideDetails: hideDetails,
+                       remove: { deleteID = momentID },
                        duplicate: { duplicateMoment(index) }, move: { delta in moveMoment(index, delta) },
-                       canMoveUp: index > 0, canMoveDown: index + 1 < scenario.moments.count)
+                       canMoveUp: index > 0, canMoveDown: index + 1 < count)
         }
         .equatable()
-            .id(mode + "-moment-" + scenario.moments[index].id)
-            .boardDrop(moment: scenario.moments[index].id, target: .moment, horizontal: mode == "columns")
+            .id(mode + "-moment-" + momentID)
+            .boardDrop(moment: momentID, target: .moment, horizontal: mode == "columns")
     }
     private var addCard: some View {
         AddMomentCard(action: addMoment)
     }
     private func addMoment() {
-        let moment = Moment.blank(title: L10n.fmt("Moment %lld", scenario.moments.count + 1))
+        let moment = Moment.blank(title: L10n.fmt("Moment %lld", scenario.momentCount + 1))
         scenario.moments.append(moment); focusMoment = moment.id
     }
     private func duplicateMoment(_ index: Int) {
-        var copy = scenario.moments[index]
+        guard var copy = scenario.moment(at: index) else { return }
         copy["id"] = UUID().uuidString; copy["title"] += L10n.tr(" — copie")
         copy.activities = copy.activities.map { activity in
             var item = activity; item["id"] = UUID().uuidString; return item
         }
-        scenario.moments.insert(copy, at: index + 1)
+        var moments = scenario.moments
+        guard moments.indices.contains(index) else { return }
+        moments.insert(copy, at: index + 1)
+        scenario.moments = moments
     }
     private func moveMoment(_ index: Int, _ delta: Int) {
         let destination = index + delta
-        guard scenario.moments.indices.contains(destination) else { return }
-        scenario.moments.swapAt(index, destination)
+        var moments = scenario.moments
+        guard moments.indices.contains(index), moments.indices.contains(destination) else { return }
+        moments.swapAt(index, destination)
+        scenario.moments = moments
     }
 }
 
-/// Ce dont dépendent les cartes : les moments, l’affichage des détails et la géométrie.
-/// Le reste du document (dont la disposition enregistrée juste après un changement de vue) est ignoré.
-private struct CardsKey: Equatable, Sendable {
-    let moments: JSONValue?
-    let hideDetails: Bool
-    let mode: String
-    let width: CGFloat?
-}
-
-private struct GridKey: Equatable, Sendable {
-    let moments: JSONValue?
-    let hideDetails: Bool
-    let width: CGFloat
-}
-
 /// Ne réévalue son contenu que si sa clé change. Les fermetures et liaisons passées aux cartes
-/// et au tableau ne sont jamais égales pour SwiftUI : sans cette clé, changer de vue recalculerait
-/// aussi toute la disposition masquée.
+/// et au tableau ne sont jamais égales pour SwiftUI : sans cette clé, toute modification du document
+/// recalculerait toutes les cartes voisines.
 struct StableLayer<Key: Equatable & Sendable, Content: View>: View, Equatable {
     /// Hors de l’acteur principal : SwiftUI compare les clés depuis n’importe quel contexte.
     nonisolated let key: Key
@@ -441,73 +426,6 @@ struct CardKey<Value: Equatable & Sendable>: Equatable, Sendable {
     let count: Int
     let hideDetails: Bool
     var width: CGFloat = 0
-}
-
-private extension View {
-    /// Une disposition masquée reste montée mais n’occupe aucune place, ne s’affiche pas
-    /// et ne reçoit ni clics, ni VoiceOver ; une fois la bascule affichée (`settled`), elle est
-    /// aussi désactivée pour que la touche Tab ne mène jamais à un champ invisible.
-    func boardLayer(visible: Bool, settled: Bool) -> some View {
-        self.disabled(!visible && settled)
-            .environment(\.boardDropEnabled, visible)
-            .opacity(visible ? 1 : 0)
-            .allowsHitTesting(visible)
-            .accessibilityHidden(!visible)
-            .fixedSize(horizontal: true, vertical: true)
-            .frame(width: visible ? nil : 0, height: visible ? nil : 0, alignment: .topLeading)
-    }
-}
-
-/// Largeur d’une carte en disposition « colonnes ».
-private struct BoardColumnWidth: LayoutValueKey {
-    static let defaultValue: CGFloat = 460
-}
-
-/// Place les cartes du tableau en liste centrée ou en colonnes défilantes.
-struct BoardLayout: Layout {
-    var mode: String
-    var spacing: CGFloat = 20
-    /// Largeur maximale d’une carte en liste.
-    private let listWidth: CGFloat = 764
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrange(width: proposal.width, subviews: subviews).size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let frames = arrange(width: bounds.width, subviews: subviews).frames
-        for (subview, frame) in zip(subviews, frames) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                          proposal: ProposedViewSize(width: frame.width, height: frame.height))
-        }
-    }
-
-    private func arrange(width: CGFloat?, subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
-        var frames: [CGRect] = []
-        switch mode {
-        case "list":
-            let available = width.map { $0.isFinite ? $0 : listWidth } ?? listWidth
-            let column = min(available, listWidth)
-            let x = (available - column) / 2
-            var y: CGFloat = 0
-            for subview in subviews {
-                let height = subview.sizeThatFits(ProposedViewSize(width: column, height: nil)).height
-                frames.append(CGRect(x: x, y: y, width: column, height: height))
-                y += height + spacing
-            }
-            return (frames, CGSize(width: available, height: max(0, y - spacing)))
-        default:
-            var x: CGFloat = 0, height: CGFloat = 0
-            for subview in subviews {
-                let column = subview[BoardColumnWidth.self]
-                let size = subview.sizeThatFits(ProposedViewSize(width: column, height: nil))
-                frames.append(CGRect(x: x, y: 0, width: column, height: size.height))
-                x += column + spacing
-                height = max(height, size.height)
-            }
-            return (frames, CGSize(width: max(0, x - spacing), height: height))
-        }
-    }
 }
 
 struct AddMomentCard: View {
@@ -545,9 +463,19 @@ struct MomentCard: View {
     private func field(_ key: String) -> Binding<String> {
         Binding(get: { moment[key] }, set: { moment[key] = $0 })
     }
+    private func activityBinding(at index: Int, fallback: Activity) -> Binding<Activity> {
+        Binding(
+            get: { moment.activity(at: index) ?? fallback },
+            set: { moment.setActivity($0, at: index) }
+        )
+    }
     var body: some View {
+        let activities = moment.activities
+        let totalDuration = activities.reduce(0) { $0 + $1.duration }
+        let segments = activities.map { TypeSegment(type: $0["type"], duration: $0.duration) }
+        let momentID = moment.id
         VStack(alignment: .leading, spacing: hideDetails ? 12 : 16) {
-            TypeStrip(activities: moment.activities, height: 6)
+            TypeStrip(segments: segments, height: 6).equatable()
             HStack(alignment: .top, spacing: 8) {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 5) {
@@ -555,7 +483,7 @@ struct MomentCard: View {
                         Text("MOMENT").font(.system(size: 10, weight: .bold)).tracking(0.6)
                     }.foregroundStyle(.tertiary)
                         .padding(.vertical, 3).contentShape(Rectangle())
-                        .boardHandle(BoardDrag(moment: moment.id), wholeCard: false)
+                        .boardHandle(BoardDrag(moment: momentID), wholeCard: false)
                     TextField("Titre du moment", text: field("title"), axis: .vertical)
                         .textFieldStyle(.plain).font(.title3.weight(.semibold)).lineLimit(1...4)
                 }
@@ -567,45 +495,49 @@ struct MomentCard: View {
             .help("Glisser pour déplacer le moment")
             if !hideDetails {
                 ExpandableText(label: L10n.tr("Objectifs du moment"), text: field("objectives"), aiPurpose: .objectives,
-                               focus: "moment:\(moment.id):objectives")
-                ExpandableText(label: L10n.tr("Intentions pédagogiques"), text: field("intentions"), focus: "moment:\(moment.id):intentions")
+                               focus: "moment:\(momentID):objectives")
+                ExpandableText(label: L10n.tr("Intentions pédagogiques"), text: field("intentions"), focus: "moment:\(momentID):intentions")
             }
             Divider()
             HStack {
                 Text("Activités").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
-                Label("\(moment.duration.formatted()) min", systemImage: "clock").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                Label("\(totalDuration.formatted()) min", systemImage: "clock").font(.caption.weight(.medium)).foregroundStyle(.secondary)
             }
             VStack(spacing: hideDetails ? 8 : 12) {
-                ForEach(Array(moment.activities.enumerated()), id: \.element.id) { index, item in
-                    StableLayer(key: CardKey(value: item, index: index, count: moment.activities.count, hideDetails: hideDetails)) {
-                        ActivityCard(activity: $moment.activities[index], momentID: moment.id, hideDetails: hideDetails,
-                            duplicate: { duplicateActivity(index) }, remove: { deleteActivity = moment.activities[index].id },
+                ForEach(Array(activities.enumerated()), id: \.element.id) { index, item in
+                    let itemID = item.id
+                    StableLayer(key: CardKey(value: item, index: index, count: activities.count, hideDetails: hideDetails)) {
+                        ActivityCard(activity: activityBinding(at: index, fallback: item), momentID: momentID, hideDetails: hideDetails,
+                            duplicate: { duplicateActivity(index) }, remove: { deleteActivity = itemID },
                             move: { offset in
                                 let target = index + offset
-                                if moment.activities.indices.contains(target) { withAnimation(.snappy) { moment.activities.swapAt(index, target) } }
-                            }, canMoveUp: index > 0, canMoveDown: index + 1 < moment.activities.count)
+                                var list = moment.activities
+                                if list.indices.contains(index), list.indices.contains(target) {
+                                    withAnimation(.snappy) { list.swapAt(index, target); moment.activities = list }
+                                }
+                            }, canMoveUp: index > 0, canMoveDown: index + 1 < activities.count)
                     }
                     .equatable()
-                        .boardDrop(moment: moment.id, target: .activity(item.id))
+                        .boardDrop(moment: momentID, target: .activity(itemID))
                 }
             }
             HStack(spacing: 8) {
                 Button { withAnimation(.snappy) { moment.activities.append(.blank()) } } label: { ActionLabel(title: L10n.tr("Activité"), icon: "plus") }
                     .studioButtons().controlSize(.small)
-                    .boardDrop(moment: moment.id, target: .end)
+                    .boardDrop(moment: momentID, target: .end)
                     .help("Déposer une activité ici pour la placer à la fin de ce moment")
                 Button { withAnimation(.snappy) { notes.toggle() } } label: { ActionLabel(title: L10n.tr("Notes"), icon: "doc") }
                     .buttonStyle(.borderless).foregroundStyle(notes ? Color.accentColor : .secondary).controlSize(.small)
                 Spacer()
             }
-            if notes { ExpandableText(label: L10n.tr("Notes de l’enseignant"), text: field("notes"), focus: "moment:\(moment.id):notes") }
+            if notes { ExpandableText(label: L10n.tr("Notes de l’enseignant"), text: field("notes"), focus: "moment:\(momentID):notes") }
         }
-        .environment(\.fieldAIMoment, moment)
+        .environment(\.fieldAIMomentID, momentID)
         .padding(16)
         .studioCard(radius: 20)
-        .boardHandle(BoardDrag(moment: moment.id), wholeCard: true)
-        .overlay { PresenceOutline(item: moment.id, cornerRadius: 20) }
+        .boardHandle(BoardDrag(moment: momentID), wholeCard: true)
+        .overlay { PresenceOutline(item: momentID, cornerRadius: 20) }
         .contextMenu { actions }
         .confirmationDialog("Supprimer cette activité ?", isPresented: Binding(
             get: { deleteActivity != nil }, set: { if !$0 { deleteActivity = nil } })) {
@@ -686,7 +618,7 @@ struct ActivityCard: View {
                 }
             }.padding(.horizontal, 12).padding(.vertical, hideDetails ? 10 : 12)
         }
-        .environment(\.fieldAIActivity, activity)
+        .environment(\.fieldAIActivityID, activity.id)
         .background(StudioStyle.surface)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(tint.opacity(0.6), lineWidth: 1))
@@ -758,7 +690,7 @@ struct CompetencyTags: View {
         let catalog = try? CompetencyCatalog.bundled.get()
         FlowLayout(spacing: 6) {
             ForEach(Array(selected.enumerated()), id: \.offset) { _, value in
-                let item = catalog?.competencies.first { $0.id == value.string }
+                let item = catalog?.competency(id: value.string)
                 HStack(spacing: 5) {
                     // La bulle couvre toute la pastille, pas seulement les lettres.
                     HStack(spacing: 5) {

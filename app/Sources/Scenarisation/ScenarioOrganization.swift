@@ -46,12 +46,14 @@ enum OrganizationText {
     static let maxTagLength = 30
     static let maxTagsPerScenario = 12
 
+    private static let frLocale = Locale(identifier: "fr_FR")
+
     static func collapsed(_ value: String) -> String {
         value.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
     }
 
     static func fold(_ value: String) -> String {
-        collapsed(value).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr_FR"))
+        collapsed(value).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: frLocale)
     }
 
     static func matches(_ lhs: String, _ rhs: String) -> Bool {
@@ -280,6 +282,9 @@ final class OrganizationStore: ObservableObject {
     var onLocalChange: (() -> Void)?
 
     private let fileURL: URL
+    private var cachedVisibleFolders: (accountKey: String?, folders: [ScenarioOrgFolder])?
+    private var deferringSyncDiskWrites = false
+    private var syncArchiveDirty = false
 
     init(fileURL: URL? = nil) {
         if let fileURL {
@@ -338,7 +343,8 @@ final class OrganizationStore: ObservableObject {
     // MARK: Lecture
 
     func visibleFolders(for accountKey: String?) -> [ScenarioOrgFolder] {
-        archive.folders.values
+        if let cached = cachedVisibleFolders, cached.accountKey == accountKey { return cached.folders }
+        let sorted = archive.folders.values
             .filter { !$0.pendingDeletion && ($0.accountKey == nil || $0.accountKey == accountKey) }
             .sorted { lhs, rhs in
                 let a = OrganizationText.fold(lhs.name)
@@ -346,6 +352,8 @@ final class OrganizationStore: ObservableObject {
                 if a != b { return a < b }
                 return lhs.id < rhs.id
             }
+        cachedVisibleFolders = (accountKey, sorted)
+        return sorted
     }
 
     func folder(id: String?) -> ScenarioOrgFolder? {
@@ -530,7 +538,16 @@ final class OrganizationStore: ObservableObject {
                      service: any SiteSyncService) async {
         guard !syncing else { return }
         syncing = true
-        defer { syncing = false }
+        deferringSyncDiskWrites = true
+        syncArchiveDirty = false
+        defer {
+            deferringSyncDiskWrites = false
+            if syncArchiveDirty {
+                syncArchiveDirty = false
+                saveToDisk(archive)
+            }
+            syncing = false
+        }
 
         // 1. Dossiers : suppressions locales en attente -> dossiers distants -> nouveaux dossiers locaux.
         let mine = archive.folders.values.filter { $0.accountKey == accountKey || $0.accountKey == nil }
@@ -601,28 +618,50 @@ final class OrganizationStore: ObservableObject {
             } catch {}
         }
 
-        // 2. Scénarios : dossier, favori et étiquettes.
+        // 2. Scénarios : dossier, favori et étiquettes (regroupe les mises à jour locales en une seule publication).
+        var batch = archive
+        var batchDirty = false
+        func flushBatch() {
+            guard batchDirty else { return }
+            batchDirty = false
+            commit(batch, notify: false)
+        }
         for summary in items {
             try? Task.checkCancellation()
             let key = Self.remoteKey(accountKey: accountKey, remoteID: summary.id)
-            let localItem = organization(for: key)
-            guard let localRemote = toRemote(localItem, accountKey: accountKey) else { continue }
+            let localItem: ItemOrganization = {
+                var item = batch.items[key] ?? ItemOrganization()
+                if let fid = item.folderID, batch.folders[fid]?.pendingDeletion != false { item.folderID = nil }
+                return item
+            }()
+            var remoteFolderID: Int? = nil
+            if let localFolderID = localItem.folderID,
+               let folder = batch.folders[localFolderID], !folder.pendingDeletion {
+                guard let remoteID = folder.remoteID else { continue }
+                remoteFolderID = remoteID
+            }
+            let localRemote = RemoteItemOrganization(folderId: remoteFolderID, isFavorite: localItem.isFavorite, tags: localItem.tags)
             let remoteValue = RemoteItemOrganization(summary: summary)
             // Ne pas effacer un dossier distant que l’app n’a pas encore réussi à récupérer.
-            if let remoteFolderID = remoteValue.folderId, folder(remoteID: remoteFolderID, accountKey: accountKey) == nil { continue }
-            let base = archive.syncBases[key]
+            if let remoteFolderID = remoteValue.folderId,
+               !batch.folders.values.contains(where: { $0.remoteID == remoteFolderID && $0.accountKey == accountKey && !$0.pendingDeletion }) {
+                continue
+            }
+            let base = batch.syncBases[key]
             switch OrganizationSyncDecision.decide(local: localRemote, remote: remoteValue, base: base,
                                                    localIsEmpty: localRemote.isEmpty, remoteIsEmpty: remoteValue.isEmpty) {
             case .same:
-                if base != remoteValue { setSyncBase(remoteValue, for: key) }
+                if base != remoteValue { batch.syncBases[key] = remoteValue; batchDirty = true }
             case .pull:
-                let mappedFolder = remoteValue.folderId.flatMap { folder(remoteID: $0, accountKey: accountKey)?.id }
+                let mappedFolder = remoteValue.folderId.flatMap { rid in
+                    batch.folders.values.first { $0.remoteID == rid && $0.accountKey == accountKey && !$0.pendingDeletion }?.id
+                }
                 let pulled = ItemOrganization(folderID: mappedFolder, isFavorite: remoteValue.isFavorite, tags: remoteValue.tags)
-                var next = archive
-                if pulled.isEmpty { next.items.removeValue(forKey: key) } else { next.items[key] = pulled }
-                next.syncBases[key] = remoteValue
-                commit(next, notify: false)
+                if pulled.isEmpty { batch.items.removeValue(forKey: key) } else { batch.items[key] = pulled }
+                batch.syncBases[key] = remoteValue
+                batchDirty = true
             case .push:
+                flushBatch()
                 do {
                     var req = SiteOrganizationRequest(action: "set_organization", designId: summary.id)
                     req.folderId = localRemote.folderId
@@ -635,18 +674,11 @@ final class OrganizationStore: ObservableObject {
                                                tags: $0.tags ?? localRemote.tags)
                     } ?? localRemote
                     setSyncBase(confirmed, for: key)
+                    batch = archive
                 } catch {}
             }
         }
-    }
-
-    private func toRemote(_ item: ItemOrganization, accountKey: String) -> RemoteItemOrganization? {
-        var remoteFolderID: Int? = nil
-        if let localFolderID = item.folderID, let folder = folder(id: localFolderID) {
-            guard let remoteID = folder.remoteID else { return nil }
-            remoteFolderID = remoteID
-        }
-        return RemoteItemOrganization(folderId: remoteFolderID, isFavorite: item.isFavorite, tags: item.tags)
+        flushBatch()
     }
 
     private func updateFolder(_ id: String, _ mutate: (inout ScenarioOrgFolder) -> Void) {
@@ -676,7 +708,12 @@ final class OrganizationStore: ObservableObject {
 
     private func commit(_ next: OrganizationArchive, notify: Bool) {
         archive = next
-        saveToDisk(next)
+        cachedVisibleFolders = nil
+        if deferringSyncDiskWrites && !notify {
+            syncArchiveDirty = true
+        } else {
+            saveToDisk(next)
+        }
         if notify { onLocalChange?() }
     }
 

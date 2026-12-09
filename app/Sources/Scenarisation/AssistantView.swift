@@ -829,12 +829,21 @@ struct ProposalReview: View {
     let proposed: Scenario
     let stale: Bool
     let apply: () -> Void
+    /// Calculé une fois à la création : basculer le filtre ne recalcule pas la comparaison.
+    private let diff: ProposalDiff
     @Environment(\.dismiss) private var dismiss
     /// Par défaut, seuls les moments et activités qui changent sont affichés côte à côte.
     @State private var onlyChanges = true
 
+    init(current: Scenario, proposed: Scenario, stale: Bool, apply: @escaping () -> Void) {
+        self.current = current
+        self.proposed = proposed
+        self.stale = stale
+        self.apply = apply
+        self.diff = ProposalDiff(current: current, proposed: proposed)
+    }
+
     var body: some View {
-        let diff = ProposalDiff(current: current, proposed: proposed)
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Aperçu de la proposition").font(.title.bold())
@@ -923,14 +932,16 @@ struct ScenarioSummary: View {
     /// Repères de l’aperçu d’une proposition : éléments ajoutés, supprimés ou modifiés de ce côté.
     var changes: ProposalDiff.Side? = nil
     var onlyChanges = false
+    @State private var showJSON = false
     var body: some View {
+        let allMoments = scenario.moments
+        let moments = onlyChanges ? allMoments.filter { changes?.showsMoment($0.id) == true } : allMoments
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text(title.uppercased()).font(.caption.weight(.bold)).tracking(0.6).foregroundStyle(.secondary)
                 Text(scenario.name).font(.title2.bold())
                 Label(L10n.fmt("%@ min · %lld activités", scenario.duration.formatted(), scenario.activityCount), systemImage: "clock").foregroundStyle(.secondary)
                 if let text = scenario.meta["description"]?.string, !text.isEmpty { Text(text) }
-                let moments = scenario.moments.filter { !onlyChanges || changes?.showsMoment($0.id) == true }
                 if onlyChanges && moments.isEmpty {
                     Text("Aucun moment ni activité ne change de ce côté.").foregroundStyle(.secondary)
                 }
@@ -946,7 +957,8 @@ struct ScenarioSummary: View {
                         }
                         .changeHighlight(changes?.kind(moment.id))
                         let momentKind = changes?.kind(moment.id)
-                        let activities = moment.activities.filter {
+                        let allActivities = moment.activities
+                        let activities = allActivities.filter {
                             !onlyChanges || momentKind == .added || momentKind == .removed || changes?.kind($0.id) != nil
                         }
                         ForEach(activities) { activity in
@@ -966,15 +978,17 @@ struct ScenarioSummary: View {
                             }
                             .changeHighlight(changes?.kind(activity.id))
                         }
-                        let hidden = moment.activities.count - activities.count
+                        let hidden = allActivities.count - activities.count
                         if hidden > 0 {
                             Text(L10n.fmt("%lld activité(s) inchangée(s) masquée(s)", hidden)).font(.caption).foregroundStyle(.tertiary)
                         }
                     }
                 }
-                DisclosureGroup("Document complet (JSON)") {
-                    Text((try? scenario.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "")
-                        .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                DisclosureGroup("Document complet (JSON)", isExpanded: $showJSON) {
+                    if showJSON {
+                        Text((try? scenario.encoded()).map { String(decoding: $0, as: UTF8.self) } ?? "")
+                            .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                    }
                 }
                 // La feuille donne le focus initial à ce triangle : SwiftUI dessine alors un anneau mal placé.
                 .focusEffectDisabled()

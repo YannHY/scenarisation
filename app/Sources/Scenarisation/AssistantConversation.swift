@@ -393,10 +393,10 @@ enum AssistantConversation {
             lines.removeFirst(); lines.removeLast(); text = lines.joined(separator: "\n")
         }
         guard text.utf8.count <= 20_000_000 else { throw invalidReply() }
-        if case .object(let root)? = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) { return root }
+        if case .object(let root)? = try? JSONValue.decode(Data(text.utf8)) { return root }
         // Without a JSON mode, a local model may wrap its object in a sentence.
         guard let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end,
-              case .object(let root)? = try? JSONDecoder().decode(JSONValue.self, from: Data(text[start...end].utf8)) else {
+              case .object(let root)? = try? JSONValue.decode(Data(text[start...end].utf8)) else {
             throw invalidReply()
         }
         return root

@@ -533,6 +533,27 @@ struct SiteSyncTests {
         try stale.write(to: checkpoint)
         #expect(try workspace(directory: directory, account: account).record(record.id)?.local == edited)
     }
+
+    @Test func backgroundCheckpointsKeepLatestVersionAndAdvanceRecordVersion() throws {
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let ws = try workspace(directory: directory)
+        let first = try ws.addLocal(.template())
+        let second = try ws.addLocal(.blank())
+        let v1Before = ws.recordVersion(for: first.id)
+        let v2Before = ws.recordVersion(for: second.id)
+
+        var scenario = Scenario.template()
+        for step in 1...12 {
+            scenario.meta["name"] = .string("Version \(step)")
+            try ws.stage(first, scenario: scenario, persistAsync: true)
+        }
+        #expect(ws.recordVersion(for: first.id) > v1Before)
+        #expect(ws.recordVersion(for: second.id) == v2Before)
+        ws.flushPendingCheckpoints()
+        let reloaded = try workspace(directory: directory)
+        #expect(reloaded.record(first.id)?.local.name == "Version 12")
+    }
 }
 
 private actor PausedSiteService: SiteSyncService {

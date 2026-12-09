@@ -2,6 +2,7 @@
   "sourceLanguage" : "fr",
   "strings" : {
     "CFBundleDisplayName" : {
+      "comment" : "Bundle display name",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17,50 +18,14 @@
         }
       }
     },
-    "NSHumanReadableCopyright" : {
+    "CFBundleName" : {
+      "comment" : "Bundle name",
+      "extractionState" : "extracted_with_value",
       "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scénarisation — Yann Houry, based on François Jourde and UCL Learning Designer. CC BY-SA 4.0."
-          }
-        },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scénarisation — Yann Houry, d’après François Jourde et UCL Learning Designer. CC BY-SA 4.0."
-          }
-        }
-      }
-    },
-    "Scénario pédagogique" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Learning Scenario"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scénario pédagogique"
-          }
-        }
-      }
-    },
-    "Scénario à importer" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scenario to Import"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scénario à importer"
+            "state" : "new",
+            "value" : "Scenarisation"
           }
         }
       }
@@ -77,6 +42,63 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Élément du scénario"
+          }
+        }
+      }
+    },
+    "Learning Designer JSON" : {
+
+    },
+    "Markdown" : {
+
+    },
+    "NSHumanReadableCopyright" : {
+      "comment" : "Copyright (human-readable)",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scénarisation — Yann Houry, based on François Jourde and UCL Learning Designer. CC BY-SA 4.0."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scénarisation — Yann Houry, d’après François Jourde et UCL Learning Designer. CC BY-SA 4.0."
+          }
+        }
+      }
+    },
+    "Scénario à importer" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scenario to Import"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scénario à importer"
+          }
+        }
+      }
+    },
+    "Scénario pédagogique" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learning Scenario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scénario pédagogique"
           }
         }
       }

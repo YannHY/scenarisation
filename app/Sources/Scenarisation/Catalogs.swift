@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 
 struct CompetencyCatalog: Decodable, Sendable {
     struct Framework: Decodable, Identifiable, Sendable {
@@ -36,29 +37,72 @@ struct CompetencyCatalog: Decodable, Sendable {
         let competencies: [Competency]
         var id: String { framework.id + ":" + group.id }
     }
+    private struct SearchEntry: Sendable {
+        let text: String
+        let words: Set<String>
+    }
+    private final class SearchIndexCache: Sendable {
+        private let entries = OSAllocatedUnfairLock<[String: SearchEntry]?>(initialState: nil)
+
+        func index(for catalog: CompetencyCatalog) -> [String: SearchEntry] {
+            if let existing = entries.withLock({ $0 }) { return existing }
+            var built: [String: SearchEntry] = [:]
+            built.reserveCapacity(catalog.competencies.count)
+            for item in catalog.competencies {
+                let framework = catalog.frameworksByID[item.frameworkId]
+                let group = catalog.groupsByKey["\(item.frameworkId):\(item.groupId)"]
+                let text = CompetencyCatalog.normalized([
+                    item.id, item.code, item.labelFr, item.labelEn ?? "", item.descriptionFr, item.descriptionEn ?? "",
+                    (item.aliases ?? []).joined(separator: " "), framework?.labelFr ?? "", framework?.labelEn ?? "",
+                    group?.labelFr ?? "", group?.labelEn ?? ""
+                ].joined(separator: " "))
+                let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+                built[item.id] = SearchEntry(text: text, words: words)
+            }
+            let snapshot = built
+            entries.withLock { $0 = snapshot }
+            return snapshot
+        }
+    }
+
     let frameworks: [Framework]
     let competencies: [Competency]
+    private let competenciesByID: [String: Competency]
+    private let frameworksByID: [String: Framework]
+    private let groupsByKey: [String: Group]
+    private let searchCache = SearchIndexCache()
+
+    private enum CodingKeys: String, CodingKey { case frameworks, competencies }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let frameworks = try container.decode([Framework].self, forKey: .frameworks)
+        let competencies = try container.decode([Competency].self, forKey: .competencies)
+        self.frameworks = frameworks
+        self.competencies = competencies
+        self.competenciesByID = Dictionary(competencies.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        self.frameworksByID = Dictionary(frameworks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var groups: [String: Group] = [:]
+        for framework in frameworks {
+            for group in framework.groups { groups["\(framework.id):\(group.id)"] = group }
+        }
+        self.groupsByKey = groups
+    }
+
+    func competency(id: String) -> Competency? { competenciesByID[id] }
 
     func matching(frameworkID: String = "", groupID: String = "", search: String = "",
                   selectedIDs: Set<String>? = nil) -> [Competency] {
-        let terms = Self.normalized(search).split(whereSeparator: \.isWhitespace)
-        let frameworksByID = Dictionary(uniqueKeysWithValues: frameworks.map { ($0.id, $0) })
+        let terms = Self.normalized(search).split(whereSeparator: \.isWhitespace).map(String.init)
+        let index = terms.isEmpty ? nil : searchCache.index(for: self)
         return competencies.filter { item in
             guard (frameworkID.isEmpty || item.frameworkId == frameworkID),
                   (groupID.isEmpty || item.groupId == groupID),
                   selectedIDs.map({ $0.contains(item.id) }) ?? true else { return false }
-            guard !terms.isEmpty else { return true }
-            let framework = frameworksByID[item.frameworkId]
-            let group = framework?.groups.first { $0.id == item.groupId }
-            let text = Self.normalized([
-                item.id, item.code, item.labelFr, item.labelEn ?? "", item.descriptionFr, item.descriptionEn ?? "",
-                (item.aliases ?? []).joined(separator: " "), framework?.labelFr ?? "", framework?.labelEn ?? "",
-                group?.labelFr ?? "", group?.labelEn ?? ""
-            ].joined(separator: " "))
-            let words = Set(text.split { !$0.isLetter && !$0.isNumber })
+            guard !terms.isEmpty, let entry = index?[item.id] else { return true }
             return terms.allSatisfy { term in
                 // Les sigles courts (IA, AI…) ne doivent pas correspondre à un fragment de mot.
-                term.count <= 2 && term.allSatisfy(\.isLetter) ? words.contains(term) : text.contains(term)
+                term.count <= 2 && term.allSatisfy(\.isLetter) ? entry.words.contains(term) : entry.text.contains(term)
             }
         }
     }
@@ -75,19 +119,23 @@ struct CompetencyCatalog: Decodable, Sendable {
     }
 
     func shortLabel(for item: Competency) -> String {
-        let framework = frameworks.first { $0.id == item.frameworkId }
         // Florimont recommence sa numérotation dans chacun des trois domaines.
-        let scope = item.frameworkId == "florimont" ? framework?.groups.first { $0.id == item.groupId }?.localizedLabel : framework?.localizedLabel
+        let scope = item.frameworkId == "florimont"
+            ? groupsByKey["\(item.frameworkId):\(item.groupId)"]?.localizedLabel
+            : frameworksByID[item.frameworkId]?.localizedLabel
         return "\(scope ?? item.frameworkId) \(item.code)"
     }
 
     func context(for item: Competency) -> String {
-        guard let framework = frameworks.first(where: { $0.id == item.frameworkId }) else { return item.frameworkId }
-        return [framework.localizedLabel, framework.groups.first { $0.id == item.groupId }?.localizedLabel].compactMap { $0 }.joined(separator: " · ")
+        guard let framework = frameworksByID[item.frameworkId] else { return item.frameworkId }
+        return [framework.localizedLabel, groupsByKey["\(item.frameworkId):\(item.groupId)"]?.localizedLabel]
+            .compactMap { $0 }.joined(separator: " · ")
     }
 
+    private static let frLocale = Locale(identifier: "fr_FR")
+
     private static func normalized(_ text: String) -> String {
-        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "fr_FR"))
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: frLocale)
             .replacingOccurrences(of: "’", with: "'")
     }
     static let bundled: Result<CompetencyCatalog, Error> = Result {

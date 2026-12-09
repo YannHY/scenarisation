@@ -121,38 +121,37 @@ extension View {
 }
 
 #if os(macOS)
-/// Retirer une seule fois le focus initial, dans la fenêtre qui contient la vue.
+/// Retirer le focus que macOS donne d’office à chaque activation de la fenêtre qui contient la vue :
+/// l’accueil, laissé ouvert puis rappelé par ⌘N, redevient actif sans être recréé. Avec la navigation
+/// complète au clavier, ce focus dessine un cadre bleu sur le premier bouton.
 private struct InitialFocusReset: NSViewRepresentable {
     func makeNSView(context: Context) -> FocusView { FocusView() }
     func updateNSView(_ nsView: FocusView, context: Context) {}
 
     final class FocusView: NSView {
-        private var reset = false
-
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
-            guard !reset, let window else { return }
-            if window.isKeyWindow { clearInitialFocus(in: window) }
-            else {
-                NotificationCenter.default.addObserver(self, selector: #selector(becameKey(_:)),
-                    name: NSWindow.didBecomeKeyNotification, object: window)
-            }
+            guard let window else { return }
+            NotificationCenter.default.addObserver(self, selector: #selector(becameKey(_:)),
+                name: NSWindow.didBecomeKeyNotification, object: window)
+            if window.isKeyWindow { clearFocus(in: window) }
         }
 
         @objc private func becameKey(_ notification: Notification) {
             guard let window = notification.object as? NSWindow else { return }
-            clearInitialFocus(in: window)
+            clearFocus(in: window)
         }
 
-        private func clearInitialFocus(in window: NSWindow) {
-            guard !reset else { return }
-            reset = true
-            NotificationCenter.default.removeObserver(self)
-            // Laisser AppKit terminer la mise en place de ses premiers répondants.
-            DispatchQueue.main.async { [weak self, weak window] in
-                guard let self, let window, self.window === window, window.isKeyWindow else { return }
-                window.makeFirstResponder(nil)
+        private func clearFocus(in window: NSWindow) {
+            // Laisser AppKit, puis SwiftUI, placer leur focus par défaut avant de le retirer.
+            // Un champ de texte en cours de saisie garde le sien.
+            for delay in [0.0, 0.15, 0.4] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak window] in
+                    guard let self, let window, self.window === window, window.isKeyWindow,
+                          !(window.firstResponder is NSText) else { return }
+                    window.makeFirstResponder(nil)
+                }
             }
         }
     }
@@ -209,7 +208,7 @@ struct TemplateLibrary: View {
                     stat(L10n.fmt("%lld moments", item.entry.momentCount), icon: "moment")
                     stat(L10n.fmt("%lld activités", item.entry.activityCount), icon: "list")
                 }
-                TypeStrip(activities: item.design.moments.flatMap(\.activities), height: 8)
+                TypeStrip(segments: TypeSegment.from(item.design), height: 8).equatable()
                 ScenarioSummary(title: L10n.tr("Aperçu du scénario"), scenario: item.design)
                     .padding(20).studioCard()
             }.padding(24).frame(maxWidth: 820).frame(maxWidth: .infinity)
@@ -286,7 +285,7 @@ struct TemplateLibrary: View {
             Text(item.entry.localizedTitle).font(.headline).lineLimit(2, reservesSpace: true)
             Text(item.entry.localizedSummary).font(.callout).foregroundStyle(.secondary).lineLimit(3, reservesSpace: true)
             Spacer(minLength: 2)
-            TypeStrip(activities: item.design.moments.flatMap(\.activities))
+            TypeStrip(segments: TypeSegment.from(item.design)).equatable()
             HStack {
                 Text(L10n.fmt("%lld moments · %lld activités", item.entry.momentCount, item.entry.activityCount))
                     .font(.caption).foregroundStyle(.tertiary)

@@ -184,10 +184,10 @@ enum ExportPayload {
         return "{\"format\":\"\(format)\",\"version\":1,\"checksum\":\(checksum),\"scenario\":\(json)}"
     }
     static func decode(_ text: String, checksum: UInt32) -> Scenario? {
-        guard let root = try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)),
+        guard let root = try? JSONValue.decode(Data(text.utf8)),
               root.object["format"]?.string == format, root.object["checksum"]?.number == Double(checksum),
-              let scenario = root.object["scenario"], let data = try? JSONEncoder().encode(scenario) else { return nil }
-        return try? Scenario.decode(data)
+              let scenario = root.object["scenario"] else { return nil }
+        return try? Scenario.decode(scenario)
     }
     /// Partie du document HTML couverte par l’empreinte.
     static func htmlBody(_ source: String) -> Substring? {

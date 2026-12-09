@@ -34,7 +34,9 @@ enum L10n {
 
     static var isEnglish: Bool { language == "en" }
 
-    static var locale: Locale { Locale(identifier: isEnglish ? "en_US" : "fr_FR") }
+    private static let frenchLocale = Locale(identifier: "fr_FR")
+    private static let englishLocale = Locale(identifier: "en_US")
+    static var locale: Locale { isEnglish ? englishLocale : frenchLocale }
 
     /// Bundle anglais compilé (`en.lproj`), recherché dans `Bundle.module` puis `Bundle.main`.
     private static let englishBundle: Bundle? = {

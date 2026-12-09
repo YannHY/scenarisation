@@ -164,14 +164,15 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
         replace(range, with: replacement, select: NSRange(location: caret, length: 0))
     }
 
+    private static let listLinePattern = try! NSRegularExpression(pattern: #"^(\s*)([-*+]|\d+[.)])\s+(.*)$"#)
+
     /// Entrée dans une liste : nouvelle puce ou numéro suivant ; sur un élément vide, termine la liste.
     func continueList() -> Bool {
         guard let selection = selectedRange(), selection.length == 0 else { return false }
         let caret = selection.location
         let lineRange = string.lineRange(for: NSRange(location: caret, length: 0))
         let beforeCaret = string.substring(with: NSRange(location: lineRange.location, length: caret - lineRange.location))
-        let pattern = try! NSRegularExpression(pattern: #"^(\s*)([-*+]|\d+[.)])\s+(.*)$"#)
-        guard let match = pattern.firstMatch(in: beforeCaret, range: NSRange(location: 0, length: (beforeCaret as NSString).length)) else { return false }
+        guard let match = Self.listLinePattern.firstMatch(in: beforeCaret, range: NSRange(location: 0, length: (beforeCaret as NSString).length)) else { return false }
         let ns = beforeCaret as NSString
         let indent = ns.substring(with: match.range(at: 1))
         let marker = ns.substring(with: match.range(at: 2))
@@ -456,6 +457,8 @@ enum EditorLayout: String, CaseIterable, Identifiable {
 }
 
 /// Éditeur plein format d’un champ long : barre Markdown, assistant LaTeX et aperçu en direct.
+/// La saisie reste dans un brouillon local et se reporte dans le document par lots afin de ne pas
+/// réévaluer tout le tableau ni enregistrer le scénario à chaque frappe.
 struct MarkdownEditorSheet: View {
     let label: String
     @Binding var text: String
@@ -466,13 +469,31 @@ struct MarkdownEditorSheet: View {
     @StateObject private var controller = MarkdownEditorController()
     @AppStorage("markdownEditorLayout") private var layout: EditorLayout = .split
     @Environment(\.openWindow) private var openWindow
+    @State private var draftText: String
+    @State private var previewText: String
+    @State private var lastCommitted: String
+    @State private var commitTask: Task<Void, Never>?
+    @State private var previewTask: Task<Void, Never>?
+
+    init(label: String, text: Binding<String>, aiPurpose: FieldAIPurpose? = nil,
+         collaborationField: String? = nil, onDone: @escaping () -> Void) {
+        self.label = label
+        _text = text
+        self.aiPurpose = aiPurpose
+        self.collaborationField = collaborationField
+        self.onDone = onDone
+        let initial = text.wrappedValue
+        _draftText = State(initialValue: initial)
+        _previewText = State(initialValue: initial)
+        _lastCommitted = State(initialValue: initial)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) {
                 Text(label).font(.title2.bold())
                 Spacer()
-                if let aiPurpose { FieldAIButton(label: label, text: $text, purpose: aiPurpose) }
+                if let aiPurpose { FieldAIButton(label: label, text: $draftText, purpose: aiPurpose) }
                 Picker("Affichage", selection: $layout) {
                     ForEach(EditorLayout.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
                 }.pickerStyle(.segmented).labelsHidden().fixedSize()
@@ -481,13 +502,14 @@ struct MarkdownEditorSheet: View {
             if layout != .preview { MarkdownToolbar(controller: controller) }
             HStack(spacing: 12) {
                 if layout != .preview {
-                    MarkdownTextView(text: $text, controller: controller, placeholder: label)
+                    MarkdownTextView(text: $draftText, controller: controller, placeholder: label)
                         .background(StudioStyle.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(StudioStyle.line))
                 }
                 if layout != .write {
                     ScrollView {
-                        MarkdownPreview(text: text, fontSize: 14.5, placeholder: L10n.tr("L’aperçu apparaîtra ici."))
+                        MarkdownPreview(text: previewText, fontSize: 14.5, placeholder: L10n.tr("L’aperçu apparaîtra ici."))
+                            .equatable()
                             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .background(StudioStyle.field.opacity(0.5), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
@@ -502,10 +524,69 @@ struct MarkdownEditorSheet: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 Button("Aide") { HelpCenter.shared.show(.formatting, openWindow) }.linkButton().font(.caption)
                 Spacer()
-                Button("Terminé", action: onDone).keyboardShortcut(.defaultAction).studioButtons(prominent: true)
+                Button("Terminé") { flush(); onDone() }.keyboardShortcut(.defaultAction).studioButtons(prominent: true)
             }
         }
         .padding(24)
         .desktopFrame(minWidth: 760, idealWidth: 1000, minHeight: 480, idealHeight: 640)
+        .onChange(of: draftText) { _, value in
+            schedulePreview(for: value)
+            scheduleCommit(for: value)
+        }
+        .onChange(of: text) { _, incoming in
+            guard incoming != lastCommitted else { return }
+            if draftText == lastCommitted {
+                draftText = incoming
+                previewText = incoming
+                lastCommitted = incoming
+            } else {
+                // Fusion si un collègue a modifié le champ pendant un court lot de frappes locales.
+                let merged = TextMerge.merge(base: lastCommitted, local: draftText, remote: incoming) ?? incoming
+                lastCommitted = incoming
+                draftText = merged
+                previewText = merged
+                if merged != incoming { scheduleCommit(for: merged) }
+            }
+        }
+        .onDisappear { flush() }
+    }
+
+    private func schedulePreview(for value: String) {
+        previewTask?.cancel()
+        if layout == .write {
+            previewText = value
+            return
+        }
+        if value.utf8.count > 2_000 || RichText.containsMath(value) {
+            previewTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(120))
+                guard !Task.isCancelled else { return }
+                previewText = value
+            }
+        } else {
+            previewText = value
+        }
+    }
+
+    private func scheduleCommit(for value: String) {
+        commitTask?.cancel()
+        guard value != lastCommitted else { return }
+        commitTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            if draftText != lastCommitted {
+                lastCommitted = draftText
+                text = draftText
+            }
+        }
+    }
+
+    private func flush() {
+        commitTask?.cancel(); commitTask = nil
+        previewTask?.cancel(); previewTask = nil
+        if draftText != text {
+            lastCommitted = draftText
+            text = draftText
+        }
     }
 }

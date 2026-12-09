@@ -8,9 +8,12 @@ final class SiteSyncWorkspace: ObservableObject {
     let organization: OrganizationStore
     private let disk: SiteSyncDisk?
     @Published private(set) var records: [SiteSyncRecord]
+    /// Compteur léger par scénario : évite de comparer l’ensemble des scénarios à chaque changement.
+    @Published private(set) var recordVersions: [UUID: UInt64] = [:]
     @Published private(set) var remoteDesigns: [SiteDesignSummary] = []
     @Published private(set) var syncing: Set<UUID> = []
     @Published private(set) var refreshing = false
+    private var recordIndices: [UUID: Int] = [:]
     private var queuedAutomatic: Set<UUID> = []
     private var scheduledOrganizationSync: Task<Void, Never>?
     /// Appelé quand un scénario supprimé sur le site vient d’être retiré de ce Mac,
@@ -20,42 +23,78 @@ final class SiteSyncWorkspace: ObservableObject {
     init(account: SiteSyncAccount, service: any SiteSyncService, disk: SiteSyncDisk? = nil,
          organization: OrganizationStore = .shared) throws {
         self.account = account; self.service = service; self.disk = disk; self.organization = organization
-        records = try disk?.read(account) ?? []
+        let loaded = try disk?.read(account) ?? []
+        self.records = loaded
+        rebuildIndex()
     }
 
-    func record(_ id: UUID) -> SiteSyncRecord? { records.first { $0.id == id } }
+    private func rebuildIndex() {
+        var map: [UUID: Int] = [:]
+        map.reserveCapacity(records.count)
+        for (index, record) in records.enumerated() { map[record.id] = index }
+        recordIndices = map
+    }
+
+    func record(_ id: UUID) -> SiteSyncRecord? {
+        guard let index = recordIndices[id], records.indices.contains(index) else { return nil }
+        return records[index]
+    }
+    func recordVersion(for id: UUID) -> UInt64 { recordVersions[id] ?? 0 }
+    func flushPendingCheckpoints() { disk?.flushPendingCheckpoints() }
     func clearRemoteListing() { remoteDesigns = [] }
 
-    private func commit(_ next: [SiteSyncRecord]) throws {
+    private func bumpVersion(for id: UUID) {
+        recordVersions[id, default: 0] &+= 1
+    }
+
+    private func commit(_ next: [SiteSyncRecord], changedID: UUID? = nil) throws {
         try disk?.write(next, account: account)
+        let previousIDs = Set(records.map(\.id))
         records = next
+        rebuildIndex()
+        if let changedID {
+            bumpVersion(for: changedID)
+        } else {
+            for record in next { bumpVersion(for: record.id) }
+            for removed in previousIDs where recordIndices[removed] == nil {
+                recordVersions.removeValue(forKey: removed)
+            }
+        }
     }
     private func update(_ id: UUID, _ change: (inout SiteSyncRecord) throws -> Void) throws {
         var next = records
-        guard let index = next.firstIndex(where: { $0.id == id }) else { throw SiteSyncError.missing }
-        try change(&next[index]); try commit(next)
+        guard let index = recordIndices[id], next.indices.contains(index) else { throw SiteSyncError.missing }
+        try change(&next[index]); try commit(next, changedID: id)
     }
 
     @discardableResult
     func addLocal(_ scenario: Scenario) throws -> SyncDocumentIdentity {
         let record = SiteSyncRecord(id: UUID(), local: scenario)
-        try commit(records + [record])
+        try commit(records + [record], changedID: record.id)
         return SyncDocumentIdentity(id: record.id, accountKey: account.key)
     }
 
-    func stage(_ identity: SyncDocumentIdentity, scenario: Scenario, previous: Scenario? = nil) throws {
+    func stage(_ identity: SyncDocumentIdentity, scenario: Scenario, previous: Scenario? = nil, persistAsync: Bool = false) throws {
         guard identity.accountKey == account.key else { throw SiteSyncError.wrongAccount }
-        guard let existing = record(identity.id) else { throw SiteSyncError.missing }
+        guard let index = recordIndices[identity.id], records.indices.contains(index) else { throw SiteSyncError.missing }
+        let existing = records[index]
         guard existing.local != scenario else { return }
         if let previous, existing.local != previous { throw SiteSyncError.localChanged }
         var updated = existing
         updated.local = scenario
-        if let disk, try disk.checkpoint(updated, account: account) {
-            guard let index = records.firstIndex(where: { $0.id == identity.id }) else { throw SiteSyncError.missing }
-            records[index] = updated
-        } else {
-            try update(identity.id) { $0.local = scenario }
+        if let disk {
+            if persistAsync, disk.checkpointInBackground(updated, account: account) {
+                records[index] = updated
+                bumpVersion(for: identity.id)
+                return
+            }
+            if !persistAsync, try disk.checkpoint(updated, account: account) {
+                records[index] = updated
+                bumpVersion(for: identity.id)
+                return
+            }
         }
+        try update(identity.id) { $0.local = scenario }
     }
 
     func refresh() async throws {

@@ -6,6 +6,7 @@ struct AISettingsView: View {
     @StateObject private var setup = AISetupModel()
     @State private var advanced = false
     @State private var manualModel = false
+    @State private var cliInstalled = true
 
     private var configuration: AIConfiguration { settings.configuration }
     private var service: AIProvider { configuration.service }
@@ -41,10 +42,10 @@ struct AISettingsView: View {
                          : service == .chatgpt ? L10n.tr("Utilisez votre abonnement ChatGPT, sans clé API.")
                          : L10n.tr("Connectez votre compte avec Claude Code. Il gère lui-même votre connexion."))
                         .font(.callout).foregroundStyle(.secondary)
-                    if service == .claude, (try? ClaudeCodeClient.executable()) == nil, let url = service.setupURL {
+                    if service == .claude, !cliInstalled, let url = service.setupURL {
                         Link("Installer Claude Code", destination: url)
                     }
-                    if service.usesACP, (try? SubscriptionCLIClient.executable(provider: service)) == nil, let url = service.setupURL {
+                    if service.usesACP, !cliInstalled, let url = service.setupURL {
                         Link(L10n.fmt("Installer %@", service.cliName), destination: url)
                     }
                 } else if service.isLocal {
@@ -156,6 +157,15 @@ struct AISettingsView: View {
         .frame(width: 540, height: 640)
 #endif
         .onAppear { prepare() }
+        .task(id: service) {
+            if service == .claude {
+                cliInstalled = (try? ClaudeCodeClient.executable()) != nil
+            } else if service.usesACP {
+                cliInstalled = (try? SubscriptionCLIClient.executable(provider: service)) != nil
+            } else {
+                cliInstalled = true
+            }
+        }
         .onChange(of: configuration.credentialAccount) { previous, current in
             manualModel = false
             prepare(detectLocal: previous.split(separator: ":").first != current.split(separator: ":").first)

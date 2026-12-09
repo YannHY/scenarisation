@@ -8,11 +8,39 @@ enum JSONValue: Codable, Equatable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
         if c.decodeNil() { self = .null }
-        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
         else if let v = try? c.decode(String.self) { self = .string(v) }
+        else if let v = try? c.decode(Bool.self) { self = .bool(v) }
         else if let v = try? c.decode(Double.self) { self = .number(v) }
         else if let v = try? c.decode([String: JSONValue].self) { self = .object(v) }
         else { self = .array(try c.decode([JSONValue].self)) }
+    }
+
+    /// Décodage rapide depuis JSON brut via `JSONSerialization`, sans exceptions `DecodingError` sur chaque valeur.
+    static func decode(_ data: Data) throws -> JSONValue {
+        let raw = try JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])
+        return try from(foundation: raw)
+    }
+
+    private static func from(foundation object: Any) throws -> JSONValue {
+        if object is NSNull { return .null }
+        if let string = object as? String { return .string(string) }
+        if let number = object as? NSNumber {
+            if CFGetTypeID(number) == CFBooleanGetTypeID() { return .bool(number.boolValue) }
+            return .number(number.doubleValue)
+        }
+        if let dict = object as? [String: Any] {
+            var result: [String: JSONValue] = [:]
+            result.reserveCapacity(dict.count)
+            for (k, v) in dict { result[k] = try from(foundation: v) }
+            return .object(result)
+        }
+        if let array = object as? [Any] {
+            var result: [JSONValue] = []
+            result.reserveCapacity(array.count)
+            for item in array { result.append(try from(foundation: item)) }
+            return .array(result)
+        }
+        throw ScenarioError.invalid(L10n.tr("Données JSON invalides."))
     }
 
     func encode(to encoder: Encoder) throws {
@@ -123,7 +151,41 @@ struct Moment: JSONRecord, Identifiable, Equatable, Sendable {
         get { (fields["activities"]?.array ?? []).map { Activity(fields: $0.object) } }
         set { fields["activities"] = .array(newValue.map { .object($0.fields) }) }
     }
-    var duration: Double { activities.reduce(0) { $0 + $1.duration } }
+    var activityCount: Int {
+        if case .array(let items)? = fields["activities"] { return items.count }
+        return 0
+    }
+    /// Somme des durées sans allouer un tableau `[Activity]` intermédiaire.
+    var duration: Double {
+        guard case .array(let items)? = fields["activities"] else { return 0 }
+        var total: Double = 0
+        for item in items {
+            if case .object(let dict) = item, case .number(let d)? = dict["duration"] { total += d }
+            else { total += 10 }
+        }
+        return total
+    }
+    /// Type d’apprentissage majoritaire (en durée) pour la pastille de la barre latérale.
+    var dominantType: String {
+        guard case .array(let items)? = fields["activities"], !items.isEmpty else { return "undefined" }
+        var totals: [String: Double] = [:]
+        for item in items {
+            guard case .object(let dict) = item else { continue }
+            let type = dict["type"]?.string ?? ""
+            let d = dict["duration"]?.number ?? 10
+            totals[type, default: 0] += d
+        }
+        return totals.max { $0.value < $1.value }?.key ?? "undefined"
+    }
+    func activity(at index: Int) -> Activity? {
+        guard case .array(let items)? = fields["activities"], items.indices.contains(index) else { return nil }
+        return Activity(fields: items[index].object)
+    }
+    mutating func setActivity(_ activity: Activity, at index: Int) {
+        guard case .array(var items)? = fields["activities"], items.indices.contains(index) else { return }
+        items[index] = .object(activity.fields)
+        fields["activities"] = .array(items)
+    }
     static func blank(title: String? = nil) -> Moment {
         Moment(fields: ["id": .string(UUID().uuidString), "title": .string(title ?? L10n.tr("Nouveau moment")), "objectives": .string(""),
             "intentions": .string(""), "notes": .string(""), "notesExpanded": .bool(false), "activities": .array([])])
@@ -134,9 +196,7 @@ struct Scenario: Equatable, Sendable, Codable {
     var fields: [String: JSONValue]
     init(fields: [String: JSONValue]) { self.fields = fields }
     init(from decoder: Decoder) throws {
-        let value = try JSONValue(from: decoder)
-        let data = try JSONEncoder().encode(value)
-        self = try Self.decode(data)
+        self = try Self.decode(try JSONValue(from: decoder))
     }
     func encode(to encoder: Encoder) throws { try JSONValue.object(fields).encode(to: encoder) }
     var meta: [String: JSONValue] {
@@ -147,9 +207,55 @@ struct Scenario: Equatable, Sendable, Codable {
         get { (fields["sessions"]?.array ?? []).map { Moment(fields: $0.object) } }
         set { fields["sessions"] = .array(newValue.map { .object($0.fields) }) }
     }
+    var momentCount: Int {
+        if case .array(let sessions)? = fields["sessions"] { return sessions.count }
+        return 0
+    }
+    func moment(at index: Int) -> Moment? {
+        guard case .array(let sessions)? = fields["sessions"], sessions.indices.contains(index) else { return nil }
+        return Moment(fields: sessions[index].object)
+    }
+    mutating func setMoment(_ moment: Moment, at index: Int) {
+        guard case .array(var sessions)? = fields["sessions"], sessions.indices.contains(index) else { return }
+        sessions[index] = .object(moment.fields)
+        fields["sessions"] = .array(sessions)
+    }
+    func activity(moment momentIndex: Int, activity activityIndex: Int) -> Activity? {
+        guard case .array(let sessions)? = fields["sessions"], sessions.indices.contains(momentIndex),
+              case .object(let momentDict) = sessions[momentIndex],
+              case .array(let activities)? = momentDict["activities"], activities.indices.contains(activityIndex) else { return nil }
+        return Activity(fields: activities[activityIndex].object)
+    }
+    mutating func setActivity(_ activity: Activity, moment momentIndex: Int, activity activityIndex: Int) {
+        guard case .array(var sessions)? = fields["sessions"], sessions.indices.contains(momentIndex),
+              case .object(var momentDict) = sessions[momentIndex],
+              case .array(var activities)? = momentDict["activities"], activities.indices.contains(activityIndex) else { return }
+        activities[activityIndex] = .object(activity.fields)
+        momentDict["activities"] = .array(activities)
+        sessions[momentIndex] = .object(momentDict)
+        fields["sessions"] = .array(sessions)
+    }
     var name: String { meta["name"]?.string ?? "" }
-    var duration: Double { moments.reduce(0) { $0 + $1.duration } }
-    var activityCount: Int { moments.reduce(0) { $0 + $1.activities.count } }
+    var duration: Double {
+        guard case .array(let sessions)? = fields["sessions"] else { return 0 }
+        var total: Double = 0
+        for session in sessions {
+            guard case .object(let m) = session, case .array(let activities)? = m["activities"] else { continue }
+            for item in activities {
+                if case .object(let a) = item, case .number(let d)? = a["duration"] { total += d }
+                else { total += 10 }
+            }
+        }
+        return total
+    }
+    var activityCount: Int {
+        guard case .array(let sessions)? = fields["sessions"] else { return 0 }
+        var count = 0
+        for session in sessions {
+            if case .object(let m) = session, case .array(let activities)? = m["activities"] { count += activities.count }
+        }
+        return count
+    }
 
     static func blank() -> Scenario {
         Scenario(fields: ["meta": .object(["name": .string(L10n.tr("Sans titre")), "uiLanguage": .string(L10n.language),
@@ -165,7 +271,11 @@ struct Scenario: Equatable, Sendable, Codable {
 
     static func decode(_ data: Data, strict: Bool = false) throws -> Scenario {
         guard data.count <= 20_000_000 else { throw ScenarioError.invalid(L10n.tr("Le document dépasse 20 Mo.")) }
-        let value = try JSONDecoder().decode(JSONValue.self, from: data)
+        let value = try JSONValue.decode(data)
+        return try decode(value, strict: strict)
+    }
+
+    static func decode(_ value: JSONValue, strict: Bool = false) throws -> Scenario {
         guard case .object(let root) = value, case .object = root["meta"], case .array(let sessions) = root["sessions"] else {
             throw ScenarioError.invalid(L10n.tr("Un scénario doit contenir un objet meta et une liste sessions."))
         }

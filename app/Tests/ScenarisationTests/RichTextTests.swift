@@ -38,6 +38,12 @@ import WebKit
         ])
         #expect(RichText.blocks("# Titre")[0] == .heading(level: 2, text: "Titre"))
         #expect(RichText.blocks("$$\nx\n$$") == [.math("x", closed: true)])
+        #expect(RichText.blocks("Ligne 1\r\nLigne 2\r\n\r\nParagraphe 2") == [
+            .paragraph(["Ligne 1", "Ligne 2"]), .paragraph(["Paragraphe 2"]),
+        ])
+        let plain = "Texte simple sans mise en forme"
+        #expect(String(RichText.attributed(plain).characters) == plain)
+        #expect(RichText.html(plain) == "<p>\(plain)</p>")
     }
 
     @Test func nativeInlineFormattingFollowsTheSiteRules() {

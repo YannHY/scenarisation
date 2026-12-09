@@ -4,8 +4,14 @@ struct ScenarioCommands: Commands {
     @FocusedValue(\.editorActions) private var actions
     @Environment(\.openWindow) private var openWindow
     var body: some Commands {
-        CommandGroup(after: .newItem) {
+        // « Nouveau » ouvre l’accueil, compact et de taille fixe : il enregistre le scénario dans le dossier
+        // avant d’ouvrir une seule fenêtre de document. Le « Nouveau » par défaut ouvrait un document vide
+        // en grande fenêtre, puis le remplaçait par une autre une fois le scénario enregistré.
+        CommandGroup(replacing: .newItem) {
+            Button("Nouveau…") { openWindow(id: "welcome") }.keyboardShortcut("n", modifiers: .command)
             Button("Accueil") { openWindow(id: "welcome") }.keyboardShortcut("0", modifiers: [.command, .shift])
+        }
+        CommandGroup(after: .newItem) {
             Button("Mon compte et mes scénarios…") { openWindow(id: "site-account") }
         }
         CommandGroup(after: .sidebar) {
@@ -36,8 +42,9 @@ struct ScenarisationApp: App {
     var body: some Scene {
         Window("Scénarisation", id: "welcome") {
             // Taille fixe : l’accueil est un bloc compact, l’agrandir n’apporte rien.
-            // La barre de titre masquée ajoute 32 points : la fenêtre mesure 940 × 620.
-            LaunchView().frame(width: 940, height: 588)
+            // La barre de titre masquée (sans titre ni ligne de séparation) ajoute 32 points :
+            // la fenêtre mesure 980 × 660. C’est aussi la fenêtre de Fichier → Nouveau (⌘N).
+            LaunchView().frame(width: 980, height: 628)
                 .containerBackground(.regularMaterial, for: .window)
                 .preferredColorScheme(forcedDark ? .dark : nil)
         }

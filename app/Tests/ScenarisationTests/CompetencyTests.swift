@@ -63,8 +63,9 @@ struct CompetencyTests {
 
     @Test func compactLabelsDistinguishFlorimontDomains() throws {
         let catalog = try CompetencyCatalog.bundled.get()
-        let acquire = try #require(catalog.competencies.first { $0.id == "competency:acquerir:1" })
-        let deepen = try #require(catalog.competencies.first { $0.id == "competency:approfondir:1" })
+        let acquire = try #require(catalog.competency(id: "competency:acquerir:1"))
+        let deepen = try #require(catalog.competency(id: "competency:approfondir:1"))
+        #expect(catalog.competency(id: "competency:inexistante") == nil)
         #expect(catalog.shortLabel(for: acquire) == "Acquérir 1")
         #expect(catalog.shortLabel(for: deepen) == "Approfondir 1")
         let digcomp = try #require(catalog.competencies.first { $0.frameworkId == "digcomp" })

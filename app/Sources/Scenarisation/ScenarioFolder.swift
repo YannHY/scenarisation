@@ -1,4 +1,5 @@
 import SwiftUI
+import os
 #if os(macOS)
 import AppKit
 #endif
@@ -10,13 +11,27 @@ enum ScenarioFolder {
     static let assistantMarker = "_scenarisationStart"
     /// Marque de fichier, jamais conservée dans le scénario : le scénario attend d’être envoyé au compte.
     static let uploadMarker = "_scenarisationUpload"
+    private static let identityMarker = Data("\"_scenarisationMac\"".utf8)
 
 #if os(macOS)
+    private struct FolderCache: Sendable {
+        var path: String
+        var url: URL?
+        var checkedAt: ContinuousClock.Instant
+    }
+    private static let folderCache = OSAllocatedUnfairLock<FolderCache?>(initialState: nil)
+
     static var current: URL? {
         guard let path = UserDefaults.standard.string(forKey: defaultsKey) else { return nil }
+        let now = ContinuousClock.now
+        if let cached = folderCache.withLock({ $0 }), cached.path == path, now - cached.checkedAt < .seconds(2) {
+            return cached.url
+        }
         var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else { return nil }
-        return URL(fileURLWithPath: path, isDirectory: true)
+        let resolved: URL? = (FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue)
+            ? URL(fileURLWithPath: path, isDirectory: true) : nil
+        folderCache.withLock { $0 = FolderCache(path: path, url: resolved, checkedAt: now) }
+        return resolved
     }
 
     @MainActor @discardableResult
@@ -29,15 +44,18 @@ enum ScenarioFolder {
         panel.directoryURL = current ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
         UserDefaults.standard.set(url.path, forKey: defaultsKey)
+        folderCache.withLock { $0 = FolderCache(path: url.path, url: url, checkedAt: .now) }
         return url
     }
 #else
-    /// Sur iPad, les scénarios vivent dans le dossier Documents de l’app, visible dans Fichiers.
-    static var current: URL? {
+    private static let cachedDocumentsURL: URL? = {
         let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
         if let url { try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
         return url
-    }
+    }()
+
+    /// Sur iPad, les scénarios vivent dans le dossier Documents de l’app, visible dans Fichiers.
+    static var current: URL? { cachedDocumentsURL }
 
     @MainActor @discardableResult
     static func choose() -> URL? { current }
@@ -102,18 +120,25 @@ enum ScenarioFolder {
 
     /// Un scénario vide, juste créé, n’est pas encore envoyé : le compte ne reçoit pas de brouillons abandonnés.
     static func hasContent(_ scenario: Scenario) -> Bool {
-        !scenario.moments.isEmpty || !["", "Sans titre", "Untitled", L10n.tr("Sans titre")].contains(scenario.name.trimmingCharacters(in: .whitespaces))
+        scenario.momentCount > 0 || !["", "Sans titre", "Untitled", L10n.tr("Sans titre")].contains(scenario.name.trimmingCharacters(in: .whitespaces))
     }
 
     static func extractAssistantStart(from scenario: inout Scenario) -> Bool {
         scenario.fields.removeValue(forKey: assistantMarker) == .string("assistant")
     }
 
+    private struct IdentityEnvelope: Decodable {
+        let _scenarisationMac: SyncDocumentIdentity?
+    }
+
     /// Identité de synchronisation enregistrée dans un fichier JSON, s’il est lié à un compte.
+    /// Évite de décoder le scénario entier lorsque le dossier contient de nombreux fichiers.
     static func identity(of url: URL) -> SyncDocumentIdentity? {
-        guard url.pathExtension.lowercased() == "json", let data = try? Data(contentsOf: url),
-              var scenario = try? Scenario.decode(data) else { return nil }
-        return ScenarioDocument.extractIdentity(from: &scenario)
+        guard url.pathExtension.lowercased() == "json",
+              let data = try? Data(contentsOf: url),
+              data.range(of: identityMarker) != nil,
+              let envelope = try? JSONDecoder().decode(IdentityEnvelope.self, from: data) else { return nil }
+        return envelope._scenarisationMac
     }
 
     /// Fichiers JSON du dossier liés à ce scénario du compte.

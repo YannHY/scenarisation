@@ -6,12 +6,9 @@ struct LocalScenarioFile: Identifiable, Hashable, Sendable {
     let url: URL
     let title: String
     let modified: Date
-    let minutes: Double
-    let moments: [Moment]
     let identity: SyncDocumentIdentity?
 
     var id: URL { url }
-    var activities: [Activity] { moments.flatMap(\.activities) }
     var linked: Bool { identity != nil }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.url == rhs.url && lhs.modified == rhs.modified }
@@ -24,6 +21,15 @@ private actor LocalScenarioIndexActor {
         let size: Int
         let file: LocalScenarioFile
     }
+    /// Décodage léger : ne lit que le titre, l’identité de synchronisation et la validité de la structure,
+    /// sans allouer les textes de tous les moments et activités.
+    private struct Header: Decodable {
+        struct Meta: Decodable { let name: String? }
+        struct EmptyObject: Decodable {}
+        let meta: Meta
+        let sessions: [EmptyObject]
+        let _scenarisationMac: SyncDocumentIdentity?
+    }
     private var cache: [URL: CacheEntry] = [:]
 
     func load(_ folder: URL) throws -> [LocalScenarioFile] {
@@ -32,6 +38,7 @@ private actor LocalScenarioIndexActor {
             includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey],
             options: [.skipsHiddenFiles]
         )
+        let decoder = JSONDecoder()
         var next: [URL: CacheEntry] = [:]
         for url in urls where url.pathExtension.lowercased() == "json" {
             try Task.checkCancellation()
@@ -41,15 +48,14 @@ private actor LocalScenarioIndexActor {
             if let cached = cache[url], cached.modified == modified, cached.size == size {
                 next[url] = cached; continue
             }
-            guard var scenario = try? ScenarioImporter.read(url) else { continue }
-            let identity = ScenarioDocument.extractIdentity(from: &scenario)
+            guard let data = try? Data(contentsOf: url),
+                  let header = try? decoder.decode(Header.self, from: data) else { continue }
+            let name = header.meta.name ?? ""
             let file = LocalScenarioFile(
                 url: url,
-                title: scenario.name.isEmpty ? L10n.tr("Sans titre") : scenario.name,
+                title: name.isEmpty ? L10n.tr("Sans titre") : name,
                 modified: modified,
-                minutes: scenario.duration,
-                moments: scenario.moments,
-                identity: identity
+                identity: header._scenarisationMac
             )
             next[url] = CacheEntry(modified: modified, size: size, file: file)
         }

@@ -10,14 +10,18 @@ import WebKit
 /// `$…$` et `$$…$$` sont protégées puis composées par KaTeX dans la vue web.
 enum RichText {
     static func escape(_ value: String) -> String {
-        value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+        guard value.utf8.contains(where: { $0 == 0x26 || $0 == 0x3C || $0 == 0x3E || $0 == 0x22 }) else { return value }
+        return value.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;")
     }
 
     static func containsMath(_ text: String) -> Bool {
-        text.range(of: #"\$[^$\n]+\$"#, options: .regularExpression) != nil || text.contains("$$")
+        guard text.utf8.contains(0x24) else { return false }
+        if text.contains("$$") { return true }
+        return inlineMath.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
+    private static let inlineMath = try! NSRegularExpression(pattern: #"\$[^$\n]+\$"#)
     private static let mathSpan = try! NSRegularExpression(pattern: #"\$\$[^$]+?\$\$|\$[^$\n]+?\$"#)
     private static let bold = try! NSRegularExpression(pattern: #"\*\*([^*\n]+)\*\*"#)
     private static let italic = try! NSRegularExpression(pattern: #"(^|[^*])\*([^*\n]+)\*"#)
@@ -35,21 +39,29 @@ enum RichText {
     /// Mise en forme d’une ligne : les formules sont mises de côté pour que `*` ou `_` n’y soient pas interprétés.
     static func inline(_ text: String) -> String {
         var formulas: [String] = []
-        let ns = text as NSString
-        var protected = ""
-        var cursor = 0
-        for match in mathSpan.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
-            protected += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
-            protected += "\u{E000}\(formulas.count)\u{E001}"
-            formulas.append(ns.substring(with: match.range))
-            cursor = match.range.location + match.range.length
+        let protected: String
+        if text.utf8.contains(0x24) {
+            let ns = text as NSString
+            var buffer = ""
+            var cursor = 0
+            for match in mathSpan.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+                buffer += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+                buffer += "\u{E000}\(formulas.count)\u{E001}"
+                formulas.append(ns.substring(with: match.range))
+                cursor = match.range.location + match.range.length
+            }
+            buffer += ns.substring(from: cursor)
+            protected = buffer
+        } else {
+            protected = text
         }
-        protected += ns.substring(from: cursor)
         var html = escape(protected)
-        html = replace(code, in: html, with: "<code>$1</code>")
-        html = replace(bold, in: html, with: "<strong>$1</strong>")
-        html = replace(italic, in: html, with: "$1<em>$2</em>")
-        html = replace(link, in: html, with: "<a href=\"$2\">$1</a>")
+        if html.utf8.contains(0x60) { html = replace(code, in: html, with: "<code>$1</code>") }
+        if html.utf8.contains(0x2A) {
+            html = replace(bold, in: html, with: "<strong>$1</strong>")
+            html = replace(italic, in: html, with: "$1<em>$2</em>")
+        }
+        if html.utf8.contains(0x5B) { html = replace(link, in: html, with: "<a href=\"$2\">$1</a>") }
         for (index, formula) in formulas.enumerated() {
             html = html.replacingOccurrences(of: "\u{E000}\(index)\u{E001}", with: escape(formula))
         }
@@ -79,11 +91,15 @@ enum RichText {
             if list?.ordered != ordered { closeList(); list = (ordered, []) }
             list!.items.append(item)
         }
-        func match(_ regex: NSRegularExpression, _ line: String) -> [String]? {
-            guard let result = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) else { return nil }
-            return (0..<result.numberOfRanges).map { Range(result.range(at: $0), in: line).map { String(line[$0]) } ?? "" }
+        func firstMatch(_ regex: NSRegularExpression, _ line: String) -> NSTextCheckingResult? {
+            regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line))
         }
-        for line in markdown.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n") {
+        func group(_ result: NSTextCheckingResult, _ index: Int, in line: String) -> String {
+            Range(result.range(at: index), in: line).map { String(line[$0]) } ?? ""
+        }
+        // En Swift, `\r\n` est un seul graphème : on vérifie l’octet CR (0x0D) en UTF-8.
+        let normalized = markdown.utf8.contains(0x0D) ? markdown.replacingOccurrences(of: "\r\n", with: "\n") : markdown
+        for line in normalized.components(separatedBy: "\n") {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if mathBlock != nil {
                 if trimmed == "$$" {
@@ -92,17 +108,18 @@ enum RichText {
                 } else { mathBlock!.append(line) }
                 continue
             }
-            if trimmed == "$$" { closeParagraph(); closeList(); mathBlock = []; continue }
-            if trimmed.isEmpty { closeParagraph(); closeList(); continue }
-            if let heading = match(headingPattern, trimmed) {
+            guard let first = trimmed.first else { closeParagraph(); closeList(); continue }
+            if first == "$", trimmed == "$$" { closeParagraph(); closeList(); mathBlock = []; continue }
+            if first == "#", let m = firstMatch(headingPattern, trimmed) {
                 closeParagraph(); closeList()
-                blocks.append(.heading(level: max(2, min(4, heading[1].count)), text: heading[2]))
-            } else if let item = match(bulletPattern, trimmed) {
-                add(item[1], ordered: false)
-            } else if let item = match(numberPattern, trimmed) {
-                add(item[1], ordered: true)
-            } else if let quote = match(quotePattern, trimmed) {
-                closeParagraph(); closeList(); blocks.append(.quote(quote[1]))
+                let hashes = m.range(at: 1).length
+                blocks.append(.heading(level: max(2, min(4, hashes)), text: group(m, 2, in: trimmed)))
+            } else if (first == "-" || first == "*" || first == "+"), let m = firstMatch(bulletPattern, trimmed) {
+                add(group(m, 1, in: trimmed), ordered: false)
+            } else if first.isASCII && first.isNumber, let m = firstMatch(numberPattern, trimmed) {
+                add(group(m, 1, in: trimmed), ordered: true)
+            } else if first == ">", let m = firstMatch(quotePattern, trimmed) {
+                closeParagraph(); closeList(); blocks.append(.quote(group(m, 1, in: trimmed)))
             } else {
                 closeList(); paragraph.append(line)
             }
@@ -139,14 +156,27 @@ enum RichText {
     /// Mise en forme d’une ligne sans formule, pour l’aperçu natif : mêmes règles que `inline`
     /// (code, gras, italique, liens http, https ou mailto), sans HTML.
     static func attributed(_ text: String) -> AttributedString {
+        // Chemin rapide : la plupart des textes ne contiennent aucune syntaxe Markdown en ligne.
+        var hasBacktick = false, hasBracket = false, hasStar = false
+        for byte in text.utf8 {
+            if byte == 96 { hasBacktick = true }
+            else if byte == 91 { hasBracket = true }
+            else if byte == 42 { hasStar = true }
+        }
+        guard hasBacktick || hasBracket || hasStar else { return AttributedString(text) }
         let ns = text as NSString
         let whole = NSRange(location: 0, length: ns.length)
         // À position égale, le code l’emporte, puis le lien, le gras et l’italique.
-        let candidates: [(NSRegularExpression, Int)] = [(code, 0), (link, 1), (bold, 2), (italicSpan, 3)]
         var best: (match: NSTextCheckingResult, kind: Int)?
-        for (regex, kind) in candidates {
-            guard let found = regex.firstMatch(in: text, range: whole) else { continue }
+        func consider(_ regex: NSRegularExpression, kind: Int) {
+            guard let found = regex.firstMatch(in: text, range: whole) else { return }
             if best == nil || found.range.location < best!.match.range.location { best = (found, kind) }
+        }
+        if hasBacktick { consider(code, kind: 0) }
+        if hasBracket { consider(link, kind: 1) }
+        if hasStar {
+            consider(bold, kind: 2)
+            consider(italicSpan, kind: 3)
         }
         guard let (found, kind) = best else { return AttributedString(text) }
         var result = AttributedString(ns.substring(to: found.range.location))
@@ -466,7 +496,7 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 /// Aperçu Markdown/LaTeX qui prend la hauteur de son contenu.
 /// Seuls les textes avec formules passent par WebKit (KaTeX) : une vue web par champ rendait
 /// l’ouverture d’un grand scénario très lente (plusieurs centaines de vues pour 30 activités).
-struct MarkdownPreview: View {
+struct MarkdownPreview: View, Equatable {
     let text: String
     var fontSize: CGFloat = 13.5
     var placeholder: String = L10n.tr("Rien à afficher.")
@@ -477,7 +507,7 @@ struct MarkdownPreview: View {
         } else if RichText.containsMath(text) {
             MathPreview(text: text, fontSize: fontSize)
         } else {
-            NativeMarkdown(blocks: RichText.blocks(text), fontSize: fontSize)
+            NativeMarkdown(rendered: NativeMarkdownCache.blocks(for: text), fontSize: fontSize)
         }
     }
 }
@@ -492,13 +522,67 @@ private struct MathPreview: View {
     }
 }
 
+/// Blocs déjà analysés et mis en forme en `AttributedString`, mis en cache pour éviter de relancer
+/// les expressions régulières lors du défilement des cartes.
+enum RenderedMarkdownBlock: Equatable {
+    case paragraph(AttributedString)
+    case heading(level: Int, text: AttributedString)
+    case list(ordered: Bool, items: [AttributedString])
+    case quote(AttributedString)
+    case math(String)
+}
+
+private final class CachedMarkdownBlocks: NSObject {
+    let blocks: [RenderedMarkdownBlock]
+    init(_ blocks: [RenderedMarkdownBlock]) { self.blocks = blocks }
+}
+
+private enum NativeMarkdownCache {
+    @MainActor private static let cache: NSCache<NSString, CachedMarkdownBlocks> = {
+        let cache = NSCache<NSString, CachedMarkdownBlocks>()
+        cache.countLimit = 400
+        return cache
+    }()
+
+    @MainActor static func blocks(for markdown: String) -> [RenderedMarkdownBlock] {
+        let key = markdown as NSString
+        if let hit = cache.object(forKey: key) { return hit.blocks }
+        let rendered = render(RichText.blocks(markdown))
+        cache.setObject(CachedMarkdownBlocks(rendered), forKey: key)
+        return rendered
+    }
+
+    static func render(_ blocks: [RichText.Block]) -> [RenderedMarkdownBlock] {
+        blocks.map { block in
+            switch block {
+            case .paragraph(let lines): .paragraph(lines.map(RichText.attributed).joined(separator: "\n"))
+            case .heading(let level, let text): .heading(level: level, text: RichText.attributed(text))
+            case .list(let ordered, let items): .list(ordered: ordered, items: items.map(RichText.attributed))
+            case .quote(let text): .quote(RichText.attributed(text))
+            case .math(let formula, _): .math(formula)
+            }
+        }
+    }
+}
+
 /// Rendu SwiftUI du Markdown du site, aligné sur la feuille de style des aperçus web (`RichPage.style`).
 struct NativeMarkdown: View {
-    let blocks: [RichText.Block]
+    let rendered: [RenderedMarkdownBlock]
     var fontSize: CGFloat = 13.5
+
+    init(rendered: [RenderedMarkdownBlock], fontSize: CGFloat = 13.5) {
+        self.rendered = rendered
+        self.fontSize = fontSize
+    }
+
+    init(blocks: [RichText.Block], fontSize: CGFloat = 13.5) {
+        self.rendered = NativeMarkdownCache.render(blocks)
+        self.fontSize = fontSize
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: fontSize * 0.7) {
-            ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in view(block) }
+            ForEach(Array(rendered.enumerated()), id: \.offset) { _, block in view(block) }
         }
         .font(.system(size: fontSize))
         .lineSpacing(fontSize * 0.3)
@@ -506,12 +590,12 @@ struct NativeMarkdown: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    @ViewBuilder private func view(_ block: RichText.Block) -> some View {
+    @ViewBuilder private func view(_ block: RenderedMarkdownBlock) -> some View {
         switch block {
-        case .paragraph(let lines):
-            Text(lines.map(RichText.attributed).joined(separator: "\n"))
+        case .paragraph(let text):
+            Text(text)
         case .heading(let level, let text):
-            Text(RichText.attributed(text))
+            Text(text)
                 .font(.system(size: fontSize * (level == 2 ? 1.35 : level == 3 ? 1.15 : 1), weight: .semibold))
                 .padding(.top, fontSize * 0.3)
         case .list(let ordered, let items):
@@ -520,15 +604,15 @@ struct NativeMarkdown: View {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         Text(ordered ? "\(index + 1)." : "•").monospacedDigit().foregroundStyle(.secondary)
                             .frame(minWidth: fontSize * 0.9, alignment: .trailing)
-                        Text(RichText.attributed(item))
+                        Text(item)
                     }
                 }
             }
         case .quote(let text):
-            Text(RichText.attributed(text)).foregroundStyle(.secondary)
+            Text(text).foregroundStyle(.secondary)
                 .padding(.leading, 11)
                 .overlay(alignment: .leading) { Capsule().fill(.quaternary).frame(width: 3) }
-        case .math(let formula, _):
+        case .math(let formula):
             // Jamais atteint en pratique : un texte avec formule passe par la vue web.
             Text("$$\n\(formula)\n$$").font(.system(size: fontSize, design: .monospaced))
         }

@@ -10,7 +10,8 @@ struct PadHomeView: View {
     @State private var listing = AccountListing()
 
     @State private var sidebarSelection: LibrarySidebarItem? = .all
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    /// Barre latérale repliée à l’ouverture : l’accueil occupe tout l’écran, le bouton de la barre d’outils la déplie.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .detailOnly
     @State private var showModels = false
     @State private var showImport = false
     @State private var search = ""
@@ -29,17 +30,22 @@ struct PadHomeView: View {
     private var accountKey: String? { listing.accountKey ?? account.workspace?.account.key }
 
     var body: some View {
+        let allEntries = makeEntries()
+        let counts = sidebarCounts(allEntries)
+        let tags = availableTags(allEntries)
+        let featuredEntry = allEntries.first { $0.file != nil }
+        let shownEntries = filteredEntries(allEntries, featured: featuredEntry)
         NavigationSplitView(columnVisibility: $columnVisibility) {
             OrganizationSidebar(
                 organization: organization,
                 selection: $sidebarSelection,
                 accountKey: accountKey,
-                counts: sidebarCounts,
-                tags: availableTags,
+                counts: counts,
+                tags: tags,
                 onDropOntoFolder: { folderID, keys in
                     guard !keys.isEmpty else { return false }
                     for key in keys {
-                        if let entry = entries.first(where: { $0.primaryKey == key }) {
+                        if let entry = allEntries.first(where: { $0.primaryKey == key }) {
                             organization.move(entry.primaryKey, fallbacks: entry.fallbacks, to: folderID)
                         } else {
                             organization.move(key, to: folderID)
@@ -58,11 +64,11 @@ struct PadHomeView: View {
                     if showsHomeHero {
                         header
                         actions
-                        if let featured, let item = featured.file { resume(featured, item: item) }
+                        if let featuredEntry, let item = featuredEntry.file { resume(featuredEntry, item: item) }
                     } else if let folder = activeFolder {
-                        folderBanner(folder)
+                        folderBanner(folder, count: counts.folders[folder.id] ?? 0)
                     }
-                    scenarios
+                    scenarios(all: allEntries, shown: shownEntries, tags: tags)
                 }
                 .padding(.horizontal, 28).padding(.top, 8).padding(.bottom, 40)
             }
@@ -102,7 +108,7 @@ struct PadHomeView: View {
                 primaryKey: target.primaryKey,
                 fallbacks: target.fallbacks,
                 accountKey: accountKey,
-                suggestedTags: availableTags.map(\.tag)
+                suggestedTags: tags.map(\.tag)
             )
         }
         .fileImporter(isPresented: $showImport, allowedContentTypes: ScenarioImporter.contentTypes) { result in
@@ -132,15 +138,18 @@ struct PadHomeView: View {
 
     // MARK: Données
 
-    private var entries: [HomeEntry] {
+    private func makeEntries() -> [HomeEntry] {
+        let root = ScenarioFolder.current
+        let currentDesigns = designs
+        let designsByID = Dictionary(currentDesigns.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var linked = Set<Int>()
         var result = library.items.map { item -> HomeEntry in
             let remoteID = item.identity.flatMap { $0.accountKey == listing.accountKey ? listing.remoteIDs[$0.id] : nil }
-            let site = remoteID.flatMap { id in designs.first { $0.id == id } }
+            let site = remoteID.flatMap { designsByID[$0] }
             if let remoteID { linked.insert(remoteID) }
             let siteDate = site.flatMap { SiteLibraryDate.parse($0.updatedAt) } ?? .distantPast
             let keys = OrganizationStore.keys(remoteID: remoteID, syncIdentity: item.identity,
-                                              fileURL: item.url, accountKey: accountKey)
+                                              fileURL: item.url, accountKey: accountKey, root: root)
             return HomeEntry(
                 id: item.url.absoluteString,
                 title: item.title,
@@ -152,7 +161,7 @@ struct PadHomeView: View {
             )
         }
         let remoteAccountKey = accountKey ?? "offline"
-        for site in designs where !linked.contains(site.id) {
+        for site in currentDesigns where !linked.contains(site.id) {
             let key = OrganizationStore.remoteKey(accountKey: remoteAccountKey, remoteID: site.id)
             result.append(HomeEntry(
                 id: "site-\(site.id)",
@@ -171,9 +180,8 @@ struct PadHomeView: View {
         organization.organization(for: entry.primaryKey, fallbacks: entry.fallbacks)
     }
 
-    private var sidebarCounts: LibrarySidebarCounts {
+    private func sidebarCounts(_ all: [HomeEntry]) -> LibrarySidebarCounts {
         var counts = LibrarySidebarCounts()
-        let all = entries
         counts.all = all.count
         for entry in all {
             let itemOrg = org(of: entry)
@@ -184,8 +192,8 @@ struct PadHomeView: View {
         return counts
     }
 
-    private var availableTags: [(tag: String, count: Int)] {
-        organization.allTags(for: entries.map { ($0.primaryKey, $0.fallbacks) })
+    private func availableTags(_ all: [HomeEntry]) -> [(tag: String, count: Int)] {
+        organization.allTags(for: all.map { ($0.primaryKey, $0.fallbacks) })
     }
 
     private var activeFolder: ScenarioOrgFolder? {
@@ -225,11 +233,10 @@ struct PadHomeView: View {
         return listing.designs
     }
 
-    private var featured: HomeEntry? { entries.first { $0.file != nil } }
-
-    private var visible: [HomeEntry] {
+    private func filteredEntries(_ all: [HomeEntry], featured: HomeEntry?) -> [HomeEntry] {
         let hidden = showsHomeHero && scope == .all ? featured?.id : nil
-        let filtered = entries.filter { entry in
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let filtered = all.filter { entry in
             guard entry.id != hidden else { return false }
             let itemOrg = org(of: entry)
             switch sidebarSelection ?? .all {
@@ -243,10 +250,10 @@ struct PadHomeView: View {
             if !scope.includes(entry) { return false }
             if let tagFilter, !itemOrg.tags.contains(where: { OrganizationText.matches($0, tagFilter) }) { return false }
             if !dateFilter.matches(entry.modified) { return false }
-            if !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if !query.isEmpty {
                 let folderName = organization.folder(id: itemOrg.folderID)?.name ?? ""
                 let fields = [entry.title, folderName, entry.site?.owner ?? ""] + itemOrg.tags
-                if !OrganizationText.matchesQuery(search, in: fields) { return false }
+                if !OrganizationText.matchesQuery(query, in: fields) { return false }
             }
             return true
         }
@@ -284,7 +291,7 @@ struct PadHomeView: View {
         }
     }
 
-    private func folderBanner(_ folder: ScenarioOrgFolder) -> some View {
+    private func folderBanner(_ folder: ScenarioOrgFolder, count folderCount: Int) -> some View {
         HStack(spacing: 14) {
             Image(systemName: "folder.fill")
                 .font(.title2)
@@ -293,8 +300,7 @@ struct PadHomeView: View {
                 .background(StudioStyle.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(folder.name).font(.title2.weight(.bold))
-                let count = sidebarCounts.folders[folder.id] ?? 0
-                Text(self.count(count, singular: L10n.tr("scénario"), plural: L10n.tr("scénarios")))
+                Text(self.count(folderCount, singular: L10n.tr("scénario"), plural: L10n.tr("scénarios")))
                     .font(.callout).foregroundStyle(.secondary)
             }
             Spacer(minLength: 12)
@@ -411,21 +417,21 @@ struct PadHomeView: View {
                             .lineLimit(2).multilineTextAlignment(.leading)
                         HStack(spacing: 8) {
                             stat(minutes(item.minutes), icon: "clock")
-                            stat(count(item.moments.count, singular: L10n.tr("moment"), plural: L10n.tr("moments")), icon: "moment")
-                            stat(count(item.activities.count, singular: L10n.tr("activité"), plural: L10n.tr("activités")), icon: "list")
+                            stat(count(item.momentSummaries.count, singular: L10n.tr("moment"), plural: L10n.tr("moments")), icon: "moment")
+                            stat(count(item.activityCount, singular: L10n.tr("activité"), plural: L10n.tr("activités")), icon: "list")
                         }
                         if !itemOrg.tags.isEmpty {
                             ScenarioTagChips(tags: itemOrg.tags, activeTag: activeTagSelection, onTap: toggleTagFilter)
                         }
                         Spacer(minLength: 6)
-                        TypeStrip(activities: item.activities, height: 8)
+                        TypeStrip(segments: item.segments, height: 8).equatable()
                         HStack(spacing: 6) { Text("Ouvrir"); FA(name: "arrow", size: 11) }
                             .font(.callout.weight(.semibold)).foregroundStyle(.tint)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if !item.moments.isEmpty {
+                    if !item.momentSummaries.isEmpty {
                         Divider()
-                        momentList(item.moments).frame(maxWidth: .infinity, alignment: .leading)
+                        momentList(item.momentSummaries).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .padding(22).frame(maxWidth: .infinity, minHeight: 210, alignment: .topLeading)
@@ -438,16 +444,16 @@ struct PadHomeView: View {
         }
     }
 
-    private func momentList(_ moments: [Moment]) -> some View {
+    private func momentList(_ moments: [PadLibraryItem.MomentSummary]) -> some View {
         let shown = 5
         return VStack(alignment: .leading, spacing: 11) {
             Text("Déroulé").font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
             ForEach(Array(moments.prefix(shown).enumerated()), id: \.offset) { _, moment in
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text(moment["title"].isEmpty ? L10n.tr("Moment sans titre") : moment["title"])
+                        Text(moment.title.isEmpty ? L10n.tr("Moment sans titre") : moment.title)
                             .font(.callout.weight(.medium)).foregroundStyle(.primary).lineLimit(1)
-                        TypeStrip(activities: moment.activities, height: 4)
+                        TypeStrip(segments: moment.segments, height: 4).equatable()
                     }
                     Text(minutes(moment.duration)).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                         .frame(minWidth: 52, alignment: .trailing)
@@ -470,10 +476,8 @@ struct PadHomeView: View {
 
     // MARK: Scénarios
 
-    private var scenarios: some View {
-        let all = entries
-        let shown = visible
-        return VStack(alignment: .leading, spacing: 16) {
+    private func scenarios(all: [HomeEntry], shown: [HomeEntry], tags: [(tag: String, count: Int)]) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 SectionTitle(text: currentSectionTitle)
                 Text("\(shown.count)").font(.title3).foregroundStyle(.tertiary).monospacedDigit()
@@ -491,7 +495,7 @@ struct PadHomeView: View {
                     dateFilter: $dateFilter,
                     tagFilter: $tagFilter,
                     sortOrder: $sortOrder,
-                    availableTags: availableTags,
+                    availableTags: tags,
                     hasExternalFilters: !search.isEmpty || scope != .all,
                     onReset: {
                         search = ""
@@ -563,8 +567,8 @@ struct PadHomeView: View {
     private func fileCard(_ entry: HomeEntry, item: PadLibraryItem, itemOrg: ItemOrganization) -> some View {
         Button { library.open(item.url) } label: {
             cardBody(entry, itemOrg: itemOrg) {
-                TypeStrip(activities: item.activities)
-                Text("\(minutes(item.minutes)) · \(count(item.moments.count, singular: L10n.tr("moment"), plural: L10n.tr("moments"))) · \(count(item.activities.count, singular: L10n.tr("activité"), plural: L10n.tr("activités")))")
+                TypeStrip(segments: item.segments).equatable()
+                Text("\(minutes(item.minutes)) · \(count(item.momentSummaries.count, singular: L10n.tr("moment"), plural: L10n.tr("moments"))) · \(count(item.activityCount, singular: L10n.tr("activité"), plural: L10n.tr("activités")))")
                     .font(.caption).foregroundStyle(.tertiary).lineLimit(1)
             }
         }

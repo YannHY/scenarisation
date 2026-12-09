@@ -62,29 +62,45 @@ struct FA: View {
 struct FlowLayout: Layout {
     var spacing: CGFloat = 6
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrangement(width: proposal.width, subviews: subviews).size
+    struct Cache {
+        var width: CGFloat?
+        var size: CGSize = .zero
+        var positions: [CGPoint] = []
+        var sizes: [CGSize] = []
+        var valid = false
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let layout = arrangement(width: bounds.width, subviews: subviews)
-        for (index, position) in layout.positions.enumerated() {
+    func makeCache(subviews: Subviews) -> Cache { Cache() }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) { cache.valid = false }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let layout = compute(width: proposal.width, subviews: subviews, cache: &cache)
+        return layout.size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let layout = compute(width: bounds.width, subviews: subviews, cache: &cache)
+        for (index, position) in layout.positions.enumerated() where index < subviews.count {
             subviews[index].place(at: CGPoint(x: bounds.minX + position.x, y: bounds.minY + position.y),
                                   anchor: .topLeading, proposal: ProposedViewSize(layout.sizes[index]))
         }
     }
 
-    private func arrangement(width: CGFloat?, subviews: Subviews) -> (size: CGSize, positions: [CGPoint], sizes: [CGSize]) {
+    private func compute(width: CGFloat?, subviews: Subviews, cache: inout Cache) -> Cache {
+        if cache.valid, cache.width == width, cache.positions.count == subviews.count { return cache }
         let available = width.flatMap { $0.isFinite ? max(0, $0) : nil } ?? .greatestFiniteMagnitude
         var positions: [CGPoint] = []
         var sizes: [CGSize] = []
+        positions.reserveCapacity(subviews.count)
+        sizes.reserveCapacity(subviews.count)
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
         var usedWidth: CGFloat = 0
         for subview in subviews {
             let ideal = subview.sizeThatFits(.unspecified)
-            let size = subview.sizeThatFits(ProposedViewSize(width: min(ideal.width, available), height: nil))
+            let size = ideal.width <= available ? ideal : subview.sizeThatFits(ProposedViewSize(width: available, height: nil))
             if x > 0 && x + size.width > available {
                 x = 0
                 y += rowHeight + spacing
@@ -96,7 +112,9 @@ struct FlowLayout: Layout {
             rowHeight = max(rowHeight, size.height)
             x += size.width + spacing
         }
-        return (CGSize(width: usedWidth, height: y + rowHeight), positions, sizes)
+        cache = Cache(width: width, size: CGSize(width: usedWidth, height: y + rowHeight),
+                      positions: positions, sizes: sizes, valid: true)
+        return cache
     }
 }
 
@@ -263,7 +281,7 @@ struct ExpandableText: View {
                 if isEmpty {
                     Text("Cliquer pour rédiger").font(.callout).foregroundStyle(.tertiary)
                 } else {
-                    MarkdownPreview(text: text)
+                    MarkdownPreview(text: text).equatable()
                 }
             }
             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
@@ -289,24 +307,76 @@ struct ExpandableText: View {
     }
 }
 
-/// Bande de proportions des types d’activité, arrondie.
-struct TypeStrip: View {
-    let activities: [Activity]
-    var height: CGFloat = 6
-    var body: some View {
-        GeometryReader { geometry in
-            HStack(spacing: 2) {
-                if activities.isEmpty { Capsule().fill(StudioStyle.color("undefined").opacity(0.5)) }
-                else {
-                    let total = max(1, activities.reduce(0) { $0 + $1.duration })
-                    let available = max(0, geometry.size.width - 2 * CGFloat(activities.count - 1))
-                    ForEach(activities) { activity in
-                        Capsule().fill(StudioStyle.color(activity["type"]))
-                            .frame(width: max(2, available * activity.duration / total))
-                    }
-                }
+/// Segment léger pour la bande de proportions, sans conserver les activités complètes.
+struct TypeSegment: Hashable, Sendable {
+    let type: String
+    let duration: Double
+
+    static func from(_ scenario: Scenario) -> [TypeSegment] {
+        guard case .array(let sessions)? = scenario.fields["sessions"] else { return [] }
+        var segments: [TypeSegment] = []
+        for session in sessions {
+            guard case .object(let moment) = session, case .array(let activities)? = moment["activities"] else { continue }
+            for item in activities {
+                guard case .object(let dict) = item else { continue }
+                segments.append(TypeSegment(type: dict["type"]?.string ?? "undefined", duration: dict["duration"]?.number ?? 10))
             }
-        }.frame(height: height).accessibilityHidden(true)
+        }
+        return segments
+    }
+
+    static func from(_ moment: Moment) -> [TypeSegment] {
+        guard case .array(let activities)? = moment.fields["activities"] else { return [] }
+        var segments: [TypeSegment] = []
+        segments.reserveCapacity(activities.count)
+        for item in activities {
+            guard case .object(let dict) = item else { continue }
+            segments.append(TypeSegment(type: dict["type"]?.string ?? "undefined", duration: dict["duration"]?.number ?? 10))
+        }
+        return segments
+    }
+}
+
+/// Bande de proportions des types d’activité, dessinée en une seule passe dans un `Canvas`.
+struct TypeStrip: View, Equatable {
+    let segments: [TypeSegment]
+    var height: CGFloat = 6
+
+    init(segments: [TypeSegment], height: CGFloat = 6) {
+        self.segments = segments
+        self.height = height
+    }
+
+    init(activities: [Activity], height: CGFloat = 6) {
+        self.segments = activities.map { TypeSegment(type: $0["type"], duration: $0.duration) }
+        self.height = height
+    }
+
+    var body: some View {
+        Canvas { context, size in
+            guard size.width > 0, size.height > 0 else { return }
+            let radius = size.height / 2
+            if segments.isEmpty {
+                let path = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: radius)
+                context.fill(path, with: .color(StudioStyle.color("undefined").opacity(0.5)))
+                return
+            }
+            let total = max(1, segments.reduce(0) { $0 + $1.duration })
+            let spacing: CGFloat = 2
+            let available = max(0, size.width - spacing * CGFloat(segments.count - 1))
+            var x: CGFloat = 0
+            for segment in segments {
+                let width = max(2, available * CGFloat(segment.duration / total))
+                let rect = CGRect(x: x, y: 0, width: min(width, max(0, size.width - x)), height: size.height)
+                if rect.width > 0 {
+                    context.fill(Path(roundedRect: rect, cornerRadius: min(radius, rect.width / 2)),
+                                 with: .color(StudioStyle.color(segment.type)))
+                }
+                x += width + spacing
+            }
+        }
+        .frame(height: height)
+        .accessibilityHidden(true)
     }
 }
 

@@ -11,20 +11,27 @@ struct LearningSlice: Identifiable {
 enum LearningStatistics {
     static let palette = [Color(hex: 0x477e99), Color(hex: 0x91b6a0), Color(hex: 0xb997a5), Color(hex: 0xc2c795), Color(hex: 0xaca6be), Color(hex: 0xd7bd95)]
     static func slices(_ scenario: Scenario, key: String, choices: [Choice]) -> [LearningSlice] {
-        let activities = scenario.moments.flatMap(\.activities)
+        slices(activities: scenario.moments.flatMap(\.activities), key: key, choices: choices)
+    }
+    static func slices(activities: [Activity], key: String, choices: [Choice]) -> [LearningSlice] {
+        var totals: [String: Double] = [:]
+        for activity in activities { totals[activity[key], default: 0] += activity.duration }
         return choices.enumerated().compactMap { index, choice in
-            let minutes = activities.filter { $0[key] == choice.id }.reduce(0) { $0 + $1.duration }
-            guard minutes > 0 else { return nil }
+            guard let minutes = totals[choice.id], minutes > 0 else { return nil }
             return LearningSlice(id: choice.id, label: choice.label, minutes: minutes,
                                  color: key == "type" ? StudioStyle.color(choice.id) : palette[index % palette.count])
         }
     }
     static func aias(_ scenario: Scenario) -> [LearningSlice] {
+        aias(activities: scenario.moments.flatMap(\.activities))
+    }
+    static func aias(activities: [Activity]) -> [LearningSlice] {
+        var totals: [String: Double] = [:]
+        for activity in activities { totals[activity.aiasSelection, default: 0] += activity.duration }
         let choices = [Choice("undecided", L10n.tr("À définir")), Choice("not_applicable", L10n.tr("Non pertinent"))] +
             (1...5).map { Choice(String($0), "AIAS \($0)") }
         return choices.enumerated().compactMap { index, choice in
-            let minutes = scenario.moments.flatMap(\.activities).filter { $0.aiasSelection == choice.id }.reduce(0) { $0 + $1.duration }
-            guard minutes > 0 else { return nil }
+            guard let minutes = totals[choice.id], minutes > 0 else { return nil }
             return LearningSlice(id: choice.id, label: choice.label, minutes: minutes, color: palette[index % palette.count])
         }
     }
@@ -33,34 +40,36 @@ enum LearningStatistics {
 struct LearningAnalysis: View {
     let scenario: Scenario
     var body: some View {
+        let activities = scenario.moments.flatMap(\.activities)
+        let totalDuration = activities.reduce(0) { $0 + $1.duration }
         VStack(alignment: .leading, spacing: 32) {
             HStack(alignment: .firstTextBaseline) {
                 SectionTitle(text: L10n.tr("Expérience d’apprentissage"))
                 Spacer()
-                Label("\(scenario.duration.formatted()) min", systemImage: "clock").foregroundStyle(.secondary)
+                Label("\(totalDuration.formatted()) min", systemImage: "clock").foregroundStyle(.secondary)
             }
-            if scenario.activityCount == 0 {
+            if activities.isEmpty {
                 ContentUnavailableView("Rien à analyser", systemImage: "chart.pie",
                     description: Text("Ajoutez des activités pour analyser l’expérience d’apprentissage."))
             } else {
-                if scenario.moments.flatMap(\.activities).contains(where: { $0["teachingMode"] == "undefined" }) {
+                if activities.contains(where: { $0["teachingMode"] == "undefined" }) {
                     Text("Certaines activités n’ont pas encore de mode d’enseignement défini.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 18, alignment: .top)], alignment: .leading, spacing: 18) {
-                    pie(L10n.tr("Type d’apprentissage"), key: "type", choices: Pedagogy.types)
-                    pie(L10n.tr("Modalité"), key: "locationMode", choices: Pedagogy.locations)
-                    pie(L10n.tr("Enseignement"), key: "teachingMode", choices: Pedagogy.teaching)
-                    pie(L10n.tr("Rythme"), key: "syncMode", choices: Pedagogy.rhythms)
-                    pie(L10n.tr("Évaluation"), key: "evaluationMode", choices: Pedagogy.evaluations)
+                    pie(L10n.tr("Type d’apprentissage"), activities: activities, key: "type", choices: Pedagogy.types)
+                    pie(L10n.tr("Modalité"), activities: activities, key: "locationMode", choices: Pedagogy.locations)
+                    pie(L10n.tr("Enseignement"), activities: activities, key: "teachingMode", choices: Pedagogy.teaching)
+                    pie(L10n.tr("Rythme"), activities: activities, key: "syncMode", choices: Pedagogy.rhythms)
+                    pie(L10n.tr("Évaluation"), activities: activities, key: "evaluationMode", choices: Pedagogy.evaluations)
                 }
-                DistributionBar(title: L10n.tr("Groupe"), slices: LearningStatistics.slices(scenario, key: "groupMode", choices: Pedagogy.groups))
-                DistributionBar(title: L10n.tr("AIAS · Répartition pondérée par la durée"), slices: LearningStatistics.aias(scenario))
+                DistributionBar(title: L10n.tr("Groupe"), slices: LearningStatistics.slices(activities: activities, key: "groupMode", choices: Pedagogy.groups))
+                DistributionBar(title: L10n.tr("AIAS · Répartition pondérée par la durée"), slices: LearningStatistics.aias(activities: activities))
             }
         }.padding(.vertical, 8)
     }
-    private func pie(_ title: String, key: String, choices: [Choice]) -> some View {
-        let rows = LearningStatistics.slices(scenario, key: key, choices: choices)
+    private func pie(_ title: String, activities: [Activity], key: String, choices: [Choice]) -> some View {
+        let rows = LearningStatistics.slices(activities: activities, key: key, choices: choices)
         let total = max(1, rows.reduce(0) { $0 + $1.minutes })
         return VStack(alignment: .leading, spacing: 16) {
             Text(title).font(.headline)
@@ -134,6 +143,8 @@ struct ChronologyView: View {
         return Pedagogy.locations.map { TimelineLane(key: "locationMode", value: $0.id, label: $0.label) }
     }
     var body: some View {
+        let moments = scenario.moments
+        let activeLanes = lanes
         VStack(alignment: .leading, spacing: 28) {
             HStack(alignment: .firstTextBaseline) {
                 SectionTitle(text: L10n.tr("Chronologie des activités"))
@@ -145,21 +156,24 @@ struct ChronologyView: View {
                 ContentUnavailableView("Aucune activité", systemImage: "chart.bar.xaxis",
                     description: Text("Ajoutez des activités pour afficher leur chronologie."))
             }
-            ForEach(scenario.moments) { moment in
+            ForEach(moments) { moment in
+                let activities = moment.activities
+                let momentDuration = activities.reduce(0) { $0 + $1.duration }
+                let denominator = max(1, momentDuration)
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         Text(moment["title"].isEmpty ? L10n.tr("Sans titre") : moment["title"]).font(.headline)
                         Spacer()
-                        Text("\(moment.duration.formatted()) min").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        Text("\(momentDuration.formatted()) min").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     }.padding(.bottom, 6)
-                    ForEach(lanes) { lane in
+                    ForEach(activeLanes) { lane in
                         HStack(spacing: 12) {
                             Text(lane.label).font(.caption).foregroundStyle(.secondary)
                                 .frame(width: 110, alignment: .trailing)
                             GeometryReader { geometry in
                                 HStack(spacing: 0) {
-                                    ForEach(moment.activities) { activity in
-                                        let width = geometry.size.width * activity.duration / max(1, moment.duration)
+                                    ForEach(activities) { activity in
+                                        let width = geometry.size.width * activity.duration / denominator
                                         if activity[lane.key] == lane.value {
                                             Button { selectMoment(moment.id) } label: {
                                                 Text("\(Pedagogy.label(activity["type"], in: Pedagogy.types).prefix(3).uppercased()) \(activity.duration.formatted())m")

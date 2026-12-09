@@ -16,7 +16,8 @@ final class CollaborationSession {
     /// Champ ouvert dans l’éditeur agrandi (`activity:<id>:<champ>`…).
     var editingField: String? { didSet { if editingField != oldValue { wake() } } }
     @ObservationIgnored private var recent: (focus: String, date: Date)?
-    @ObservationIgnored private var wakeRequested = false
+    @ObservationIgnored private var sleepTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingWake = false
 
     /// Ce que cette fenêtre signale aux autres : le champ ouvert, sinon la dernière modification (20 s).
     var focus: String? {
@@ -35,6 +36,8 @@ final class CollaborationSession {
     func participants(editing field: String) -> [SiteParticipant] { participants.filter { $0.focus == field } }
 
     func noteLocalChange(from old: Scenario, to new: Scenario) {
+        // Inutile de comparer deux scénarios tant que personne ne partage le document.
+        guard shared else { return }
         guard let focus = ScenarioMerge.changedFocus(from: old, to: new) else { return }
         let moved = recent?.focus != focus
         recent = (focus, Date())
@@ -63,6 +66,7 @@ final class CollaborationSession {
     func run(workspace: SiteSyncWorkspace, recordID: UUID) async {
         var failures = 0
         while !Task.isCancelled {
+            pendingWake = false
             var delay: Double = shared ? 2 : 12
             if SiteAccountModel.shared.networkAvailable {
                 do {
@@ -94,15 +98,31 @@ final class CollaborationSession {
         }
     }
 
-    private func wake() { if shared { wakeRequested = true } }
+    private func wake() {
+        guard shared else { return }
+        if let sleepTask {
+            sleepTask.cancel()
+        } else {
+            pendingWake = true
+        }
+    }
 
     private func pause(_ seconds: Double) async {
-        var remaining = seconds
-        while remaining > 0, !wakeRequested, !Task.isCancelled {
-            try? await Task.sleep(for: .milliseconds(250))
-            remaining -= 0.25
+        guard !Task.isCancelled else { return }
+        if pendingWake {
+            pendingWake = false
+            return
         }
-        wakeRequested = false
+        let task = Task<Void, Never> {
+            _ = try? await Task.sleep(for: .seconds(seconds))
+        }
+        sleepTask = task
+        await withTaskCancellationHandler {
+            await task.value
+        } onCancel: {
+            task.cancel()
+        }
+        if sleepTask == task { sleepTask = nil }
     }
 }
 

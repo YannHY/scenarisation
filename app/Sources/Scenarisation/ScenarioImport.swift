@@ -48,8 +48,9 @@ enum ScenarioImporter {
     }
 
     private static func json(_ data: Data) throws -> Scenario {
-        let root = try JSONDecoder().decode(JSONValue.self, from: data).object
-        if root["sessions"] != nil, root["meta"] != nil { return try Scenario.decode(data) }
+        let value = try JSONValue.decode(data)
+        let root = value.object
+        if root["sessions"] != nil, root["meta"] != nil { return try Scenario.decode(value) }
         if root["exportType"]?.string == "student_instructions", case .array(let sessions) = root["sessions"] {
             var result = Scenario.blank()
             result.meta["name"] = root["title"] ?? .string(L10n.tr("Sans titre"))

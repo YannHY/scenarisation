@@ -10,6 +10,178 @@ struct WelcomeIllustration: View {
     private var ink: Color { Color(hex: dark ? 0xd6dee6 : 0x596b79) }
     private var cover: Color { Color(hex: dark ? 0x263c49 : 0x477282) }
 
+    /// Tracés déformés précalculés une seule fois : les coordonnées sont fixes (360 × 260),
+    /// seules les couleurs suivent le thème clair ou sombre.
+    private struct Geometry: Sendable {
+        let leftLeaf: Path
+        let rightLeaf: Path
+        let silhouette: Path
+        let leftBottomEdge: Path
+        let rightBottomEdge: Path
+        let fold: Path
+        let foldHighlight: Path
+        let leftLines: [(path: Path, opacity: Double)]
+        let pieSectors: [(type: String, fill: Path, stroke: Path)]
+        let rightHeaderLines: [(path: Path, opacity: Double)]
+        let rightRows: [(type: String, disc: Path, check: Path, primary: Path, secondary: Path)]
+        let rightAccentLine: Path
+
+        init() {
+            let left = Self.page(left: true)
+            let right = Self.page(left: false)
+            leftLeaf = left
+            rightLeaf = right
+            silhouette = left.union(right)
+            leftBottomEdge = Self.bottomEdge(left: true)
+            rightBottomEdge = Self.bottomEdge(left: false)
+
+            var foldPath = Path()
+            foldPath.move(to: Self.foldCurve.start)
+            foldPath.addCurve(to: Self.foldCurve.end, control1: Self.foldCurve.firstControl, control2: Self.foldCurve.secondControl)
+            fold = foldPath
+            foldHighlight = foldPath.offsetBy(dx: 1.2, dy: 0)
+
+            leftLines = [
+                (Self.printedLinePath(x: 25, y: 35, width: 49, weight: 3), 0.72),
+                (Self.printedLinePath(x: 25, y: 46, width: 83, weight: 1.6), 0.24),
+                (Self.printedLinePath(x: 27, y: 140, width: 93, weight: 1.5), 0.25),
+                (Self.printedLinePath(x: 27, y: 148, width: 66, weight: 1.5), 0.19)
+            ]
+
+            let center = CGPoint(x: 77, y: 93)
+            let segments: [(String, Double)] = [("read", 100), ("investigate", 30), ("practice", 70),
+                                                ("produce", 35), ("discuss", 75), ("collaborate", 50)]
+            var start = -90.0
+            var sectors: [(String, Path, Path)] = []
+            for (type, angle) in segments {
+                var sector = Path()
+                sector.move(to: center)
+                sector.addArc(center: center, radius: 30, startAngle: .degrees(start), endAngle: .degrees(start + angle), clockwise: false)
+                sector.closeSubpath()
+                sectors.append((type, Self.printedPath(sector), Self.printedStrokePath(sector, weight: 0.65)))
+                start += angle
+            }
+            pieSectors = sectors
+
+            rightHeaderLines = [
+                (Self.printedLinePath(x: 176, y: 35, width: 60, weight: 3), 0.72),
+                (Self.printedLinePath(x: 176, y: 46, width: 83, weight: 1.6), 0.24)
+            ]
+
+            let types = ["read", "investigate", "practice"]
+            var rows: [(String, Path, Path, Path, Path)] = []
+            for (index, type) in types.enumerated() {
+                let y = 69.0 + CGFloat(index) * 29
+                let rowCenter = CGPoint(x: 183, y: y + 5)
+                let disc = Self.printedPath(Path(ellipseIn: CGRect(x: rowCenter.x - 7, y: rowCenter.y - 7, width: 14, height: 14)))
+                var check = Path()
+                check.move(to: CGPoint(x: rowCenter.x - 2.7, y: rowCenter.y))
+                check.addLine(to: CGPoint(x: rowCenter.x - 0.6, y: rowCenter.y + 2))
+                check.addLine(to: CGPoint(x: rowCenter.x + 3.1, y: rowCenter.y - 2.4))
+                let checkPath = Self.printedStrokePath(check, weight: 1.4)
+                let primary = Self.printedLinePath(x: 199, y: y + 1, width: index == 1 ? 58 : 67, weight: 2.1)
+                let secondary = Self.printedLinePath(x: 199, y: y + 9, width: index == 2 ? 42 : 52, weight: 1.5)
+                rows.append((type, disc, checkPath, primary, secondary))
+            }
+            rightRows = rows
+            rightAccentLine = Self.printedLinePath(x: 199, y: 143, width: 46, weight: 4)
+        }
+
+        private static let topCurve = PaperCurve(start: CGPoint(x: 7, y: 14), firstControl: CGPoint(x: 53, y: 1),
+                                                 secondControl: CGPoint(x: 107, y: 0), end: CGPoint(x: 150, y: 20))
+        private static let bottomCurve = PaperCurve(start: CGPoint(x: 8, y: 161), firstControl: CGPoint(x: 55, y: 148),
+                                                    secondControl: CGPoint(x: 109, y: 150), end: CGPoint(x: 150, y: 169))
+        private static let foldCurve = PaperCurve(start: topCurve.end, firstControl: CGPoint(x: 147.5, y: 67),
+                                                  secondControl: CGPoint(x: 147.5, y: 123), end: bottomCurve.end)
+
+        private static func page(left: Bool) -> Path {
+            func mirrored(_ point: CGPoint) -> CGPoint { CGPoint(x: left ? point.x : 300 - point.x, y: point.y) }
+            var path = Path()
+            path.move(to: topCurve.end)
+            path.addCurve(to: mirrored(topCurve.start), control1: mirrored(topCurve.secondControl), control2: mirrored(topCurve.firstControl))
+            path.addQuadCurve(to: mirrored(CGPoint(x: 4, y: 18)), control: mirrored(CGPoint(x: 4, y: 14)))
+            path.addLine(to: mirrored(CGPoint(x: 4, y: 157)))
+            path.addQuadCurve(to: mirrored(bottomCurve.start), control: mirrored(CGPoint(x: 4, y: 162)))
+            path.addCurve(to: bottomCurve.end, control1: mirrored(bottomCurve.firstControl), control2: mirrored(bottomCurve.secondControl))
+            path.addCurve(to: foldCurve.start, control1: foldCurve.secondControl, control2: foldCurve.firstControl)
+            path.closeSubpath()
+            return path
+        }
+
+        private static func bottomEdge(left: Bool) -> Path {
+            func mirrored(_ point: CGPoint) -> CGPoint { CGPoint(x: left ? point.x : 300 - point.x, y: point.y) }
+            var path = Path()
+            path.move(to: mirrored(bottomCurve.start))
+            path.addCurve(to: bottomCurve.end, control1: mirrored(bottomCurve.firstControl), control2: mirrored(bottomCurve.secondControl))
+            return path
+        }
+
+        private static func onPage(_ point: CGPoint) -> CGPoint {
+            let left = point.x <= 150
+            let u = (left ? point.x : 300 - point.x) / 150
+            let v = point.y / 160
+            let top = topCurve.point(at: u)
+            let bottom = bottomCurve.point(at: u)
+            let fold = foldCurve.point(at: v)
+            let flatFold = CGPoint(x: 150, y: topCurve.end.y * (1 - v) + bottomCurve.end.y * v)
+            let x = top.x * (1 - v) + bottom.x * v
+            let y = top.y * (1 - v) + bottom.y * v
+            return CGPoint(x: (left ? x : 300 - x) + (fold.x - flatFold.x) * u,
+                           y: y + (fold.y - flatFold.y) * u)
+        }
+
+        private static func printedPath(_ source: Path) -> Path {
+            var result = Path()
+            var current = CGPoint.zero
+            var origin = CGPoint.zero
+            func appendLine(to end: CGPoint) {
+                let start = current
+                let steps = max(1, Int(ceil(hypot(end.x - start.x, end.y - start.y) / 2)))
+                for step in 1...steps {
+                    let t = CGFloat(step) / CGFloat(steps)
+                    result.addLine(to: onPage(CGPoint(x: start.x * (1 - t) + end.x * t, y: start.y * (1 - t) + end.y * t)))
+                }
+                current = end
+            }
+            source.forEach { element in
+                switch element {
+                case .move(let point):
+                    result.move(to: onPage(point)); current = point; origin = point
+                case .line(let point):
+                    appendLine(to: point)
+                case .quadCurve(let end, let control):
+                    let start = current
+                    for step in 1...32 {
+                        let t = CGFloat(step) / 32
+                        let s = 1 - t
+                        result.addLine(to: onPage(CGPoint(x: s * s * start.x + 2 * s * t * control.x + t * t * end.x,
+                                                          y: s * s * start.y + 2 * s * t * control.y + t * t * end.y)))
+                    }
+                    current = end
+                case .curve(let end, let first, let second):
+                    let curve = PaperCurve(start: current, firstControl: first, secondControl: second, end: end)
+                    for step in 1...32 { result.addLine(to: onPage(curve.point(at: CGFloat(step) / 32))) }
+                    current = end
+                case .closeSubpath:
+                    appendLine(to: origin); result.closeSubpath()
+                }
+            }
+            return result
+        }
+
+        private static func printedStrokePath(_ source: Path, weight: CGFloat) -> Path {
+            printedPath(source.strokedPath(StrokeStyle(lineWidth: weight, lineCap: .round, lineJoin: .round)))
+        }
+
+        private static func printedLinePath(x: CGFloat, y: CGFloat, width: CGFloat, weight: CGFloat) -> Path {
+            var line = Path()
+            line.move(to: CGPoint(x: x, y: y)); line.addLine(to: CGPoint(x: x + width, y: y))
+            return printedStrokePath(line, weight: weight)
+        }
+    }
+
+    private static let geometry = Geometry()
+
     var body: some View {
         Canvas { context, size in
             // Conserver les proportions, même si le conteneur est redimensionné.
@@ -32,32 +204,32 @@ struct WelcomeIllustration: View {
 
             drawingPencil(in: &context)
         }
+        .drawingGroup()
         .accessibilityHidden(true)
     }
 
     private func notebook(in context: inout GraphicsContext) {
-        let silhouette = page(left: true).union(page(left: false))
+        let g = Self.geometry
 
         // Une ombre commune, une couverture reliée et des tranches fines sous les pages.
         var binding = context
         binding.translateBy(x: 0, y: 7)
         var castShadow = binding
         castShadow.addFilter(.shadow(color: .black.opacity(dark ? 0.27 : 0.13), radius: 8, x: 2, y: 6))
-        castShadow.fill(silhouette, with: .color(cover))
-        binding.stroke(silhouette, with: .color(cover), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+        castShadow.fill(g.silhouette, with: .color(cover))
+        binding.stroke(g.silhouette, with: .color(cover), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
 
         for offset in [4.8, 2.8] {
             var edges = context
             edges.translateBy(x: 0, y: offset)
-            edges.fill(silhouette, with: .color(pageEdge))
-            edges.stroke(bottomEdge(left: true), with: .color(ink.opacity(0.16)), lineWidth: 0.65)
-            edges.stroke(bottomEdge(left: false), with: .color(ink.opacity(0.16)), lineWidth: 0.65)
+            edges.fill(g.silhouette, with: .color(pageEdge))
+            edges.stroke(g.leftBottomEdge, with: .color(ink.opacity(0.16)), lineWidth: 0.65)
+            edges.stroke(g.rightBottomEdge, with: .color(ink.opacity(0.16)), lineWidth: 0.65)
         }
         bookmark(in: &context)
 
         let crease = Color(hex: dark ? 0x343b46 : 0xeae5da)
-        for left in [true, false] {
-            let leaf = page(left: left)
+        for (left, leaf) in [(true, g.leftLeaf), (false, g.rightLeaf)] {
             let colors = left ? [paper, paper, crease] : [crease, paper, paper]
             let start = CGPoint(x: left ? 0 : 150, y: 80)
             let end = CGPoint(x: left ? 150 : 300, y: 80)
@@ -70,22 +242,17 @@ struct WelcomeIllustration: View {
         }
 
         var left = context
-        left.clip(to: page(left: true))
+        left.clip(to: g.leftLeaf)
         leftPage(in: &left)
         var right = context
-        right.clip(to: page(left: false))
+        right.clip(to: g.rightLeaf)
         rightPage(in: &right)
 
-        var fold = Path()
-        fold.move(to: foldCurve.start)
-        fold.addCurve(to: foldCurve.end, control1: foldCurve.firstControl, control2: foldCurve.secondControl)
-        context.stroke(fold, with: .color(ink.opacity(dark ? 0.30 : 0.15)), lineWidth: 0.8)
-        var highlight = fold
-        highlight = highlight.offsetBy(dx: 1.2, dy: 0)
-        context.stroke(highlight, with: .color(.white.opacity(dark ? 0.10 : 0.70)), lineWidth: 0.8)
+        context.stroke(g.fold, with: .color(ink.opacity(dark ? 0.30 : 0.15)), lineWidth: 0.8)
+        context.stroke(g.foldHighlight, with: .color(.white.opacity(dark ? 0.10 : 0.70)), lineWidth: 0.8)
     }
 
-    private struct PaperCurve {
+    private struct PaperCurve: Sendable {
         let start: CGPoint
         let firstControl: CGPoint
         let secondControl: CGPoint
@@ -99,156 +266,34 @@ struct WelcomeIllustration: View {
         }
     }
 
-    // Les bords, le pli et tous les tracés utilisent ces mêmes courbes.
-    private var topCurve: PaperCurve {
-        PaperCurve(start: CGPoint(x: 7, y: 14), firstControl: CGPoint(x: 53, y: 1),
-                   secondControl: CGPoint(x: 107, y: 0), end: CGPoint(x: 150, y: 20))
-    }
-    private var bottomCurve: PaperCurve {
-        PaperCurve(start: CGPoint(x: 8, y: 161), firstControl: CGPoint(x: 55, y: 148),
-                   secondControl: CGPoint(x: 109, y: 150), end: CGPoint(x: 150, y: 169))
-    }
-    private var foldCurve: PaperCurve {
-        PaperCurve(start: topCurve.end, firstControl: CGPoint(x: 147.5, y: 67),
-                   secondControl: CGPoint(x: 147.5, y: 123), end: bottomCurve.end)
-    }
-
-    private func page(left: Bool) -> Path {
-        func mirrored(_ point: CGPoint) -> CGPoint {
-            CGPoint(x: left ? point.x : 300 - point.x, y: point.y)
-        }
-        let top = topCurve
-        let bottom = bottomCurve
-        let fold = foldCurve
-        var path = Path()
-        path.move(to: top.end)
-        path.addCurve(to: mirrored(top.start), control1: mirrored(top.secondControl), control2: mirrored(top.firstControl))
-        path.addQuadCurve(to: mirrored(CGPoint(x: 4, y: 18)), control: mirrored(CGPoint(x: 4, y: 14)))
-        path.addLine(to: mirrored(CGPoint(x: 4, y: 157)))
-        path.addQuadCurve(to: mirrored(bottom.start), control: mirrored(CGPoint(x: 4, y: 162)))
-        path.addCurve(to: bottom.end, control1: mirrored(bottom.firstControl), control2: mirrored(bottom.secondControl))
-        path.addCurve(to: fold.start, control1: fold.secondControl, control2: fold.firstControl)
-        path.closeSubpath()
-        return path
-    }
-
-    private func bottomEdge(left: Bool) -> Path {
-        let edge = bottomCurve
-        func mirrored(_ point: CGPoint) -> CGPoint { CGPoint(x: left ? point.x : 300 - point.x, y: point.y) }
-        var path = Path()
-        path.move(to: mirrored(edge.start))
-        path.addCurve(to: edge.end, control1: mirrored(edge.firstControl), control2: mirrored(edge.secondControl))
-        return path
-    }
-
-    /// Projection d’une feuille plane sur la surface délimitée par ses deux bords et son pli.
-    private func onPage(_ point: CGPoint) -> CGPoint {
-        let left = point.x <= 150
-        let u = (left ? point.x : 300 - point.x) / 150
-        let v = point.y / 160
-        let top = topCurve.point(at: u)
-        let bottom = bottomCurve.point(at: u)
-        let fold = foldCurve.point(at: v)
-        let flatFold = CGPoint(x: 150, y: topCurve.end.y * (1 - v) + bottomCurve.end.y * v)
-        let x = top.x * (1 - v) + bottom.x * v
-        let y = top.y * (1 - v) + bottom.y * v
-        return CGPoint(x: (left ? x : 300 - x) + (fold.x - flatFold.x) * u,
-                       y: y + (fold.y - flatFold.y) * u)
-    }
-
-    /// Déformer le contour entier, y compris les arcs, les coches et l’épaisseur des traits.
-    private func printedPath(_ source: Path) -> Path {
-        var result = Path()
-        var current = CGPoint.zero
-        var origin = CGPoint.zero
-        func appendLine(to end: CGPoint) {
-            let start = current
-            let steps = max(1, Int(ceil(hypot(end.x - start.x, end.y - start.y) / 2)))
-            for step in 1...steps {
-                let t = CGFloat(step) / CGFloat(steps)
-                result.addLine(to: onPage(CGPoint(x: start.x * (1 - t) + end.x * t, y: start.y * (1 - t) + end.y * t)))
-            }
-            current = end
-        }
-        source.forEach { element in
-            switch element {
-            case .move(let point):
-                result.move(to: onPage(point)); current = point; origin = point
-            case .line(let point):
-                appendLine(to: point)
-            case .quadCurve(let end, let control):
-                let start = current
-                for step in 1...32 {
-                    let t = CGFloat(step) / 32
-                    let s = 1 - t
-                    result.addLine(to: onPage(CGPoint(x: s * s * start.x + 2 * s * t * control.x + t * t * end.x,
-                                                    y: s * s * start.y + 2 * s * t * control.y + t * t * end.y)))
-                }
-                current = end
-            case .curve(let end, let first, let second):
-                let curve = PaperCurve(start: current, firstControl: first, secondControl: second, end: end)
-                for step in 1...32 { result.addLine(to: onPage(curve.point(at: CGFloat(step) / 32))) }
-                current = end
-            case .closeSubpath:
-                appendLine(to: origin); result.closeSubpath()
-            }
-        }
-        return result
-    }
-
-    private func printedStroke(_ source: Path, in context: inout GraphicsContext, color: Color, weight: CGFloat) {
-        let outline = source.strokedPath(StrokeStyle(lineWidth: weight, lineCap: .round, lineJoin: .round))
-        context.fill(printedPath(outline), with: .color(color))
-    }
-
-    private func printedLine(in context: inout GraphicsContext, x: CGFloat, y: CGFloat, width: CGFloat,
-                             color: Color, weight: CGFloat = 1.8) {
-        var line = Path()
-        line.move(to: CGPoint(x: x, y: y)); line.addLine(to: CGPoint(x: x + width, y: y))
-        printedStroke(line, in: &context, color: color, weight: weight)
-    }
-
     private func leftPage(in context: inout GraphicsContext) {
-        printedLine(in: &context, x: 25, y: 35, width: 49, color: ink.opacity(0.72), weight: 3)
-        printedLine(in: &context, x: 25, y: 46, width: 83, color: ink.opacity(0.24), weight: 1.6)
-
-        // Les six couleurs apparaissent comme un schéma imprimé dans le carnet.
-        let center = CGPoint(x: 77, y: 93)
-        let segments: [(String, Double)] = [("read", 100), ("investigate", 30), ("practice", 70),
-                                           ("produce", 35), ("discuss", 75), ("collaborate", 50)]
-        var start = -90.0
-        for (type, angle) in segments {
-            var sector = Path()
-            sector.move(to: center)
-            sector.addArc(center: center, radius: 30, startAngle: .degrees(start), endAngle: .degrees(start + angle), clockwise: false)
-            sector.closeSubpath()
-            context.fill(printedPath(sector), with: .color(StudioStyle.color(type).opacity(dark ? 0.94 : 0.88)))
-            printedStroke(sector, in: &context, color: paper.opacity(0.9), weight: 0.65)
-            start += angle
+        let g = Self.geometry
+        for item in g.leftLines.prefix(2) {
+            context.fill(item.path, with: .color(ink.opacity(item.opacity)))
         }
-        printedLine(in: &context, x: 27, y: 140, width: 93, color: ink.opacity(0.25), weight: 1.5)
-        printedLine(in: &context, x: 27, y: 148, width: 66, color: ink.opacity(0.19), weight: 1.5)
+        // Les six couleurs apparaissent comme un schéma imprimé dans le carnet.
+        for sector in g.pieSectors {
+            context.fill(sector.fill, with: .color(StudioStyle.color(sector.type).opacity(dark ? 0.94 : 0.88)))
+            context.fill(sector.stroke, with: .color(paper.opacity(0.9)))
+        }
+        for item in g.leftLines.dropFirst(2) {
+            context.fill(item.path, with: .color(ink.opacity(item.opacity)))
+        }
     }
 
     private func rightPage(in context: inout GraphicsContext) {
-        printedLine(in: &context, x: 176, y: 35, width: 60, color: ink.opacity(0.72), weight: 3)
-        printedLine(in: &context, x: 176, y: 46, width: 83, color: ink.opacity(0.24), weight: 1.6)
-        let types = ["read", "investigate", "practice"]
-        for (index, type) in types.enumerated() {
-            let y = 69.0 + CGFloat(index) * 29
-            let accent = StudioStyle.color(type)
-            let center = CGPoint(x: 183, y: y + 5)
-            let disc = Path(ellipseIn: CGRect(x: center.x - 7, y: center.y - 7, width: 14, height: 14))
-            context.fill(printedPath(disc), with: .color(accent.opacity(dark ? 0.28 : 0.17)))
-            var check = Path()
-            check.move(to: CGPoint(x: center.x - 2.7, y: center.y))
-            check.addLine(to: CGPoint(x: center.x - 0.6, y: center.y + 2))
-            check.addLine(to: CGPoint(x: center.x + 3.1, y: center.y - 2.4))
-            printedStroke(check, in: &context, color: accent, weight: 1.4)
-            printedLine(in: &context, x: 199, y: y + 1, width: index == 1 ? 58 : 67, color: ink.opacity(0.42), weight: 2.1)
-            printedLine(in: &context, x: 199, y: y + 9, width: index == 2 ? 42 : 52, color: ink.opacity(0.20), weight: 1.5)
+        let g = Self.geometry
+        for item in g.rightHeaderLines {
+            context.fill(item.path, with: .color(ink.opacity(item.opacity)))
         }
-        printedLine(in: &context, x: 199, y: 143, width: 46, color: StudioStyle.color("collaborate").opacity(0.45), weight: 4)
+        for row in g.rightRows {
+            let accent = StudioStyle.color(row.type)
+            context.fill(row.disc, with: .color(accent.opacity(dark ? 0.28 : 0.17)))
+            context.fill(row.check, with: .color(accent))
+            context.fill(row.primary, with: .color(ink.opacity(0.42)))
+            context.fill(row.secondary, with: .color(ink.opacity(0.20)))
+        }
+        context.fill(g.rightAccentLine, with: .color(StudioStyle.color("collaborate").opacity(0.45)))
     }
 
     private func planningNote(in context: inout GraphicsContext) {

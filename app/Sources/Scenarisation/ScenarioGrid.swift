@@ -35,12 +35,13 @@ struct GridColumns {
 /// Vue « Grille » : le scénario en tableau, un groupe de lignes par moment, comme sur le site.
 struct ScenarioGrid: View {
     @Binding var scenario: Scenario
+    let moments: [Moment]
     var hideDetails: Bool = false
     let width: CGFloat
     let addMoment: () -> Void
     let duplicateMoment: (Int) -> Void
     let moveMoment: (Int, Int) -> Void
-    let removeMoment: (Int) -> Void
+    let removeMoment: (String) -> Void
     @State private var pendingDelete: ActivityReference?
 
     private struct GridMomentSummary: Equatable, Sendable {
@@ -57,10 +58,14 @@ struct ScenarioGrid: View {
         let columns = GridColumns(width: width, hideDetails: hideDetails)
         VStack(spacing: 0) {
             header(columns)
-            ForEach(Array(scenario.moments.enumerated()), id: \.element.id) { index, _ in
-                VStack(spacing: 0) { momentRows(index, columns: columns) }
-                    .background(StudioStyle.surface)
-                    .boardDrop(moment: scenario.moments[index].id, target: .moment)
+            // Dans un `ScrollView(.horizontal)`, un `LazyVStack` tronque la hauteur verticale sur macOS :
+            // `VStack` conserve la hauteur totale exacte tandis que `StableLayer` isole chaque ligne.
+            VStack(spacing: 0) {
+                ForEach(Array(moments.enumerated()), id: \.element.id) { index, moment in
+                    VStack(spacing: 0) { momentRows(moment, index: index, count: moments.count, columns: columns) }
+                        .background(StudioStyle.surface)
+                        .boardDrop(moment: moment.id, target: .moment)
+                }
             }
             Button(action: addMoment) {
                 Text("+ Ajouter un moment").font(.system(size: 12))
@@ -119,40 +124,74 @@ struct ScenarioGrid: View {
             .frame(width: width, alignment: center ? .center : .leading)
     }
 
-    @ViewBuilder private func momentRows(_ index: Int, columns: GridColumns) -> some View {
-        let moment = scenario.moments[index]
+    private func momentTitleBinding(at index: Int, fallback: String) -> Binding<String> {
+        Binding(
+            get: { scenario.moment(at: index)?["title"] ?? fallback },
+            set: { value in
+                guard var moment = scenario.moment(at: index) else { return }
+                moment["title"] = value
+                scenario.setMoment(moment, at: index)
+            }
+        )
+    }
+
+    private func activityBinding(moment momentIndex: Int, activity activityIndex: Int, fallback: Activity) -> Binding<Activity> {
+        Binding(
+            get: { scenario.activity(moment: momentIndex, activity: activityIndex) ?? fallback },
+            set: { scenario.setActivity($0, moment: momentIndex, activity: activityIndex) }
+        )
+    }
+
+    @ViewBuilder private func momentRows(_ moment: Moment, index: Int, count: Int, columns: GridColumns) -> some View {
+        let activities = moment.activities
+        let totalDuration = activities.reduce(0) { $0 + $1.duration }
+        let momentID = moment.id
         // Seules les lignes modifiées se redessinent (voir `CardKey`).
-        StableLayer(key: CardKey(value: GridMomentSummary(title: moment["title"], duration: moment.duration),
-                                 index: index, count: scenario.moments.count, hideDetails: hideDetails)) {
-            GridMomentRow(momentID: moment.id, number: index + 1, title: Binding(get: { scenario.moments[index]["title"] },
-                                                            set: { scenario.moments[index]["title"] = $0 }),
-                          duration: moment.duration, duplicate: { duplicateMoment(index) },
-                          move: { moveMoment(index, $0) }, remove: { removeMoment(index) },
-                          canMoveUp: index > 0, canMoveDown: index + 1 < scenario.moments.count)
+        StableLayer(key: CardKey(value: GridMomentSummary(title: moment["title"], duration: totalDuration),
+                                 index: index, count: count, hideDetails: hideDetails)) {
+            GridMomentRow(momentID: momentID, number: index + 1,
+                          title: momentTitleBinding(at: index, fallback: moment["title"]),
+                          duration: totalDuration, duplicate: { duplicateMoment(index) },
+                          move: { moveMoment(index, $0) }, remove: { removeMoment(momentID) },
+                          canMoveUp: index > 0, canMoveDown: index + 1 < count)
         }
         .equatable()
-            .id("grid-moment-" + moment.id)
-        ForEach(Array(moment.activities.enumerated()), id: \.element.id) { position, item in
-            StableLayer(key: CardKey(value: item, index: position, count: moment.activities.count,
+            .id("grid-moment-" + momentID)
+        ForEach(Array(activities.enumerated()), id: \.element.id) { position, item in
+            let itemID = item.id
+            StableLayer(key: CardKey(value: item, index: position, count: activities.count,
                                      hideDetails: hideDetails, width: width)) {
-                GridActivityRow(activity: $scenario.moments[index].activities[position], momentID: moment.id,
-                                number: position + 1, columns: columns,
-                                canMoveUp: position > 0, canMoveDown: position + 1 < moment.activities.count,
+                GridActivityRow(activity: activityBinding(moment: index, activity: position, fallback: item),
+                                momentID: momentID, number: position + 1, columns: columns,
+                                canMoveUp: position > 0, canMoveDown: position + 1 < activities.count,
                                 move: { offset in
                                     let target = position + offset
-                                    guard scenario.moments[index].activities.indices.contains(target) else { return }
-                                    scenario.moments[index].activities.swapAt(position, target)
+                                    guard var m = scenario.moment(at: index) else { return }
+                                    var list = m.activities
+                                    guard list.indices.contains(position), list.indices.contains(target) else { return }
+                                    list.swapAt(position, target)
+                                    m.activities = list
+                                    scenario.setMoment(m, at: index)
                                 },
                                 duplicate: {
-                                    var copy = scenario.moments[index].activities[position]; copy["id"] = UUID().uuidString
-                                    scenario.moments[index].activities.insert(copy, at: position + 1)
+                                    guard var m = scenario.moment(at: index) else { return }
+                                    var list = m.activities
+                                    guard list.indices.contains(position) else { return }
+                                    var copy = list[position]; copy["id"] = UUID().uuidString
+                                    list.insert(copy, at: position + 1)
+                                    m.activities = list
+                                    scenario.setMoment(m, at: index)
                                 },
-                                remove: { pendingDelete = ActivityReference(moment: moment.id, activity: item.id) })
+                                remove: { pendingDelete = ActivityReference(moment: momentID, activity: itemID) })
             }
             .equatable()
-                .boardDrop(moment: moment.id, target: .activity(item.id))
+                .boardDrop(moment: momentID, target: .activity(itemID))
         }
-        Button { scenario.moments[index].activities.append(.blank()) } label: {
+        Button {
+            guard var m = scenario.moment(at: index) else { return }
+            m.activities.append(.blank())
+            scenario.setMoment(m, at: index)
+        } label: {
             Text("+ Activité").font(.system(size: 11))
                 .padding(.horizontal, 10).padding(.vertical, 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -164,7 +203,7 @@ struct ScenarioGrid: View {
         .padding(.horizontal, 4).padding(.vertical, 3)
         .overlay(alignment: .bottom) { Rectangle().fill(StudioStyle.line).frame(height: 1) }
         .accessibilityLabel("Ajouter une activité au moment \(index + 1)")
-        .boardDrop(moment: moment.id, target: .end)
+        .boardDrop(moment: momentID, target: .end)
         .help("Déposer une activité ici pour la placer à la fin de ce moment")
     }
 }
@@ -285,7 +324,6 @@ private struct GridActivityRow: View {
         .overlay(alignment: .leading) { Rectangle().fill(tint).frame(width: 3) }
         .overlay(alignment: .bottom) { Rectangle().fill(StudioStyle.line).frame(height: 1) }
         .onHover { hovering = $0 }
-        .environment(\.fieldAIActivity, activity)
         .contextMenu {
             Button("Monter") { move(-1) }.disabled(!canMoveUp)
             Button("Descendre") { move(1) }.disabled(!canMoveDown)
@@ -367,10 +405,23 @@ private struct GridMenuLabel: View {
 /// Place de l’IA : pastille colorée selon le niveau AIAS 2.1, aux couleurs du site.
 private struct GridAIASPicker: View {
     @Binding var selection: String
-    private static var levels: [(id: String, label: String, color: UInt32)] {
-        [("1", L10n.tr("Sans IA"), 0x64deff), ("2", L10n.tr("Planification"), 0xc1ffd2), ("3", L10n.tr("Collaboration"), 0xcfdeff),
-         ("4", L10n.tr("IA intégrale"), 0xfffecb), ("5", L10n.tr("Exploration"), 0xffc1ee)]
+    private struct Level: Identifiable, Sendable {
+        let id: String
+        let label: String
+        let color: UInt32
     }
+    private static let frenchLevels: [Level] = makeLevels(language: "fr")
+    private static let englishLevels: [Level] = makeLevels(language: "en")
+    private static func makeLevels(language: String) -> [Level] {
+        L10n.$languageOverride.withValue(language) {
+            [Level(id: "1", label: L10n.tr("Sans IA"), color: 0x64deff),
+             Level(id: "2", label: L10n.tr("Planification"), color: 0xc1ffd2),
+             Level(id: "3", label: L10n.tr("Collaboration"), color: 0xcfdeff),
+             Level(id: "4", label: L10n.tr("IA intégrale"), color: 0xfffecb),
+             Level(id: "5", label: L10n.tr("Exploration"), color: 0xffc1ee)]
+        }
+    }
+    private static var levels: [Level] { L10n.isEnglish ? englishLevels : frenchLevels }
     var body: some View {
         let level = Self.levels.first { $0.id == selection }
         let text = level.map { "AIAS \($0.id) · \($0.label)" } ?? (selection == "not_applicable" ? L10n.tr("Non pertinent") : L10n.tr("À définir"))
@@ -378,7 +429,7 @@ private struct GridAIASPicker: View {
             Picker("AIAS", selection: $selection) {
                 Text("À définir").tag("undecided")
                 Text("Non pertinent").tag("not_applicable")
-                ForEach(Self.levels, id: \.id) { level in Text("\(level.id) — \(level.label)").tag(level.id) }
+                ForEach(Self.levels) { level in Text("\(level.id) — \(level.label)").tag(level.id) }
             }.pickerStyle(.inline)
         } label: {
             GridMenuLabel(text: text, fill: level.map { Color(hex: $0.color) })

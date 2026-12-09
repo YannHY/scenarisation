@@ -1,20 +1,27 @@
 import SwiftUI
 
-private struct FieldAIScenarioKey: EnvironmentKey { static let defaultValue: Scenario? = nil }
-private struct FieldAIMomentKey: EnvironmentKey { static let defaultValue: Moment? = nil }
-private struct FieldAIActivityKey: EnvironmentKey { static let defaultValue: Activity? = nil }
+/// Fournit le scénario courant à l’Aide IA à la demande, sans invalider l’environnement SwiftUI à chaque frappe.
+@MainActor
+final class FieldAIContextStore {
+    let scenario: () -> Scenario?
+    init(scenario: @escaping () -> Scenario? = { nil }) { self.scenario = scenario }
+}
+
+private struct FieldAIContextStoreKey: EnvironmentKey { static let defaultValue: FieldAIContextStore? = nil }
+private struct FieldAIMomentIDKey: EnvironmentKey { static let defaultValue: String? = nil }
+private struct FieldAIActivityIDKey: EnvironmentKey { static let defaultValue: String? = nil }
 extension EnvironmentValues {
-    var fieldAIScenario: Scenario? {
-        get { self[FieldAIScenarioKey.self] }
-        set { self[FieldAIScenarioKey.self] = newValue }
+    var fieldAIContextStore: FieldAIContextStore? {
+        get { self[FieldAIContextStoreKey.self] }
+        set { self[FieldAIContextStoreKey.self] = newValue }
     }
-    var fieldAIMoment: Moment? {
-        get { self[FieldAIMomentKey.self] }
-        set { self[FieldAIMomentKey.self] = newValue }
+    var fieldAIMomentID: String? {
+        get { self[FieldAIMomentIDKey.self] }
+        set { self[FieldAIMomentIDKey.self] = newValue }
     }
-    var fieldAIActivity: Activity? {
-        get { self[FieldAIActivityKey.self] }
-        set { self[FieldAIActivityKey.self] = newValue }
+    var fieldAIActivityID: String? {
+        get { self[FieldAIActivityIDKey.self] }
+        set { self[FieldAIActivityIDKey.self] = newValue }
     }
 }
 
@@ -22,18 +29,28 @@ struct FieldAIButton: View {
     let label: String
     @Binding var text: String
     let purpose: FieldAIPurpose
-    @Environment(\.fieldAIScenario) private var scenario
-    @Environment(\.fieldAIMoment) private var moment
-    @Environment(\.fieldAIActivity) private var activity
+    @Environment(\.fieldAIContextStore) private var store
+    @Environment(\.fieldAIMomentID) private var momentID
+    @Environment(\.fieldAIActivityID) private var activityID
     @State private var presented = false
+    @State private var resolvedContext = FieldAIContext()
+
+    private func currentContext() -> FieldAIContext {
+        let scenario = store?.scenario()
+        let moment = momentID.flatMap { id in scenario?.moments.first { $0.id == id } }
+        let activity = activityID.flatMap { id in moment?.activities.first { $0.id == id } }
+        return FieldAIContext(scenario: scenario, moment: moment, activity: activity)
+    }
 
     var body: some View {
-        Button { presented = true } label: { FA(name: "wand", size: 13) }
+        Button {
+            resolvedContext = currentContext()
+            presented = true
+        } label: { FA(name: "wand", size: 13) }
             .studioButtons()
             .help("Aide IA : rédiger ou améliorer le texte").accessibilityLabel("Aide IA : \(label)")
             .sheet(isPresented: $presented) {
-                FieldAssistantSheet(label: label, text: $text, purpose: purpose,
-                    context: FieldAIContext(scenario: scenario, moment: moment, activity: activity))
+                FieldAssistantSheet(label: label, text: $text, purpose: purpose, context: resolvedContext)
             }
     }
 }

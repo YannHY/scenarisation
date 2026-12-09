@@ -51,7 +51,7 @@ struct EditorView: View {
     @StateObject private var siteSearch = SiteSearchModel()
     @FocusState private var siteSearchFocused: Bool
     @ObservedObject private var siteAccount = SiteAccountModel.shared
-    @ObservedObject private var organization = OrganizationStore.shared
+    @State private var fieldAIStore: FieldAIContextStore
     @State private var started: Bool
     @State private var pane: StudioPane
     @State private var showAssistant = false
@@ -81,6 +81,7 @@ struct EditorView: View {
     init(document: Binding<ScenarioDocument>, fileURL: URL? = nil) {
         _document = document
         self.fileURL = fileURL
+        _fieldAIStore = State(initialValue: FieldAIContextStore { document.wrappedValue.scenario })
         _syncCheckpoint = State(initialValue: document.wrappedValue.scenario)
         _fileTitle = State(initialValue: document.wrappedValue.scenario.name)
         _boardLayout = State(initialValue: document.wrappedValue.scenario.meta["boardLayout"]?.string ?? "columns")
@@ -115,11 +116,6 @@ struct EditorView: View {
         )
     }
 
-    private var currentOrg: ItemOrganization {
-        guard let keys = currentOrgKeys else { return ItemOrganization() }
-        return organization.organization(for: keys.primary, fallbacks: keys.fallbacks)
-    }
-
     private var layout: String { document.scenario.meta["boardLayout"]?.string ?? "columns" }
     private var detailsVisible: Bool { document.scenario.fields["intentionsCollapsed"] != .bool(true) }
 
@@ -128,15 +124,21 @@ struct EditorView: View {
             if started {
                 studio
             } else {
+#if os(macOS)
+                // Un document vide (Nouveau, Dock, relance après mise à jour…) cède aussitôt la place
+                // à l’accueil : fenêtre compacte de taille fixe, qui enregistre le scénario avant de l’ouvrir.
+                UntitledDocumentRedirect { openStudioWindow("welcome", openWindow) }
+#else
                 WelcomeView(create: { document.enteredEditor = true; started = true; pane = .settings },
                             models: { showModels = true }, open: { showImport = true }, createWithAI: {
                                 document.enteredEditor = true; document.startWithAI = true
                                 started = true; pane = .assistant; showAssistant = false
                             })
                     .background(StudioStyle.canvas)
+#endif
             }
         }
-        .environment(\.fieldAIScenario, document.scenario)
+        .environment(\.fieldAIContextStore, fieldAIStore)
         .focusedSceneValue(\.editorActions, EditorActions(
             addMoment: addMoment, openModels: { showModels = true }, importFile: { showImport = true },
             exportScenario: { if started { showExport = true } }, toggleAssistant: {
@@ -163,13 +165,14 @@ struct EditorView: View {
         }
         .sheet(isPresented: $showOrganize) {
             if let keys = currentOrgKeys {
+                let store = OrganizationStore.shared
                 ScenarioOrganizationSheet(
-                    organization: organization,
+                    organization: store,
                     scenarioTitle: document.scenario.name,
                     primaryKey: keys.primary,
                     fallbacks: keys.fallbacks,
                     accountKey: siteAccount.workspace?.account.key,
-                    suggestedTags: organization.allTags(for: organization.archive.items.keys.map { ($0, []) }).map(\.tag)
+                    suggestedTags: store.allTags(for: store.archive.items.keys.map { ($0, []) }).map(\.tag)
                 )
             }
         }
@@ -207,7 +210,7 @@ struct EditorView: View {
             if let workspace = siteAccount.workspace, document.syncIdentity?.accountKey == workspace.account.key {
                 DocumentSyncObserver(document: $document, checkpoint: $syncCheckpoint, workspace: workspace,
                                      collaboration: collaboration, online: siteAccount.networkAvailable,
-                                     readOnly: $readOnly) { message = $0 }
+                                     flushTrigger: showSync, readOnly: $readOnly) { message = $0 }
             }
         }
         .environment(collaboration)
@@ -293,48 +296,37 @@ struct EditorView: View {
             Label("Assistant IA", systemImage: StudioStyle.symbols["wand"]!).tag(StudioPane.assistant).disabled(readOnly)
         }
         Section("Moments") {
-            if document.scenario.moments.isEmpty {
+            let moments = document.scenario.moments
+            if moments.isEmpty {
                 Text("Aucun moment").foregroundStyle(.secondary).font(.callout)
             }
-            ForEach(Array(document.scenario.moments.enumerated()), id: \.element.id) { index, moment in
-                Button { reveal(moment.id) } label: { momentRow(index, moment) }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Afficher") { reveal(moment.id) }
-                        Divider()
-                        Button("Supprimer le moment…", role: .destructive) { deleteMoment = moment.id }.disabled(readOnly)
-                    }
+            ForEach(Array(moments.enumerated()), id: \.element.id) { index, moment in
+                Button { reveal(moment.id) } label: {
+                    SidebarMomentRow(index: index, title: moment["title"], duration: moment.duration,
+                                     dominantType: moment.dominantType).equatable()
+                }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button("Afficher") { reveal(moment.id) }
+                    Divider()
+                    Button("Supprimer le moment…", role: .destructive) { deleteMoment = moment.id }.disabled(readOnly)
+                }
             }
         }
-    }
-
-    private func momentRow(_ index: Int, _ moment: Moment) -> some View {
-        let dominant = Dictionary(grouping: moment.activities, by: { $0["type"] })
-            .max { $0.value.reduce(0) { $0 + $1.duration } < $1.value.reduce(0) { $0 + $1.duration } }?.key ?? "undefined"
-        return HStack(spacing: 9) {
-            Text("\(index + 1)").font(.caption.weight(.bold)).foregroundStyle(.white)
-                .frame(width: 22, height: 22)
-                .background(StudioStyle.color(dominant), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            Text(moment["title"].isEmpty ? L10n.tr("Sans titre") : moment["title"]).lineLimit(1)
-            Spacer(minLength: 4)
-            Text("\(moment.duration.formatted()) min").font(.caption).foregroundStyle(.secondary)
-        }.contentShape(Rectangle())
     }
 
     @ViewBuilder private var detail: some View {
         switch pane {
         case .board:
             ScrollViewReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 22) {
-                        boardHeader
-                        ScenarioBoard(scenario: scenario, focusMoment: $focusMoment, layout: boardLayout,
-                                      askAI: { showAssistant = true }, openModels: { showModels = true })
-                    }.padding(.top, 22).padding(.bottom, 36)
+                BoardScrollContainer {
+                    boardHeader
+                    ScenarioBoard(scenario: scenario, focusMoment: $focusMoment, layout: boardLayout,
+                                  askAI: { showAssistant = true }, openModels: { showModels = true })
                 }
                 .onChange(of: focusMoment) { _, id in
                     guard let id else { return }
-                    // Cartes et tableau restent montés ensemble : on vise la disposition affichée.
+                    // Seule la disposition active est montée : on fait défiler vers son identifiant de moment.
                     withAnimation(.smooth) { proxy.scrollTo(boardLayout + "-moment-" + id, anchor: .top) }
                     Task { @MainActor in try? await Task.sleep(for: .milliseconds(500)); focusMoment = nil }
                 }
@@ -359,7 +351,10 @@ struct EditorView: View {
     }
 
     private var boardHeader: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let segments = TypeSegment.from(document.scenario)
+        let totalDuration = segments.reduce(0) { $0 + $1.duration }
+        let momentCount = document.scenario.momentCount
+        return VStack(alignment: .leading, spacing: 10) {
             if readOnly {
                 Text(document.scenario.name.isEmpty ? L10n.tr("Sans titre") : document.scenario.name)
                     .font(.system(size: 30, weight: .bold)).lineLimit(1).textSelection(.enabled)
@@ -369,12 +364,12 @@ struct EditorView: View {
                     .textFieldStyle(.plain).font(.system(size: 30, weight: .bold)).lineLimit(1)
             }
             HStack(spacing: 18) {
-                Label("\(document.scenario.duration.formatted()) min", systemImage: "clock")
-                Label(L10n.fmt("%lld moments", document.scenario.moments.count), systemImage: "square.stack")
-                Label(L10n.fmt("%lld activités", document.scenario.activityCount), systemImage: "list.bullet")
+                Label("\(totalDuration.formatted()) min", systemImage: "clock")
+                Label(L10n.fmt("%lld moments", momentCount), systemImage: "square.stack")
+                Label(L10n.fmt("%lld activités", segments.count), systemImage: "list.bullet")
             }.font(.callout).foregroundStyle(.secondary)
-            if document.scenario.activityCount > 0 {
-                TypeStrip(activities: document.scenario.moments.flatMap(\.activities), height: 7).frame(maxWidth: 360)
+            if !segments.isEmpty {
+                TypeStrip(segments: segments, height: 7).equatable().frame(maxWidth: 360)
             }
         }.padding(.horizontal, 28)
     }
@@ -435,12 +430,9 @@ struct EditorView: View {
                     .help("Afficher l’assistant IA (⌥⌘I)").disabled(readOnly)
             }
         }
-        if currentOrgKeys != nil {
+        if let keys = currentOrgKeys {
             ToolbarItem(placement: .primaryAction) {
-                Button { showOrganize = true } label: {
-                    Label("Classer", systemImage: currentOrg.isFavorite ? "star.fill" : "tag")
-                }
-                .help("Classer ce scénario (dossier, étiquettes, favori)")
+                DocumentOrganizeToolbarButton(primaryKey: keys.primary, fallbacks: keys.fallbacks) { showOrganize = true }
             }
         }
         ToolbarItem(placement: .primaryAction) {
@@ -528,8 +520,8 @@ struct EditorView: View {
         do {
             try await file.move(to: target)
             ScenarioFolder.hideExtension(target)
-            organization.promoteKey(from: OrganizationStore.fileKey(for: fileURL),
-                                    to: OrganizationStore.fileKey(for: target))
+            OrganizationStore.shared.promoteKey(from: OrganizationStore.fileKey(for: fileURL),
+                                                to: OrganizationStore.fileKey(for: target))
             renamedFileURL = target; fileTitle = document.scenario.name
         } catch { message = error.localizedDescription }
 #endif
@@ -543,7 +535,7 @@ struct EditorView: View {
         do {
             let identity = try workspace.addLocal(document.scenario)
             if let url = renamedFileURL ?? fileURL {
-                organization.promoteKey(
+                OrganizationStore.shared.promoteKey(
                     from: OrganizationStore.fileKey(for: url),
                     to: OrganizationStore.syncKey(accountKey: identity.accountKey, id: identity.id)
                 )
@@ -558,8 +550,92 @@ struct EditorView: View {
             message = L10n.tr("Ce scénario vous est partagé en consultation : il ne peut pas être remplacé. Importez-le plutôt dans un nouveau scénario.")
             return
         }
-        if document.scenario.moments.isEmpty && (!started || document.scenario == .blank()) {
+        if document.scenario.momentCount == 0 && (!started || document.scenario == .blank()) {
             scenario.wrappedValue = next; document.enteredEditor = true; started = true; pane = .board
         } else { pendingReplacement = next }
+    }
+}
+
+#if os(macOS)
+/// Remplace la fenêtre d’un document vide par l’accueil : la fenêtre est rendue invisible dès qu’elle existe,
+/// l’accueil s’ouvre, puis le document vide se ferme sans avoir été vu.
+private struct UntitledDocumentRedirect: NSViewRepresentable {
+    let openWelcome: () -> Void
+    func makeNSView(context: Context) -> RedirectView { RedirectView(openWelcome: openWelcome) }
+    func updateNSView(_ nsView: RedirectView, context: Context) {}
+
+    final class RedirectView: NSView {
+        private let openWelcome: () -> Void
+        private var done = false
+        init(openWelcome: @escaping () -> Void) {
+            self.openWelcome = openWelcome
+            super.init(frame: .zero)
+        }
+        required init?(coder: NSCoder) { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window, !done else { return }
+            done = true
+            window.alphaValue = 0
+            DispatchQueue.main.async { [openWelcome] in
+                openWelcome()
+                if let document = window.windowController?.document as? NSDocument {
+                    document.close()
+                } else {
+                    window.close()
+                }
+            }
+        }
+    }
+}
+#endif
+
+/// Conteneur de défilement vertical du tableau : un `VStack` non paresseux afin que les dispositions
+/// contenant un `ScrollView(.horizontal)` (colonnes et grille) conservent leur pleine hauteur verticale.
+struct BoardScrollContainer<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                content()
+            }
+            .padding(.top, 22).padding(.bottom, 36)
+        }
+    }
+}
+
+/// Ligne de moment dans la barre latérale : isolée et `Equatable` pour ne se redessiner que si ce moment change.
+private struct SidebarMomentRow: View, Equatable {
+    let index: Int
+    let title: String
+    let duration: Double
+    let dominantType: String
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Text("\(index + 1)").font(.caption.weight(.bold)).foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(StudioStyle.color(dominantType), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            Text(title.isEmpty ? L10n.tr("Sans titre") : title).lineLimit(1)
+            Spacer(minLength: 4)
+            Text("\(duration.formatted()) min").font(.caption).foregroundStyle(.secondary)
+        }.contentShape(Rectangle())
+    }
+}
+
+/// Bouton « Classer » isolé : les changements de classement (favoris, dossiers, synchronisation)
+/// ne réévaluent que ce bouton, jamais tout `EditorView`.
+private struct DocumentOrganizeToolbarButton: View {
+    @ObservedObject private var organization = OrganizationStore.shared
+    let primaryKey: String
+    let fallbacks: [String]
+    let action: () -> Void
+
+    var body: some View {
+        let isFavorite = organization.organization(for: primaryKey, fallbacks: fallbacks).isFavorite
+        Button(action: action) {
+            Label("Classer", systemImage: isFavorite ? "star.fill" : "tag")
+        }
+        .help("Classer ce scénario (dossier, étiquettes, favori)")
     }
 }

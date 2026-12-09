@@ -2,16 +2,23 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Scénario de la bibliothèque : un fichier JSON du dossier Documents de l’app, visible dans Fichiers.
+/// Ne conserve que le résumé léger nécessaire à la bibliothèque (pas les textes complets des activités).
 struct PadLibraryItem: Identifiable, Hashable, Sendable {
+    struct MomentSummary: Hashable, Sendable {
+        let title: String
+        let duration: Double
+        let segments: [TypeSegment]
+    }
     let url: URL
     let title: String
     let modified: Date
     let minutes: Double
-    let moments: [Moment]
+    let momentSummaries: [MomentSummary]
+    let activityCount: Int
+    let segments: [TypeSegment]
     /// Lien avec un scénario du compte, s’il existe : il permet de l’associer à la liste du site.
     let identity: SyncDocumentIdentity?
     var id: URL { url }
-    var activities: [Activity] { moments.flatMap(\.activities) }
     var linked: Bool { identity != nil }
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.url == rhs.url && lhs.modified == rhs.modified }
@@ -25,11 +32,26 @@ private actor PadLibraryIndex {
         let size: Int
         let item: PadLibraryItem
     }
+    private struct SummaryFile: Decodable {
+        struct Meta: Decodable { let name: String? }
+        struct Session: Decodable {
+            struct ActivitySummary: Decodable {
+                let type: String?
+                let duration: Double?
+            }
+            let title: String?
+            let activities: [ActivitySummary]
+        }
+        let meta: Meta
+        let sessions: [Session]
+        let _scenarisationMac: SyncDocumentIdentity?
+    }
     private var cache: [URL: Entry] = [:]
 
     func load(_ folder: URL) throws -> [PadLibraryItem] {
         let urls = try FileManager.default.contentsOfDirectory(at: folder,
             includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey], options: [.skipsHiddenFiles])
+        let decoder = JSONDecoder()
         var next: [URL: Entry] = [:]
         for url in urls where url.pathExtension.lowercased() == "json" {
             try Task.checkCancellation()
@@ -39,10 +61,32 @@ private actor PadLibraryIndex {
             if let entry = cache[url], entry.modified == modified, entry.size == size {
                 next[url] = entry; continue
             }
-            guard var scenario = try? ScenarioImporter.read(url) else { continue }
-            let identity = ScenarioDocument.extractIdentity(from: &scenario)
-            let item = PadLibraryItem(url: url, title: scenario.name.isEmpty ? L10n.tr("Sans titre") : scenario.name,
-                modified: modified, minutes: scenario.duration, moments: scenario.moments, identity: identity)
+            guard let data = try? Data(contentsOf: url),
+                  let file = try? decoder.decode(SummaryFile.self, from: data) else { continue }
+            var totalMinutes: Double = 0
+            var totalActivities = 0
+            var allSegments: [TypeSegment] = []
+            var momentSummaries: [PadLibraryItem.MomentSummary] = []
+            momentSummaries.reserveCapacity(file.sessions.count)
+            for session in file.sessions {
+                var momentMinutes: Double = 0
+                var momentSegments: [TypeSegment] = []
+                momentSegments.reserveCapacity(session.activities.count)
+                for activity in session.activities {
+                    let duration = activity.duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 10
+                    let segment = TypeSegment(type: activity.type ?? "undefined", duration: duration)
+                    momentMinutes += duration
+                    momentSegments.append(segment)
+                    allSegments.append(segment)
+                }
+                totalMinutes += momentMinutes
+                totalActivities += session.activities.count
+                momentSummaries.append(.init(title: session.title ?? "", duration: momentMinutes, segments: momentSegments))
+            }
+            let name = file.meta.name ?? ""
+            let item = PadLibraryItem(url: url, title: name.isEmpty ? L10n.tr("Sans titre") : name,
+                modified: modified, minutes: totalMinutes, momentSummaries: momentSummaries,
+                activityCount: totalActivities, segments: allSegments, identity: file._scenarisationMac)
             next[url] = Entry(modified: modified, size: size, item: item)
         }
         cache = next

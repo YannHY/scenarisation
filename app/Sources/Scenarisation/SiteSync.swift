@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // The native API contract is documented in docs/site-sync-api.md.
 struct SiteUser: Codable, Equatable, Sendable {
@@ -301,13 +302,59 @@ struct SiteSyncArchive: Codable {
     var generation: UUID? = nil
 }
 
+/// Sérialise les écritures de points de sauvegarde hors du thread principal, dans l’ordre exact des appels.
+private final class CheckpointQueue: Sendable {
+    private struct State: Sendable {
+        var nextTicket: UInt64 = 0
+        var tickets: [URL: UInt64] = [:]
+        var generations: [String: UUID] = [:]
+    }
+    private let queue = DispatchQueue(label: "eu.scenarisation.sitesync.checkpoint", qos: .utility)
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func setGeneration(_ generation: UUID?, for accountKey: String) {
+        state.withLock { $0.generations[accountKey] = generation }
+    }
+
+    private func reserve(for url: URL) -> UInt64 {
+        state.withLock { s in
+            s.nextTicket &+= 1
+            s.tickets[url] = s.nextTicket
+            return s.nextTicket
+        }
+    }
+
+    func writeSync(_ record: SiteSyncRecord, generation: UUID, accountKey: String, to url: URL) throws {
+        let ticket = reserve(for: url)
+        try queue.sync {
+            guard state.withLock({ $0.tickets[url] == ticket && $0.generations[accountKey] == generation }) else { return }
+            try SiteSyncDisk.writeCheckpointFile(record, generation: generation, to: url)
+        }
+    }
+
+    func writeAsync(_ record: SiteSyncRecord, generation: UUID, accountKey: String, to url: URL) {
+        let ticket = reserve(for: url)
+        queue.async { [state] in
+            guard state.withLock({ $0.tickets[url] == ticket && $0.generations[accountKey] == generation }) else { return }
+            guard let data = try? JSONEncoder().encode(SiteSyncDisk.Checkpoint(generation: generation, record: record)) else { return }
+            guard state.withLock({ $0.tickets[url] == ticket && $0.generations[accountKey] == generation }) else { return }
+            try? SiteSyncDisk.writeCheckpointData(data, to: url)
+        }
+    }
+
+    func barrier(_ body: () throws -> Void) rethrows {
+        try queue.sync(execute: body)
+    }
+}
+
 @MainActor
 final class SiteSyncDisk {
     let directory: URL
     private var generations: [String: UUID] = [:]
+    private let checkpointQueue = CheckpointQueue()
     init(directory: URL) { self.directory = directory }
 
-    private struct Checkpoint: Codable {
+    fileprivate struct Checkpoint: Codable, Sendable {
         let generation: UUID
         let record: SiteSyncRecord
     }
@@ -316,16 +363,37 @@ final class SiteSyncDisk {
         folder(account).appendingPathComponent("Checkpoints", isDirectory: true).appendingPathComponent(id.uuidString + ".json")
     }
 
+    nonisolated fileprivate static func writeCheckpointData(_ data: Data, to url: URL) throws {
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        try data.write(to: url, options: .atomic)
+    }
+
+    nonisolated fileprivate static func writeCheckpointFile(_ record: SiteSyncRecord, generation: UUID, to url: URL) throws {
+        let data = try JSONEncoder().encode(Checkpoint(generation: generation, record: record))
+        try writeCheckpointData(data, to: url)
+    }
+
     /// Frequent edits only encode the changed document. A new archive generation
     /// invalidates all older checkpoints atomically, even if cleanup is interrupted.
     func checkpoint(_ record: SiteSyncRecord, account: SiteSyncAccount) throws -> Bool {
         guard let generation = generations[account.key] else { return false }
         let url = checkpointURL(record.id, account: account)
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                                                attributes: [.posixPermissions: 0o700])
-        let data = try JSONEncoder().encode(Checkpoint(generation: generation, record: record))
-        try data.write(to: url, options: .atomic)
+        try checkpointQueue.writeSync(record, generation: generation, accountKey: account.key, to: url)
         return true
+    }
+
+    /// Encodage et écriture du point de sauvegarde hors du thread principal pendant l’édition.
+    func checkpointInBackground(_ record: SiteSyncRecord, account: SiteSyncAccount) -> Bool {
+        guard let generation = generations[account.key] else { return false }
+        let url = checkpointURL(record.id, account: account)
+        checkpointQueue.writeAsync(record, generation: generation, accountKey: account.key, to: url)
+        return true
+    }
+
+    /// Attend la fin des écritures de points de sauvegarde en attente (utile dans les tests).
+    func flushPendingCheckpoints() {
+        checkpointQueue.barrier {}
     }
 
     static func applicationSupport() throws -> SiteSyncDisk {
@@ -341,6 +409,7 @@ final class SiteSyncDisk {
     }
 
     func read(_ account: SiteSyncAccount) throws -> [SiteSyncRecord] {
+        checkpointQueue.barrier {}
         let url = folder(account).appendingPathComponent("state.json")
         guard FileManager.default.fileExists(atPath: url.path) else { return [] }
         let archive = try JSONDecoder().decode(SiteSyncArchive.self, from: Data(contentsOf: url))
@@ -348,6 +417,7 @@ final class SiteSyncDisk {
               Set(archive.records.map(\.id)).count == archive.records.count else { throw SiteSyncError.invalidResponse }
         if let generation = archive.generation {
             generations[account.key] = generation
+            checkpointQueue.setGeneration(generation, for: account.key)
             return try archive.records.map { record in
                 let checkpointURL = checkpointURL(record.id, account: account)
                 guard FileManager.default.fileExists(atPath: checkpointURL.path) else { return record }
@@ -358,6 +428,7 @@ final class SiteSyncDisk {
             }
         }
         generations.removeValue(forKey: account.key)
+        checkpointQueue.setGeneration(nil, for: account.key)
         return archive.records
     }
 
@@ -370,8 +441,12 @@ final class SiteSyncDisk {
         let data = try JSONEncoder().encode(SiteSyncArchive(version: 2, account: account, records: records, generation: generation))
         try data.write(to: url, options: [.atomic])
         generations[account.key] = generation
+        checkpointQueue.setGeneration(generation, for: account.key)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-        try? FileManager.default.removeItem(at: folder.appendingPathComponent("Checkpoints", isDirectory: true))
+        let checkpointsDir = folder.appendingPathComponent("Checkpoints", isDirectory: true)
+        checkpointQueue.barrier {
+            try? FileManager.default.removeItem(at: checkpointsDir)
+        }
     }
 
     func workingFileURL(_ id: UUID, account: SiteSyncAccount) -> URL {

@@ -1,4 +1,8 @@
 import Foundation
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 import Testing
 @testable import Scenarisation
 
@@ -102,4 +106,62 @@ struct BoardDropTests {
         #expect(BoardDropTarget.end.apply(back, to: original[0].id, after: true, in: &scenario))
         #expect(scenario.moments[0].activities.last == item)
     }
+
+#if os(macOS)
+    @MainActor @Test(.timeLimit(.minutes(1)), arguments: ["columns", "list", "grid"])
+    func longMomentIsNotClippedVertically(_ layout: String) async throws {
+        var scenario = Scenario.blank()
+        scenario.meta["boardLayout"] = .string(layout)
+        var shortMoment = Moment.blank(title: "Court")
+        shortMoment.activities = [Activity.blank()]
+        var tallMoment = Moment.blank(title: "Très long moment")
+        tallMoment.activities = (1...20).map { i in
+            var act = Activity.blank()
+            act["title"] = "Activité \(i)"
+            act["description"] = "Description détaillée de l’activité \(i) pour remplir la carte."
+            act["instructions"] = "Consigne élève \(i) sur plusieurs lignes.\nDeuxième ligne de consigne."
+            return act
+        }
+        scenario.moments = [shortMoment, shortMoment, shortMoment, tallMoment]
+        for idx in scenario.moments.indices {
+            scenario.moments[idx]["id"] = UUID().uuidString
+            for aIdx in scenario.moments[idx].activities.indices {
+                scenario.moments[idx].activities[aIdx]["id"] = UUID().uuidString
+            }
+        }
+        var focus: String? = nil
+        let view = BoardScrollContainer {
+            ScenarioBoard(
+                scenario: Binding(get: { scenario }, set: { scenario = $0 }),
+                focusMoment: Binding(get: { focus }, set: { focus = $0 }),
+                layout: layout,
+                askAI: {},
+                openModels: {}
+            )
+        }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 700),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        let host = NSHostingView(rootView: view)
+        host.frame = window.contentView!.bounds
+        host.autoresizingMask = [.width, .height]
+        window.contentView?.addSubview(host)
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(150))
+        window.layoutIfNeeded()
+
+        func allScrollViews(in root: NSView) -> [NSScrollView] {
+            var found: [NSScrollView] = []
+            if let sv = root as? NSScrollView { found.append(sv) }
+            for sub in root.subviews { found.append(contentsOf: allScrollViews(in: sub)) }
+            return found
+        }
+        let heights = allScrollViews(in: host).compactMap { $0.documentView?.frame.height }
+        let maxHeight = heights.max() ?? 0
+        // En colonnes/liste, 20 activités dépassent largement 4000 pt ; en grille compacte, 23 lignes dépassent 1000 pt
+        // (dans tous les cas, bien au-delà de la hauteur de 700 pt de la fenêtre).
+        let minimumExpected: CGFloat = layout == "grid" ? 1_000 : 4_000
+        #expect(maxHeight > minimumExpected,
+                "Disposition \(layout) : hauteurs \(heights), max \(maxHeight) pt (attendu > \(minimumExpected) pt)")
+    }
+#endif
 }

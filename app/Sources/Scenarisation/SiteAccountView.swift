@@ -12,38 +12,54 @@ struct DocumentSyncLabel: View {
     }
 }
 
-/// Rapproche la fenêtre et sa copie suivie : chaque saisie part dans la copie, puis sur le site quelques
-/// secondes plus tard ; une version reçue du site (ou d’un collègue) revient dans la fenêtre, fusionnée
-/// avec ce qui a été saisi entre-temps.
+/// Rapproche la fenêtre et sa copie suivie : la saisie est regroupée avant d’être écrite dans la copie
+/// locale, puis envoyée sur le site quelques secondes plus tard ; une version reçue du site (ou d’un
+/// collègue) revient dans la fenêtre, fusionnée avec ce qui a été saisi entre-temps.
 struct DocumentSyncObserver: View {
     @Binding var document: ScenarioDocument
     @Binding var checkpoint: Scenario
     @ObservedObject var workspace: SiteSyncWorkspace
     var collaboration: CollaborationSession? = nil
     var online = false
+    /// Demande un enregistrement immédiat avant d’ouvrir la feuille de synchronisation.
+    var flushTrigger = false
     /// Vrai lorsque le scénario est partagé avec ce compte en consultation seule.
     var readOnly: Binding<Bool>? = nil
     let onError: (String) -> Void
+    @State private var stageTask: Task<Void, Never>?
+    @State private var syncTask: Task<Void, Never>?
 
     private struct PresenceTarget: Hashable { let record: UUID?; let remote: Int?; let online: Bool }
     private var identity: SyncDocumentIdentity? {
         document.syncIdentity.flatMap { $0.accountKey == workspace.account.key ? $0 : nil }
     }
+    private var recordVersion: UInt64 {
+        identity.map { workspace.recordVersion(for: $0.id) } ?? 0
+    }
 
     var body: some View {
         Color.clear.frame(width: 0, height: 0)
-            .onAppear { stage(); updateReadOnly() }
-            .onDisappear { readOnly?.wrappedValue = false }
-            .onChange(of: document.scenario) { _, _ in reconcile() }
-            .onChange(of: workspace.records) { _, _ in reconcile(); updateReadOnly() }
-            // Chaque modification part sur le site quelques secondes après la dernière frappe (une seconde
-            // pour un scénario partagé) ; à l’ouverture, le même envoi récupère d’abord les changements du site.
-            .task(id: document.scenario) {
-                guard let identity, workspace.record(identity.id) != nil else { return }
-                try? await Task.sleep(for: .seconds(collaboration?.shared == true ? 1 : 3))
-                guard !Task.isCancelled, SiteAccountModel.shared.networkAvailable else { return }
-                // Un envoi n’est jamais interrompu à mi-chemin : il s’exécute hors de cette tâche annulable.
-                Task { await workspace.synchronizeAutomatically(identity.id) }
+            .onAppear {
+                stage(persistAsync: false)
+                updateReadOnly()
+                scheduleSync()
+            }
+            .onDisappear {
+                stageTask?.cancel(); stageTask = nil
+                syncTask?.cancel(); syncTask = nil
+                flushStage(persistAsync: false)
+                readOnly?.wrappedValue = false
+            }
+            .onChange(of: flushTrigger) { _, active in
+                if active { flushStage(persistAsync: false) }
+            }
+            .onChange(of: document.scenario) { _, current in
+                guard current != checkpoint else { return }
+                scheduleStageAndSync()
+            }
+            .onChange(of: recordVersion) { _, _ in
+                reconcileFromWorkspace()
+                updateReadOnly()
             }
             .task(id: PresenceTarget(record: identity?.id, remote: identity.flatMap { workspace.record($0.id)?.remoteID },
                                      online: online)) {
@@ -57,31 +73,73 @@ struct DocumentSyncObserver: View {
         if let readOnly, readOnly.wrappedValue != value { readOnly.wrappedValue = value }
     }
 
+    /// Regroupe les frappes avant d’écrire la copie locale (400 ms) puis de synchroniser (1 s ou 3 s).
+    private func scheduleStageAndSync() {
+        stageTask?.cancel()
+        stageTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            flushStage(persistAsync: true)
+        }
+        scheduleSync()
+    }
+
+    private func scheduleSync() {
+        syncTask?.cancel()
+        guard let identity, workspace.record(identity.id) != nil else { return }
+        let recordID = identity.id
+        let delay: Double = collaboration?.shared == true ? 1 : 3
+        syncTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(delay))
+            guard !Task.isCancelled, SiteAccountModel.shared.networkAvailable else { return }
+            flushStage(persistAsync: true)
+            // Un envoi n’est jamais interrompu à mi-chemin : il s’exécute hors de cette tâche annulable.
+            Task { await workspace.synchronizeAutomatically(recordID) }
+        }
+    }
+
     /// À l’ouverture, la fenêtre doit correspondre à la copie suivie.
-    private func stage() {
+    private func stage(persistAsync: Bool) {
         guard let identity, workspace.record(identity.id) != nil else { return }
         do {
-            try workspace.stage(identity, scenario: document.scenario, previous: checkpoint)
+            try workspace.stage(identity, scenario: document.scenario, previous: checkpoint, persistAsync: persistAsync)
             checkpoint = document.scenario
         } catch { onError(error.localizedDescription) }
     }
 
-    private func reconcile() {
+    private func flushStage(persistAsync: Bool) {
+        stageTask?.cancel(); stageTask = nil
+        guard let identity, let stored = workspace.record(identity.id)?.local else { return }
+        if stored == document.scenario { checkpoint = stored; return }
+        if stored != checkpoint {
+            reconcileFromWorkspace(persistAsync: persistAsync)
+            return
+        }
+        do {
+            let previous = checkpoint
+            try workspace.stage(identity, scenario: document.scenario, previous: previous, persistAsync: persistAsync)
+            collaboration?.noteLocalChange(from: previous, to: document.scenario)
+            checkpoint = document.scenario
+        } catch { onError(error.localizedDescription) }
+    }
+
+    private func reconcileFromWorkspace(persistAsync: Bool = true) {
         guard let identity, let stored = workspace.record(identity.id)?.local else { return }
         if stored == document.scenario { checkpoint = stored; return }
         if stored != checkpoint {
             // La copie a changé hors de cette fenêtre : modifications du site ou d’un collègue.
+            stageTask?.cancel(); stageTask = nil
             let next = document.scenario == checkpoint ? stored
                 : ScenarioMerge.merge(base: checkpoint, local: document.scenario, remote: stored).scenario
             checkpoint = stored
             document.scenario = next
-            return
+            if next != stored {
+                do {
+                    try workspace.stage(identity, scenario: next, previous: stored, persistAsync: persistAsync)
+                    checkpoint = next
+                } catch { onError(error.localizedDescription) }
+            }
         }
-        do {
-            try workspace.stage(identity, scenario: document.scenario, previous: checkpoint)
-            collaboration?.noteLocalChange(from: checkpoint, to: document.scenario)
-            checkpoint = document.scenario
-        } catch { onError(error.localizedDescription) }
     }
 }
 
@@ -1135,10 +1193,12 @@ private struct SiteConflictContent: View {
             Text("Le scénario a changé sur \(Platform.theDevice) et sur le site. Conservez les deux versions pour poursuivre votre travail.")
                 .foregroundStyle(.secondary)
             DisclosureGroup("Examiner les versions", isExpanded: $showJSON) {
-                HStack(alignment: .top, spacing: 16) {
-                    version(L10n.fmt("Version %@", Platform.ofTheDevice), record.local)
-                    if let remote = record.remoteConflict { version(L10n.fmt("Version du site · révision %lld", remote.revision), remote.document) }
-                }.padding(.top, 8)
+                if showJSON {
+                    HStack(alignment: .top, spacing: 16) {
+                        version(L10n.fmt("Version %@", Platform.ofTheDevice), record.local)
+                        if let remote = record.remoteConflict { version(L10n.fmt("Version du site · révision %lld", remote.revision), remote.document) }
+                    }.padding(.top, 8)
+                }
             }
             Button("Conserver les deux versions") {
                 do { onKept(try workspace.keepBoth(record.id)) }

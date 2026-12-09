@@ -80,6 +80,39 @@ struct ScenarioTests {
         #expect(schools.systems.count == 13)
         #expect(schools.levels["france"]?.contains { $0.value == "sixieme" } == true)
     }
+
+    @Test func fastJSONDecodingPreservesTypesAndIndexedMutators() throws {
+        let raw = Data(#"{"boolTrue":true,"boolFalse":false,"zero":0,"one":1,"float":2.5,"text":"ok","nil":null,"list":[true,1,0,false,"a",null]}"#.utf8)
+        let fast = try JSONValue.decode(raw)
+        let codable = try JSONDecoder().decode(JSONValue.self, from: raw)
+        #expect(fast == codable)
+        #expect(fast.object["boolTrue"] == .bool(true))
+        #expect(fast.object["boolFalse"] == .bool(false))
+        #expect(fast.object["zero"] == .number(0))
+        #expect(fast.object["one"] == .number(1))
+
+        var scenario = Scenario.template()
+        let encoded = try scenario.encoded()
+        let decodedViaCodable = try JSONDecoder().decode(Scenario.self, from: encoded)
+        #expect(decodedViaCodable == scenario)
+
+        #expect(scenario.momentCount == scenario.moments.count)
+        #expect(scenario.activityCount == scenario.moments.reduce(0) { $0 + $1.activities.count })
+        #expect(scenario.duration == scenario.moments.reduce(0) { $0 + $1.duration })
+        #expect(scenario.moment(at: 0)?.dominantType == scenario.moments[0].dominantType)
+        #expect(scenario.moment(at: 99) == nil)
+
+        var updated = try #require(scenario.activity(moment: 1, activity: 0))
+        updated["title"] = "Nouveau titre"
+        updated.duration = 25
+        scenario.setActivity(updated, moment: 1, activity: 0)
+        #expect(scenario.moments[1].activities[0]["title"] == "Nouveau titre")
+        #expect(scenario.moments[1].activities[0].duration == 25)
+        #expect(scenario.activityCount == 3)
+        #expect(scenario.duration == 45)
+        #expect(TypeSegment.from(scenario).count == 3)
+        #expect(TypeSegment.from(scenario).reduce(0) { $0 + $1.duration } == 45)
+    }
 }
 
 @Suite("Adresses IA")
