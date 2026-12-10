@@ -6,6 +6,33 @@
 
   var root = document.documentElement;
 
+  // Langue de l’interface : sans choix enregistré, on suit la première langue du navigateur
+  // qui est le français ou l’anglais ; à défaut, l’anglais. Le résultat est enregistré comme
+  // un choix, que le sélecteur de langue permet ensuite de modifier.
+  (function detectLanguage() {
+    var key = 'learningDesignerLang';
+    try {
+      var saved = localStorage.getItem(key);
+      if (saved === 'fr' || saved === 'en') {
+        root.lang = saved;
+        return;
+      }
+      var preferred = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+      var detected = 'en';
+      for (var i = 0; i < preferred.length; i += 1) {
+        var code = String(preferred[i] || '').toLowerCase().slice(0, 2);
+        if (code === 'fr' || code === 'en') {
+          detected = code;
+          break;
+        }
+      }
+      localStorage.setItem(key, detected);
+      root.lang = detected;
+    } catch (error) {
+      // Stockage indisponible : la page garde sa langue par défaut (français).
+    }
+  })();
+
   var SETTINGS = {
     mode: { key: 'learningDesignerTheme', values: ['light', 'warm', 'dark'], fallback: 'light' },
     textSize: { key: 'learningDesignerTextSize', values: ['small', 'default', 'large', 'larger', 'largest'], fallback: 'default' },
