@@ -1411,6 +1411,23 @@ function render_refined_styles(): void
     echo '<link rel="stylesheet" href="css/refined.css?v=' . htmlspecialchars($version, ENT_QUOTES, 'UTF-8') . '" />' . "\n";
 }
 
+/**
+ * Pages légales : chaque page contient un article français et un article
+ * anglais (lang="en"). La langue est appliquée avant le premier rendu, puis
+ * suivie par la navigation commune, qui met à jour l’attribut lang de <html>.
+ */
+function render_legal_language_boot(): void
+{
+    echo '<style>html:not([lang="en"]) .legal-card[lang="en"], html[lang="en"] .legal-card[lang="fr"] { display: none; }</style>' . "\n";
+    echo '<script>(function () {'
+        . ' try { if (localStorage.getItem("learningDesignerLang") === "en") document.documentElement.lang = "en"; } catch (error) {}'
+        . ' document.addEventListener("DOMContentLoaded", function () {'
+        . ' if (document.documentElement.lang !== "en" || !location.hash) return;'
+        . ' var target = document.getElementById(decodeURIComponent(location.hash.slice(1)) + "-en");'
+        . ' if (target) target.scrollIntoView();'
+        . ' }); })();</script>' . "\n";
+}
+
 function render_theme_boot_script(): void
 {
     $root = dirname(__DIR__);

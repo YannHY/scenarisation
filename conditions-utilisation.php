@@ -9,10 +9,11 @@ app_start_session();
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Conditions d’utilisation, licences et règles de réutilisation du service Scénarisation.">
+    <meta name="description" content="Conditions d’utilisation, licences et règles de réutilisation du service Scénarisation." data-site-i18n-attr="content" data-site-i18n-en="Terms of use, licences and reuse rules of the Scénarisation service." data-site-i18n-fr="Conditions d’utilisation, licences et règles de réutilisation du service Scénarisation.">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <title>Conditions d’utilisation et licences | Scénarisation</title>
+    <title data-site-i18n-en="Terms of use and licences | Scénarisation" data-site-i18n-fr="Conditions d’utilisation et licences | Scénarisation">Conditions d’utilisation et licences | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
+    <?php render_legal_language_boot(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,7 +25,7 @@ app_start_session();
 <body class="legal-page">
 <?php render_site_nav('terms'); ?>
 <main class="legal-shell">
-    <article class="legal-card">
+    <article class="legal-card" lang="fr">
         <h1>Conditions d’utilisation et licences</h1>
         <p class="legal-updated"><strong>Version du <time datetime="<?= h(TERMS_VERSION) ?>">26 septembre 2026</time></strong></p>
         <p class="legal-lead">Ces conditions encadrent l’utilisation de Scénarisation, un service non commercial de création, de sauvegarde et de partage de scénarios pédagogiques. Elles précisent également les licences applicables aux contenus du site, au code source et aux créations publiées par les utilisateurs.</p>
@@ -101,6 +102,86 @@ app_start_session();
 
         <h2>Évolution des conditions</h2>
         <p>Ces conditions peuvent évoluer avec le service. Chaque version porte une date. Une modification de cette page ne modifie pas la version d’acceptation enregistrée pour un compte.</p>
+    </article>
+
+    <article class="legal-card" lang="en">
+        <h1>Terms of use and licences</h1>
+        <p class="legal-updated"><strong>Version of <time datetime="<?= h(TERMS_VERSION) ?>">26 September 2026</time></strong></p>
+        <p class="legal-updated">This English translation is provided for convenience. In case of discrepancy, the French version prevails.</p>
+        <p class="legal-lead">These terms govern the use of Scénarisation, a non-commercial service for creating, saving and sharing learning scenarios. They also set out the licences that apply to the site’s content, to the source code and to the works published by users.</p>
+
+        <h2>Service and access</h2>
+        <p>Scénarisation is published by Yann Houry and François Jourde. The contact details of the publisher and the host are given in the <a href="https://scenarisation.eu/mentions-legales.php">legal notice</a>.</p>
+        <p>The application can be used without an account. An account lets you, in particular, save scenarios to the server and publish them.</p>
+        <p>Scénarisation is designed to be used by adults. You must be at least thirteen years old to use it. If we learn that we have collected personal data about a child under thirteen, we will delete it as soon as possible. If you believe that we hold information about a child under thirteen, please contact us at <a href="mailto:yannhoury@ralentirtravaux.com">yannhoury@ralentirtravaux.com</a>.</p>
+
+        <h2>Creating and securing your account</h2>
+        <p>When signing up, users accept these terms using the checkbox provided in the form. The date and the accepted version are recorded with the account.</p>
+        <p>Users provide a valid email address, protect their password and sign-in tokens, and report any suspicious access to their account. They must not attempt to access other people’s accounts, circumvent the service’s protections or disrupt its operation.</p>
+
+        <h2>Content and permitted uses</h2>
+        <p>Users are responsible for the texts, scenarios, links and resources they import, save or publish. They must hold the necessary rights and authorisations and respect the rights of third parties.</p>
+        <p>Users undertake not to publish or share in their scenarios any copyrighted content for which they do not hold the necessary rights, unless authorised by the rights holder, covered by a licence compatible with the intended sharing, or by an applicable legal exception. This applies in particular to texts, textbook excerpts, images, photographs, videos and attached files. Citing the source or the author is not, in itself, sufficient to authorise their publication.</p>
+        <p>Scenarios and comments must not contain unlawful content or confidential information. Scenarios must not contain personal data about learners, colleagues or third parties without an appropriate legal basis and authorisations. Scénarisation is not a tool for monitoring individual learners.</p>
+        <p>Feedback must relate to the use of the service. Abusive, promotional or automated submissions are prohibited. Comments are reserved for administrators and are not published.</p>
+
+        <h2 id="licences-reutilisation-en">Licences and reuse</h2>
+        <p>The rules below distinguish between Scénarisation’s own content, its source code, the works published by users and items belonging to third parties.</p>
+
+        <h3>Educational and editorial content</h3>
+        <p>Unless otherwise stated, the help texts, generic templates, prompts, diagrams and other original educational content published by Scénarisation are made available under the <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.en" rel="license noopener noreferrer">Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)</a> licence.</p>
+        <p>You may copy, share and adapt them, including for commercial purposes, provided that you:</p>
+        <ul>
+            <li>credit Yann Houry and François Jourde – Scénarisation;</li>
+            <li>add, where possible, a link to the original resource;</li>
+            <li>mention the CC BY-SA 4.0 licence and add a link to it;</li>
+            <li>clearly indicate any changes made;</li>
+            <li>distribute any adaptation under the same licence.</li>
+        </ul>
+        <p class="legal-attribution"><strong>Attribution example:</strong><br>“Adapted from Scénarisation, Yann Houry and François Jourde, licensed under CC BY-SA 4.0 – [link to the original resource]. Changes: [description].”</p>
+
+        <h3>Source code</h3>
+        <p>The <a href="https://github.com/YannHY/scenarisation" rel="noopener noreferrer">Scénarisation source code</a> is made available under the <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.en" rel="license noopener noreferrer">Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)</a> licence, the full text of which is in the <a href="https://github.com/YannHY/scenarisation/blob/main/LICENSE" rel="license noopener noreferrer"><code>LICENSE</code></a> file in the repository.</p>
+        <p>This licence only covers the items for which the authors hold the necessary rights. Libraries, fonts, icons, excerpts, earlier contributions and other components belonging to third parties keep their own licences.</p>
+
+        <h3>Scenarios created and published by users</h3>
+        <p>Learning scenarios created, imported or saved in the application remain the responsibility of their authors. Scénarisation claims no ownership of these works.</p>
+        <ul>
+            <li><strong>Sharing by link:</strong> the scenario can be viewed read-only by anyone who has the link. Making the link available does not, in itself, grant any licence for reuse.</li>
+            <li><strong>Publishing in the catalogue:</strong> the author chooses one of the Creative Commons 4.0 licences offered. The selected licence is shown with the scenario and sets the reuse rights granted to the public.</li>
+            <li><strong>Withdrawal:</strong> the author can remove a scenario from the catalogue or revoke its link. A Creative Commons licence already granted nevertheless remains valid for copies received before the withdrawal, in accordance with its terms.</li>
+        </ul>
+        <p>Before publishing, authors must check that they hold the necessary rights to all the content and that it contains no personal, confidential or learner-related data without an appropriate legal basis and authorisation.</p>
+
+        <h3>Third-party content and rights</h3>
+        <p>The licences set out in this section do not automatically apply to works, quotations, photographs, illustrations, videos, trademarks, software or external resources belonging to third parties. Their own credits, licences and conditions must be respected.</p>
+        <p>Scénarisation is inspired by the <a href="https://www.ucl.ac.uk/learning-designer/" rel="noopener noreferrer">UCL Learning Designer</a> and builds on <a href="https://github.com/jourde/learning-designer-revised" rel="noopener noreferrer">François Jourde’s work</a>. These references do not transfer any trademarks or rights held by their respective owners.</p>
+
+        <h3>Comments sent with feedback</h3>
+        <p>Optional, anonymous comments sent through the feedback form are not published and are not placed under the site’s Creative Commons licence. Their author only authorises Scénarisation administrators to read, analyse and use them internally to fix, evaluate and improve the service.</p>
+        <p>The author of a comment must hold the necessary rights to its content and refrain from including personal or confidential information.</p>
+
+        <h3>Questions and requests</h3>
+        <p>To request specific permission or report content whose rights belong to you, use the <a href="https://www.ralentirtravaux.com/contact/contact.php" rel="noopener noreferrer">Ralentir Travaux contact page</a>.</p>
+
+        <h2>Personal data</h2>
+        <p>The <a href="politique-confidentialite.php">privacy policy</a> describes the data processed, its purposes, its retention period and users’ rights. Accepting these terms does not constitute consent to any advertising use of data.</p>
+
+        <h2>Availability and backups</h2>
+        <p>The service may be interrupted for maintenance, updates or technical incidents. Continuous availability is not guaranteed. Incidents may cause the loss, alteration or unavailability of scenarios and data. Users are responsible for keeping backup copies and undertake to regularly export their scenarios to storage separate from the service.</p>
+        <p>Scénarisation may contain links to external resources chosen by the publisher or added by users. The publisher does not continuously monitor these sites and cannot guarantee their availability, accuracy or practices.</p>
+
+        <h2>Liability</h2>
+        <p>Shared or published content is the responsibility of its authors. Making it available on Scénarisation does not constitute validation or endorsement by the publisher or the service’s contributors. Each user is responsible for checking its accuracy, the reuse rights and its suitability for their teaching context.</p>
+        <p>To the extent permitted by applicable law, the publisher and the service’s contributors accept no liability for content shared by users and the consequences of its use, or for the loss of scenarios or data and any resulting damage in the event of a failure, error, interruption or other technical incident.</p>
+        <p>These limitations exclude neither the publisher’s own legal obligations, in particular regarding the handling of reports of unlawful content, nor any liability that cannot be excluded or limited by law. They do not deprive users of the mandatory rights they enjoy, in particular if the service fails to meet its obligations.</p>
+
+        <h2>Managing and deleting your account</h2>
+        <p>Users can delete their account from their personal space. This deletes the associated scenarios and CLI tokens, as described in the privacy policy. However, it does not delete scenarios that have been derived from the user’s scenarios.</p>
+        <p>Administrators may block abusive submissions, remove unlawful content or deactivate an account that compromises the security of the service or breaches these rules. To report content or request a review, use the <a href="https://www.ralentirtravaux.com/contact/contact.php" rel="noopener noreferrer">publisher’s contact page</a>, specifying the account or content concerned.</p>
+
+        <h2>Changes to these terms</h2>
+        <p>These terms may change with the service. Each version is dated. A change to this page does not change the accepted version recorded for an account.</p>
     </article>
 </main>
 <?php render_site_footer(); ?>
