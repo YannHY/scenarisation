@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/native-oauth.php';
+require_once __DIR__ . '/lib/account-i18n.php';
 
 $nativeRequestId = native_string($_POST, 'native_request') ?: native_string($_GET, 'native_request');
 $nativeReturn = native_login_return($nativeRequestId);
@@ -22,7 +23,7 @@ try {
     }
 } catch (Throwable $e) {
     $db = null;
-    $error = 'Le stockage utilisateur n’a pas pu etre initialise. Verifiez la configuration ou les droits d’ecriture du dossier data/.';
+    $error = 'Le stockage utilisateur n’a pas pu être initialisé. Vérifiez la configuration ou les droits d’écriture du dossier data/.';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -117,7 +118,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <button type="submit" data-site-i18n-en="Sign in" data-site-i18n-fr="Se connecter">Se connecter</button>
         </form>
         <?php if ($error !== ''): ?>
-            <p class="account-message error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="account-message error" <?= account_i18n_attributes($error) ?>><?= h($error) ?></p>
         <?php endif; ?>
         <?php if ($verificationRequired): ?>
             <p class="account-footer"><a href="verify-email.php" data-site-i18n-en="Resend the verification email" data-site-i18n-fr="Renvoyer l’email de vérification">Renvoyer l’email de vérification</a></p>

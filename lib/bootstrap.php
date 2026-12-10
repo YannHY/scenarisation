@@ -1084,7 +1084,7 @@ function create_email_verification_token(PDO $db, int $userId): string
     return $token;
 }
 
-function send_email_verification_message(string $email, string $username, string $token): bool
+function send_email_verification_message(string $email, string $username, string $token, string $lang = 'fr'): bool
 {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $email)) {
         return false;
@@ -1098,13 +1098,21 @@ function send_email_verification_message(string $email, string $username, string
 
     $verificationUrl = app_base_url() . '/verify-email.php?token=' . rawurlencode($token);
     $safeUsername = trim(str_replace(["\r", "\n"], ' ', $username));
-    $body = "Bonjour {$safeUsername},\n\n"
-        . "Confirmez votre adresse email pour activer votre compte Scénarisation :\n"
-        . $verificationUrl . "\n\n"
-        . "Ce lien est valable pendant 24 heures et ne peut être utilisé qu'une fois.\n\n"
-        . "Si vous n'avez pas demandé la création de ce compte, vous pouvez ignorer ce message.\n";
-
-    $subject = 'Confirmez votre adresse email — Scénarisation';
+    if ($lang === 'en') {
+        $body = "Hello {$safeUsername},\n\n"
+            . "Confirm your email address to activate your Scénarisation account:\n"
+            . $verificationUrl . "\n\n"
+            . "This link is valid for 24 hours and can only be used once.\n\n"
+            . "If you did not ask to create this account, you can ignore this message.\n";
+        $subject = 'Confirm your email address — Scénarisation';
+    } else {
+        $body = "Bonjour {$safeUsername},\n\n"
+            . "Confirmez votre adresse email pour activer votre compte Scénarisation :\n"
+            . $verificationUrl . "\n\n"
+            . "Ce lien est valable pendant 24 heures et ne peut être utilisé qu'une fois.\n\n"
+            . "Si vous n'avez pas demandé la création de ce compte, vous pouvez ignorer ce message.\n";
+        $subject = 'Confirmez votre adresse email — Scénarisation';
+    }
     if (function_exists('mb_encode_mimeheader')) {
         $subject = mb_encode_mimeheader($subject, 'UTF-8');
         $encodedFromName = mb_encode_mimeheader($fromName, 'UTF-8');
@@ -1152,7 +1160,7 @@ function create_password_reset_token(PDO $db, int $userId): string
     return $token;
 }
 
-function send_password_reset_message(string $email, string $username, string $token): bool
+function send_password_reset_message(string $email, string $username, string $token, string $lang = 'fr'): bool
 {
     if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $email)) {
         return false;
@@ -1166,13 +1174,21 @@ function send_password_reset_message(string $email, string $username, string $to
 
     $resetUrl = app_base_url() . '/reset-password.php?token=' . rawurlencode($token);
     $safeUsername = trim(str_replace(["\r", "\n"], ' ', $username));
-    $body = "Bonjour {$safeUsername},\n\n"
-        . "Vous avez demandé la réinitialisation de votre mot de passe Scénarisation :\n"
-        . $resetUrl . "\n\n"
-        . "Ce lien est valable pendant une heure et ne peut être utilisé qu'une fois.\n\n"
-        . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe ne sera pas modifié.\n";
-
-    $subject = 'Réinitialisez votre mot de passe — Scénarisation';
+    if ($lang === 'en') {
+        $body = "Hello {$safeUsername},\n\n"
+            . "You asked to reset your Scénarisation password:\n"
+            . $resetUrl . "\n\n"
+            . "This link is valid for one hour and can only be used once.\n\n"
+            . "If you did not make this request, ignore this message: your password will not be changed.\n";
+        $subject = 'Reset your password — Scénarisation';
+    } else {
+        $body = "Bonjour {$safeUsername},\n\n"
+            . "Vous avez demandé la réinitialisation de votre mot de passe Scénarisation :\n"
+            . $resetUrl . "\n\n"
+            . "Ce lien est valable pendant une heure et ne peut être utilisé qu'une fois.\n\n"
+            . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : votre mot de passe ne sera pas modifié.\n";
+        $subject = 'Réinitialisez votre mot de passe — Scénarisation';
+    }
     if (function_exists('mb_encode_mimeheader')) {
         $subject = mb_encode_mimeheader($subject, 'UTF-8');
         $encodedFromName = mb_encode_mimeheader($fromName, 'UTF-8');

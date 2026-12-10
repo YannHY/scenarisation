@@ -81,7 +81,7 @@ if ($db !== null && $requestMethod === 'POST' && $submittedToken !== '') {
         } else {
             try {
                 $newToken = create_email_verification_token($db, (int)$account['id']);
-                if (send_email_verification_message((string)$account['email'], (string)$account['username'], $newToken)) {
+                if (send_email_verification_message((string)$account['email'], (string)$account['username'], $newToken, account_request_language())) {
                     mark_email_verification_sent($db, (int)$account['id']);
                     $_SESSION['pending_verification_email'] = (string)$account['email'];
                     $message = 'Un nouveau lien de vérification vient de vous être envoyé.';
@@ -132,7 +132,7 @@ if ($db !== null && $requestMethod === 'POST' && $submittedToken !== '') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <title>Vérifier l’email | Scénarisation</title>
+    <title data-site-i18n-en="Verify your email | Scénarisation" data-site-i18n-fr="Vérifier l’email | Scénarisation">Vérifier l’email | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -147,34 +147,35 @@ if ($db !== null && $requestMethod === 'POST' && $submittedToken !== '') {
 <main class="account-shell with-nav">
     <section class="account-card">
         <p class="account-kicker">Scénarisation</p>
-        <h1>Vérifier votre email</h1>
+        <h1 data-site-i18n-en="Verify your email" data-site-i18n-fr="Vérifier votre email">Vérifier votre email</h1>
 
         <?php if ($message !== ''): ?>
-            <p class="account-message success"><?= h($message) ?></p>
+            <p class="account-message success" <?= account_i18n_attributes($message) ?>><?= h($message) ?></p>
         <?php endif; ?>
         <?php if ($error !== ''): ?>
-            <p class="account-message error"><?= h($error) ?></p>
+            <p class="account-message error" <?= account_i18n_attributes($error) ?>><?= h($error) ?></p>
         <?php endif; ?>
 
         <?php if ($verified): ?>
-            <p class="account-footer"><a href="login.php">Se connecter</a></p>
+            <p class="account-footer"><a href="login.php" data-site-i18n-en="Sign in" data-site-i18n-fr="Se connecter">Se connecter</a></p>
         <?php elseif ($confirmationToken !== ''): ?>
-            <p class="account-copy">Cliquez sur le bouton ci-dessous pour confirmer que cette adresse email vous appartient.</p>
+            <p class="account-copy" data-site-i18n-en="Click the button below to confirm that this email address belongs to you." data-site-i18n-fr="Cliquez sur le bouton ci-dessous pour confirmer que cette adresse email vous appartient.">Cliquez sur le bouton ci-dessous pour confirmer que cette adresse email vous appartient.</p>
             <form method="post" class="account-form">
                 <?php render_account_protection('verify_email', false); ?>
                 <input type="hidden" name="token" value="<?= h($confirmationToken) ?>">
-                <button type="submit">Confirmer mon adresse email</button>
+                <button type="submit" data-site-i18n-en="Confirm my email address" data-site-i18n-fr="Confirmer mon adresse email">Confirmer mon adresse email</button>
             </form>
-            <p class="account-footer"><a href="login.php">Revenir à la connexion</a></p>
+            <p class="account-footer"><a href="login.php" data-site-i18n-en="Back to sign in" data-site-i18n-fr="Revenir à la connexion">Revenir à la connexion</a></p>
         <?php else: ?>
-            <p class="account-copy">Consultez votre boîte de réception et, si nécessaire, vos courriers indésirables.</p>
+            <p class="account-copy" data-site-i18n-en="Check your inbox and, if necessary, your spam folder." data-site-i18n-fr="Consultez votre boîte de réception et, si nécessaire, vos courriers indésirables.">Consultez votre boîte de réception et, si nécessaire, vos courriers indésirables.</p>
             <form method="post" class="account-form">
-                <label for="email">Renvoyer le lien à</label>
-                <input id="email" name="email" type="email" required autocomplete="email" placeholder="nom@exemple.com" value="<?= h($pendingEmail) ?>">
+                <label for="email" data-site-i18n-en="Resend the link to" data-site-i18n-fr="Renvoyer le lien à">Renvoyer le lien à</label>
+                <input id="email" name="email" type="email" required autocomplete="email" placeholder="nom@exemple.com" data-site-i18n-attr="placeholder" data-site-i18n-en="name@example.com" data-site-i18n-fr="nom@exemple.com" value="<?= h($pendingEmail) ?>">
                 <?php render_account_protection('resend_verification'); ?>
-                <button type="submit"<?= !account_turnstile_ready() ? ' disabled' : '' ?>>Renvoyer l’email</button>
+                <?php render_account_language_field(); ?>
+                <button type="submit"<?= !account_turnstile_ready() ? ' disabled' : '' ?> data-site-i18n-en="Resend the email" data-site-i18n-fr="Renvoyer l’email">Renvoyer l’email</button>
             </form>
-            <p class="account-footer"><a href="login.php">Revenir à la connexion</a></p>
+            <p class="account-footer"><a href="login.php" data-site-i18n-en="Back to sign in" data-site-i18n-fr="Revenir à la connexion">Revenir à la connexion</a></p>
         <?php endif; ?>
     </section>
 </main>

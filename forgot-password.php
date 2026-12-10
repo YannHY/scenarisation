@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/account-i18n.php';
 
 $message = '';
 $error = '';
@@ -35,7 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         ) {
             try {
                 $token = create_password_reset_token($db, (int)$account['id']);
-                if (!send_password_reset_message((string)$account['email'], (string)$account['username'], $token)) {
+                if (!send_password_reset_message((string)$account['email'], (string)$account['username'], $token, account_request_language())) {
                     error_log('Scénarisation : échec d’envoi d’un email de réinitialisation pour le compte ' . (int)$account['id'] . '.');
                 }
             } catch (Throwable $exception) {
@@ -55,7 +55,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <title>Mot de passe oublié | Scénarisation</title>
+    <title data-site-i18n-en="Forgot password | Scénarisation" data-site-i18n-fr="Mot de passe oublié | Scénarisation">Mot de passe oublié | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -70,23 +70,24 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 <main class="account-shell with-nav">
     <section class="account-card">
         <p class="account-kicker">Scénarisation</p>
-        <h1>Mot de passe oublié</h1>
-        <p class="account-copy">Indiquez l’adresse email de votre compte. Vous recevrez un lien valable pendant une heure pour choisir un nouveau mot de passe.</p>
+        <h1 data-site-i18n-en="Forgot password" data-site-i18n-fr="Mot de passe oublié">Mot de passe oublié</h1>
+        <p class="account-copy" data-site-i18n-en="Enter the email address of your account. You will receive a link, valid for one hour, to choose a new password." data-site-i18n-fr="Indiquez l’adresse email de votre compte. Vous recevrez un lien valable pendant une heure pour choisir un nouveau mot de passe.">Indiquez l’adresse email de votre compte. Vous recevrez un lien valable pendant une heure pour choisir un nouveau mot de passe.</p>
 
         <?php if ($message !== ''): ?>
-            <p class="account-message success" role="status"><?= h($message) ?></p>
+            <p class="account-message success" role="status" <?= account_i18n_attributes($message) ?>><?= h($message) ?></p>
         <?php endif; ?>
         <?php if ($error !== ''): ?>
-            <p class="account-message error" role="alert"><?= h($error) ?></p>
+            <p class="account-message error" role="alert" <?= account_i18n_attributes($error) ?>><?= h($error) ?></p>
         <?php endif; ?>
 
         <?php if ($message === ''): ?>
             <form method="post" class="account-form">
                 <label for="email">Email</label>
                 <input id="email" name="email" type="email" required autocomplete="email" value="<?= h($email) ?>">
-                <button type="submit">Envoyer le lien</button>
+                <?php render_account_language_field(); ?>
+                <button type="submit" data-site-i18n-en="Send the link" data-site-i18n-fr="Envoyer le lien">Envoyer le lien</button>
             </form>
-            <p class="account-footer"><a href="login.php">Revenir à la connexion</a></p>
+            <p class="account-footer"><a href="login.php" data-site-i18n-en="Back to sign in" data-site-i18n-fr="Revenir à la connexion">Revenir à la connexion</a></p>
         <?php endif; ?>
     </section>
 </main>

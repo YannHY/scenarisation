@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/bootstrap.php';
+require_once __DIR__ . '/account-i18n.php';
 
 function account_post_string(string $name): string
 {
@@ -160,11 +161,15 @@ function render_account_protection(string $purpose, bool $antiRobot = true): voi
     echo '<input type="hidden" name="csrf_token" value="' . h(account_csrf_token($purpose)) . '">';
     if (!$antiRobot) return;
     if (!account_turnstile_ready()) {
-        echo '<p class="account-message error">La vérification de sécurité est temporairement indisponible. Réessayez plus tard.</p>';
+        $notice = 'La vérification de sécurité est temporairement indisponible. Réessayez plus tard.';
+        echo '<p class="account-message error" ' . account_i18n_attributes($notice) . '>' . h($notice) . '</p>';
         return;
     }
     echo '<div class="cf-turnstile" data-sitekey="' . h(account_turnstile_config()['sitekey'])
         . '" data-action="' . h($purpose) . '" data-theme="auto" data-size="flexible" data-language="fr"></div>';
+    // Turnstile reads data-language when api.js renders the widget, after this runs.
+    echo '<script>(function () { var lang = "fr"; try { lang = localStorage.getItem("learningDesignerLang") === "en" ? "en" : "fr"; } catch (error) {}'
+        . ' document.currentScript.previousElementSibling.setAttribute("data-language", lang); })();</script>';
     echo '<noscript><p>Activez JavaScript pour effectuer la vérification anti-robot.</p></noscript>';
     echo '<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>';
 }

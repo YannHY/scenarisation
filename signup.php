@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
 
             $userId = (int)$db->lastInsertId();
-            $sent = send_email_verification_message($email, $username, $token);
+            $sent = send_email_verification_message($email, $username, $token, account_request_language());
             if ($sent) {
                 mark_email_verification_sent($db, $userId);
             }
@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <title>Créer un compte | Scénarisation</title>
+    <title data-site-i18n-en="Create an account | Scénarisation" data-site-i18n-fr="Créer un compte | Scénarisation">Créer un compte | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -100,30 +100,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <main class="account-shell with-nav">
     <section class="account-card">
         <p class="account-kicker">Scénarisation</p>
-        <h1>Créer un compte</h1>
-        <p class="account-copy">Inscrivez-vous avec une adresse email valide. Un lien de vérification vous sera envoyé avant votre première connexion.</p>
+        <h1 data-site-i18n-en="Create an account" data-site-i18n-fr="Créer un compte">Créer un compte</h1>
+        <p class="account-copy" data-site-i18n-en="Sign up with a valid email address. A verification link will be sent to you before you first sign in." data-site-i18n-fr="Inscrivez-vous avec une adresse email valide. Un lien de vérification vous sera envoyé avant votre première connexion.">Inscrivez-vous avec une adresse email valide. Un lien de vérification vous sera envoyé avant votre première connexion.</p>
         <form method="post" class="account-form">
-            <label for="username">Nom d’utilisateur</label>
+            <label for="username" data-site-i18n-en="Username" data-site-i18n-fr="Nom d’utilisateur">Nom d’utilisateur</label>
             <input id="username" name="username" type="text" required autocomplete="nickname">
             <label for="email">Email</label>
-            <input id="email" name="email" type="email" required autocomplete="username" placeholder="nom@exemple.com">
-            <label for="password">Mot de passe</label>
+            <input id="email" name="email" type="email" required autocomplete="username" placeholder="nom@exemple.com" data-site-i18n-attr="placeholder" data-site-i18n-en="name@example.com" data-site-i18n-fr="nom@exemple.com">
+            <label for="password" data-site-i18n-en="Password" data-site-i18n-fr="Mot de passe">Mot de passe</label>
             <input id="password" name="password" type="password" minlength="8" required autocomplete="new-password">
             <label class="account-terms" for="accept_terms">
                 <input id="accept_terms" name="accept_terms" type="checkbox" value="1" required<?= ($_POST['accept_terms'] ?? null) === '1' ? ' checked' : '' ?>>
-                <span>J’accepte les <a href="conditions-utilisation.php" target="_blank" rel="noopener">conditions générales d’utilisation</a>.</span>
+                <span><span data-site-i18n-en="I accept the" data-site-i18n-fr="J’accepte les">J’accepte les</span> <a href="conditions-utilisation.php" target="_blank" rel="noopener" data-site-i18n-en="terms of use" data-site-i18n-fr="conditions générales d’utilisation">conditions générales d’utilisation</a>.</span>
             </label>
             <?php render_account_protection('signup'); ?>
-            <button type="submit"<?= !account_turnstile_ready() ? ' disabled' : '' ?>>Créer mon compte</button>
+            <?php render_account_language_field(); ?>
+            <button type="submit"<?= !account_turnstile_ready() ? ' disabled' : '' ?> data-site-i18n-en="Create my account" data-site-i18n-fr="Créer mon compte">Créer mon compte</button>
         </form>
-        <p class="account-privacy-notice">Les informations saisies sont nécessaires à la création et à la sécurisation du compte. Consultez la <a href="politique-confidentialite.php">politique de confidentialité</a> pour connaître leur utilisation et vos droits.</p>
+        <p class="account-privacy-notice"><span data-site-i18n-en="The information entered is required to create and secure the account. See the" data-site-i18n-fr="Les informations saisies sont nécessaires à la création et à la sécurisation du compte. Consultez la">Les informations saisies sont nécessaires à la création et à la sécurisation du compte. Consultez la</span> <a href="politique-confidentialite.php" data-site-i18n-en="privacy policy" data-site-i18n-fr="politique de confidentialité">politique de confidentialité</a> <span data-site-i18n-en="to learn how it is used and what your rights are." data-site-i18n-fr="pour connaître leur utilisation et vos droits.">pour connaître leur utilisation et vos droits.</span></p>
         <?php if ($error !== ''): ?>
-            <p class="account-message error"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></p>
+            <p class="account-message error" <?= account_i18n_attributes($error) ?>><?= h($error) ?></p>
         <?php endif; ?>
         <div class="signup-login-action">
             <a class="signup-login-link" href="login.php">
                 <i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i>
-                <span>J’ai déjà un compte</span>
+                <span data-site-i18n-en="I already have an account" data-site-i18n-fr="J’ai déjà un compte">J’ai déjà un compte</span>
             </a>
         </div>
     </section>

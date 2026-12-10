@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/native-oauth.php';
+require_once __DIR__ . '/lib/account-i18n.php';
 
 $message = '';
 $error = '';
@@ -90,7 +91,7 @@ if ($db !== null && $requestMethod === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <title>Nouveau mot de passe | Scénarisation</title>
+    <title data-site-i18n-en="New password | Scénarisation" data-site-i18n-fr="Nouveau mot de passe | Scénarisation">Nouveau mot de passe | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -105,30 +106,30 @@ if ($db !== null && $requestMethod === 'POST') {
 <main class="account-shell with-nav">
     <section class="account-card">
         <p class="account-kicker">Scénarisation</p>
-        <h1>Nouveau mot de passe</h1>
+        <h1 data-site-i18n-en="New password" data-site-i18n-fr="Nouveau mot de passe">Nouveau mot de passe</h1>
 
         <?php if ($message !== ''): ?>
-            <p class="account-message success" role="status"><?= h($message) ?></p>
+            <p class="account-message success" role="status" <?= account_i18n_attributes($message) ?>><?= h($message) ?></p>
         <?php endif; ?>
         <?php if ($error !== ''): ?>
-            <p class="account-message error" role="alert"><?= h($error) ?></p>
+            <p class="account-message error" role="alert" <?= account_i18n_attributes($error) ?>><?= h($error) ?></p>
         <?php endif; ?>
 
         <?php if ($tokenValid): ?>
-            <p class="account-copy">Choisissez un nouveau mot de passe d’au moins 8 caractères.</p>
+            <p class="account-copy" data-site-i18n-en="Choose a new password of at least 8 characters." data-site-i18n-fr="Choisissez un nouveau mot de passe d’au moins 8 caractères.">Choisissez un nouveau mot de passe d’au moins 8 caractères.</p>
             <form method="post" class="account-form">
                 <input type="hidden" name="token" value="<?= h($token) ?>">
-                <label for="password">Nouveau mot de passe</label>
+                <label for="password" data-site-i18n-en="New password" data-site-i18n-fr="Nouveau mot de passe">Nouveau mot de passe</label>
                 <input id="password" name="password" type="password" minlength="8" required autocomplete="new-password">
-                <label for="password_confirmation">Confirmation</label>
+                <label for="password_confirmation" data-site-i18n-en="Confirm password" data-site-i18n-fr="Confirmation">Confirmation</label>
                 <input id="password_confirmation" name="password_confirmation" type="password" minlength="8" required autocomplete="new-password">
-                <button type="submit">Modifier le mot de passe</button>
+                <button type="submit" data-site-i18n-en="Change password" data-site-i18n-fr="Modifier le mot de passe">Modifier le mot de passe</button>
             </form>
         <?php elseif (!$completed): ?>
-            <p class="account-footer"><a href="forgot-password.php">Demander un nouveau lien</a></p>
+            <p class="account-footer"><a href="forgot-password.php" data-site-i18n-en="Request a new link" data-site-i18n-fr="Demander un nouveau lien">Demander un nouveau lien</a></p>
         <?php endif; ?>
 
-        <p class="account-footer"><a href="login.php">Revenir à la connexion</a></p>
+        <p class="account-footer"><a href="login.php" data-site-i18n-en="Back to sign in" data-site-i18n-fr="Revenir à la connexion">Revenir à la connexion</a></p>
     </section>
 </main>
 <?php render_site_footer(); ?>
