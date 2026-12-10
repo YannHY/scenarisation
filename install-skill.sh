@@ -10,12 +10,75 @@ SCENARISATION_SOURCE_DIR="${SCENARISATION_SOURCE_DIR:-${LEARNING_DESIGNER_SOURCE
 SCENARISATION_INSTALL_DIR="${SCENARISATION_INSTALL_DIR:-${LEARNING_INSTALL_DIR:-}}"
 SCENARISATION_INSTALL_NONINTERACTIVE="${SCENARISATION_INSTALL_NONINTERACTIVE:-${LEARNING_INSTALL_NONINTERACTIVE:-}}"
 SCENARISATION_INSTALL_QUIET="${SCENARISATION_INSTALL_QUIET:-${LEARNING_INSTALL_QUIET:-}}"
+SCENARISATION_SKILL_SCOPE="${SCENARISATION_SKILL_SCOPE:-}"
 
 REPO="${SCENARISATION_REPO:-YannHY/scenarisation}"
 REF="${SCENARISATION_REF:-main}"
 SOURCE_DIR="${SCENARISATION_SOURCE_DIR:-}"
-CLAUDE_SKILL_DIR="${SCENARISATION_CLAUDE_SKILL_DIR:-$PWD/.claude/skills/scenarisation}"
-CODEX_SKILL_DIR="${SCENARISATION_CODEX_SKILL_DIR:-$PWD/.agents/skills/scenarisation}"
+
+usage() {
+  cat <<'USAGE'
+Installe ou actualise la skill Scenarisation pour Claude Code et Codex, ainsi que le CLI.
+
+Usage :
+  curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh
+  curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh -s -- --project
+
+Options :
+  --global   installe la skill pour tous vos projets (par défaut) :
+             ~/.claude/skills (ou $CLAUDE_CONFIG_DIR/skills) et ~/.agents/skills
+  --project  installe la skill dans le projet du dossier courant :
+             ./.claude/skills et ./.agents/skills
+  --help     affiche cette aide
+
+Sans option, une installation déjà présente dans le dossier courant est actualisée sur place.
+USAGE
+}
+
+# Scope: an explicit option wins, then SCENARISATION_SKILL_SCOPE, then an existing
+# project install in the current folder, then the user-level skills folders.
+SCOPE="$SCENARISATION_SKILL_SCOPE"
+for arg in "$@"; do
+  case "$arg" in
+    --global|--user) SCOPE="global" ;;
+    --project) SCOPE="project" ;;
+    -h|--help) usage; exit 0 ;;
+    *)
+      echo "Option inconnue : $arg" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [ -z "$SCOPE" ]; then
+  if [ -f "$PWD/.claude/skills/scenarisation/SKILL.md" ] || [ -f "$PWD/.agents/skills/scenarisation/SKILL.md" ]; then
+    SCOPE="project"
+  else
+    SCOPE="global"
+  fi
+fi
+
+case "$SCOPE" in
+  global|user)
+    SCOPE="global"
+    CLAUDE_SKILLS_ROOT="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+    CODEX_SKILLS_ROOT="$HOME/.agents/skills"
+    SCOPE_LABEL="tous vos projets"
+    ;;
+  project)
+    CLAUDE_SKILLS_ROOT="$PWD/.claude/skills"
+    CODEX_SKILLS_ROOT="$PWD/.agents/skills"
+    SCOPE_LABEL="projet $PWD"
+    ;;
+  *)
+    echo "Portée inconnue : $SCOPE (valeurs possibles : global, project)." >&2
+    exit 1
+    ;;
+esac
+
+CLAUDE_SKILL_DIR="${SCENARISATION_CLAUDE_SKILL_DIR:-$CLAUDE_SKILLS_ROOT/scenarisation}"
+CODEX_SKILL_DIR="${SCENARISATION_CODEX_SKILL_DIR:-$CODEX_SKILLS_ROOT/scenarisation}"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/scenarisation-skill.XXXXXX")"
 
 cleanup() {
@@ -97,6 +160,7 @@ cp "$SKILL_FILE" "$CLAUDE_SKILL_DIR/SKILL.md"
 cp "$SKILL_FILE" "$CODEX_SKILL_DIR/SKILL.md"
 
 printf '\nScenarisation est installé et prêt.\n'
+printf 'Portée : %s\n' "$SCOPE_LABEL"
 printf 'Claude Code : %s\n' "$CLAUDE_SKILL_DIR/SKILL.md"
 printf 'Codex : %s\n' "$CODEX_SKILL_DIR/SKILL.md"
 printf 'CLI : %s\n' "$("$SCENARISATION_BIN" --version)"
