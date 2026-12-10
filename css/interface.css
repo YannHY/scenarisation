@@ -391,6 +391,8 @@ select:focus-visible,
   display: inline-flex;
   gap: 8px;
   align-items: center;
+  /* Le titre du panneau n’est lu que par les lecteurs d’écran : les onglets restent à droite. */
+  margin-left: auto;
 }
 
 .brand-left {
@@ -4723,8 +4725,8 @@ main {
   }
 
   .top-tabs {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    grid-column: 1;
+    grid-row: 1;
     max-width: 100%;
     overflow-x: auto;
     padding: 7px 0;

@@ -889,7 +889,7 @@ const I18N = {
   en: {
     docTitle: "Scénarisation",
     skipLink: "Skip to main content",
-    appTitle: "Scénarisation",
+    appTitle: "Learning design interface",
     tabSettings: "Settings",
     tabAnalysis: "Analysis",
     collapsePanel: "Collapse panel",

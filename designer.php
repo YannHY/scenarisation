@@ -28,7 +28,7 @@ app_start_session();
     <?php render_site_nav('designer'); ?>
     <section id="top-panel" class="top-panel collapsed" role="region" aria-labelledby="app-title">
       <div class="top-brand">
-        <div class="brand-left">
+        <div class="brand-left sr-only">
           <h1 id="app-title" class="brand-title">Interface de conception d’apprentissage</h1>
         </div>
         <div class="top-brand-actions">
