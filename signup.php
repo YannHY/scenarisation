@@ -99,7 +99,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <?php render_site_nav('signup'); ?>
 <main class="account-shell with-nav">
     <section class="account-card">
-        <p class="account-kicker">Scénarisation</p>
         <h1 data-site-i18n-en="Create an account" data-site-i18n-fr="Créer un compte">Créer un compte</h1>
         <p class="account-copy" data-site-i18n-en="Sign up with a valid email address. A verification link will be sent to you before you first sign in." data-site-i18n-fr="Inscrivez-vous avec une adresse email valide. Un lien de vérification vous sera envoyé avant votre première connexion.">Inscrivez-vous avec une adresse email valide. Un lien de vérification vous sera envoyé avant votre première connexion.</p>
         <form method="post" class="account-form">

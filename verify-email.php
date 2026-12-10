@@ -146,7 +146,6 @@ if ($db !== null && $requestMethod === 'POST' && $submittedToken !== '') {
 <?php render_site_nav('verify_email'); ?>
 <main class="account-shell with-nav">
     <section class="account-card">
-        <p class="account-kicker">Scénarisation</p>
         <h1 data-site-i18n-en="Verify your email" data-site-i18n-fr="Vérifier votre email">Vérifier votre email</h1>
 
         <?php if ($message !== ''): ?>

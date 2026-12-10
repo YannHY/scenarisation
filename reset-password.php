@@ -105,7 +105,6 @@ if ($db !== null && $requestMethod === 'POST') {
 <?php render_site_nav('reset_password'); ?>
 <main class="account-shell with-nav">
     <section class="account-card">
-        <p class="account-kicker">Scénarisation</p>
         <h1 data-site-i18n-en="New password" data-site-i18n-fr="Nouveau mot de passe">Nouveau mot de passe</h1>
 
         <?php if ($message !== ''): ?>

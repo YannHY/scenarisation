@@ -69,7 +69,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 <?php render_site_nav('forgot_password'); ?>
 <main class="account-shell with-nav">
     <section class="account-card">
-        <p class="account-kicker">Scénarisation</p>
         <h1 data-site-i18n-en="Forgot password" data-site-i18n-fr="Mot de passe oublié">Mot de passe oublié</h1>
         <p class="account-copy" data-site-i18n-en="Enter the email address of your account. You will receive a link, valid for one hour, to choose a new password." data-site-i18n-fr="Indiquez l’adresse email de votre compte. Vous recevrez un lien valable pendant une heure pour choisir un nouveau mot de passe.">Indiquez l’adresse email de votre compte. Vous recevrez un lien valable pendant une heure pour choisir un nouveau mot de passe.</p>
 
