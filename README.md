@@ -55,10 +55,16 @@ La Skill ne se contente donc pas de générer du texte libre : elle guide l'agen
 
 ### Installer la Skill pour Claude Code ou Codex
 
-Depuis la racine de votre projet, une seule commande installe ou actualise la Skill pour Claude Code et Codex ainsi que le CLI, puis vérifie leur compatibilité :
+Une seule commande installe ou actualise la Skill pour Claude Code et Codex ainsi que le CLI, puis vérifie leur compatibilité. La Skill est installée pour tous vos projets, dans `~/.claude/skills` (ou `$CLAUDE_CONFIG_DIR/skills`) et `~/.agents/skills` :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh
+```
+
+Pour réserver la Skill à un seul projet, lancez plutôt la commande depuis la racine de ce projet avec l’option `--project`. Elle est alors installée dans `.claude/skills` et `.agents/skills`, et les mises à jour lancées depuis ce même dossier actualisent cette installation :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh -s -- --project
 ```
 
 Utilisez ensuite `/scenarisation` dans Claude Code ou `$scenarisation` dans Codex.
