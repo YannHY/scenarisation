@@ -612,6 +612,7 @@ function applyLocalizedUI() {
     && Number(state.meta.remoteSaveConflict) === Number(state.meta.remoteDesignId)
     ? t("saveCopy") : t("save");
   setButtonLabel(saveBtn, "fa-regular fa-floppy-disk", saveLabel);
+  setButtonLabel(document.getElementById("publish-btn"), "fa-solid fa-share-nodes", t("share"));
   [
     [saveBtn, saveLabel],
     [document.getElementById("publish-btn"), t("share")],
