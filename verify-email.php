@@ -132,6 +132,7 @@ if ($db !== null && $requestMethod === 'POST' && $submittedToken !== '') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213">
     <title data-site-i18n-en="Verify your email | Scénarisation" data-site-i18n-fr="Vérifier l’email | Scénarisation">Vérifier l’email | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
