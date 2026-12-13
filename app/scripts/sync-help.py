@@ -48,6 +48,8 @@ def sync(cache):
     note = '<p class="note">Guide complet de la version web, consultable hors ligne. Les comptes, la publication, le CLI et certains contrôles décrits concernent le site. Pour les commandes de l’application, consultez <a href="https://scenarisation.eu/mac-help">Utiliser sur Mac</a> dans la barre latérale.</p>'
     WEB.joinpath("help-site.html").write_text('<div class="site-guide">\n' + note + '\n' + clean(chapters) + '\n</div>\n')
 
+    # Styles propres à chaque page : blocs <style> éventuels et feuille css/<page>.css.
+    # Les feuilles communes au site (refined.css, recherche, préférences…) ne sont pas reprises.
     page_styles = []
     all_content = chapters
     for name, cls in [("learning-design", "ld-document"), ("bloom", "bloom-document"), ("cadre-conversationnel", "cf-document")]:
@@ -56,11 +58,13 @@ def sync(cache):
         all_content += main
         WEB.joinpath(name + ".html").write_text('<div class="' + cls + '">\n' + clean(main) + '\n</div>\n')
         page_styles += re.findall(r'<style>(.*?)</style>', source, re.S)
+        assert 'href="css/' + name + '.css' in source, "Feuille de style absente : css/" + name + ".css"
+        page_styles.append(site("css/" + name + ".css"))
 
     interface = site("css/interface.css")
     help_css = interface[interface.index('.help-section {'):interface.index('[data-theme="dark"] html:has(body.help-page)')]
     type_css = interface[interface.index('.help-type-read {'):interface.index('/* About page */')]
-    WEB.joinpath("help-site.css").write_text('/* Styles des documents de scenarisation.eu, instantané du 15 novembre 2026 (CC BY-SA 4.0). */\n' + help_css + type_css + '\n'.join(page_styles) + site("css/cadre-conversationnel.css") + site("css/help-terminal.css"))
+    WEB.joinpath("help-site.css").write_text('/* Styles des documents de scenarisation.eu, instantané du site (CC BY-SA 4.0). */\n' + help_css + type_css + '\n'.join(page_styles) + '\n' + site("css/help-terminal.css"))
 
     # Font Awesome 6 : seuls les noms d’icônes utilisés, avec les trois fontes officielles intégrées.
     fa_origin = "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/"
