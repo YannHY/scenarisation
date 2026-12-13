@@ -687,10 +687,15 @@ Règles importantes :
                 <p>Pour un usage régulier dans Claude Code ou Codex, la skill charge automatiquement le parcours de conception et les catalogues du CLI, sans que vous ayez à recopier le prompt.</p>
 
                 <h4>Installer ou actualiser</h4>
-                <p>Depuis la racine de votre projet, cette commande installe ou actualise la skill pour Claude Code et Codex ainsi que le CLI, puis vérifie leur compatibilité.</p>
+                <p>Cette commande installe ou actualise la skill pour Claude Code et Codex ainsi que le CLI, puis vérifie leur compatibilité. La skill est disponible dans tous vos projets.</p>
                 <div class="help-code-wrap">
                     <button class="help-copy-btn" type="button" aria-label="Copier la commande" title="Copier"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
                     <pre class="help-code">curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh</pre>
+                </div>
+                <p>Pour réserver la skill à un seul projet, lancez plutôt cette commande depuis la racine du projet. Les mises à jour lancées ensuite depuis ce même dossier actualisent cette installation.</p>
+                <div class="help-code-wrap">
+                    <button class="help-copy-btn" type="button" aria-label="Copier la commande" title="Copier"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
+                    <pre class="help-code">curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh -s -- --project</pre>
                 </div>
                 <p>Relancez l’outil si nécessaire. Dans Claude Code, utilisez <code>/scenarisation</code>. Dans Codex, utilisez <code>$scenarisation</code>.</p>
 

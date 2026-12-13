@@ -678,10 +678,15 @@ Important rules:
                 <p>For regular use in Claude Code or Codex, the skill automatically loads the design workflow and CLI catalogs, so you do not need to copy the prompt again.</p>
 
                 <h4>Install or update</h4>
-                <p>From the root of your project, this command installs or updates the skill for Claude Code and Codex along with the CLI, then checks their compatibility.</p>
+                <p>This command installs or updates the skill for Claude Code and Codex along with the CLI, then checks their compatibility. The skill is available in all your projects.</p>
                 <div class="help-code-wrap">
                     <button class="help-copy-btn" type="button" aria-label="Copy command" title="Copy"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
                     <pre class="help-code">curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh</pre>
+                </div>
+                <p>To limit the skill to a single project, run this command from the project root instead. Later updates run from the same folder update that installation.</p>
+                <div class="help-code-wrap">
+                    <button class="help-copy-btn" type="button" aria-label="Copy command" title="Copy"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
+                    <pre class="help-code">curl -fsSL https://raw.githubusercontent.com/YannHY/scenarisation/main/install-skill.sh | sh -s -- --project</pre>
                 </div>
                 <p>Restart the tool if necessary. In Claude Code, use <code>/scenarisation</code>. In Codex, use <code>$scenarisation</code>.</p>
 
