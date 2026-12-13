@@ -51,8 +51,11 @@ for arg in "$@"; do
   esac
 done
 
+# In the home folder, ./.claude/skills and ./.agents/skills are the user-level install:
+# never mistake them for a project install.
 if [ -z "$SCOPE" ]; then
-  if [ -f "$PWD/.claude/skills/scenarisation/SKILL.md" ] || [ -f "$PWD/.agents/skills/scenarisation/SKILL.md" ]; then
+  if [ "$(cd -P "$PWD" && pwd)" != "$(cd -P "$HOME" 2>/dev/null && pwd)" ] \
+    && { [ -f "$PWD/.claude/skills/scenarisation/SKILL.md" ] || [ -f "$PWD/.agents/skills/scenarisation/SKILL.md" ]; }; then
     SCOPE="project"
   else
     SCOPE="global"
