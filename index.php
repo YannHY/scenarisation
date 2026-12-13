@@ -16,7 +16,7 @@ $homeOgImageUrl = rtrim(app_base_url(), '/') . '/assets/og-home.png?v=20260906-s
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213b">
     <meta name="description" content="<?= h($homeDescription) ?>">
     <link rel="canonical" href="<?= h($homeUrl) ?>">
     <meta property="og:type" content="website">

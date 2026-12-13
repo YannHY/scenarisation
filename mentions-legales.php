@@ -12,7 +12,7 @@ $publicUrl = app_base_url();
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Mentions légales du site Scénarisation." data-site-i18n-attr="content" data-site-i18n-en="Legal notice of the Scénarisation website." data-site-i18n-fr="Mentions légales du site Scénarisation.">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213b">
     <title data-site-i18n-en="Legal notice | Scénarisation" data-site-i18n-fr="Mentions légales | Scénarisation">Mentions légales | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <?php render_legal_language_boot(); ?>

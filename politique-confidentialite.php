@@ -11,7 +11,7 @@ app_start_session();
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Politique de confidentialité de Scénarisation." data-site-i18n-attr="content" data-site-i18n-en="Scénarisation privacy policy." data-site-i18n-fr="Politique de confidentialité de Scénarisation.">
     <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
-    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213">
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213b">
     <title data-site-i18n-en="Privacy policy | Scénarisation" data-site-i18n-fr="Politique de confidentialité | Scénarisation">Politique de confidentialité | Scénarisation</title>
     <?php render_theme_boot_script(); ?>
     <?php render_legal_language_boot(); ?>
