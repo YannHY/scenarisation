@@ -358,14 +358,22 @@
     return id > 0 && Number(state?.meta?.remoteSaveConflict) === id;
   }
 
-  function contentSignature(state) {
+  /* Document envoyé au site : l’état local, sans les champs de synchronisation. */
+  function savedDocument(state) {
     const meta = { ...state.meta };
     delete meta.remoteDesignId;
     delete meta.remoteUpdatedAt;
     delete meta.remoteRevision;
     delete meta.remoteSaveConflict;
     delete meta.remoteDirty;
-    return JSON.stringify({ ...state, meta });
+    return { ...state, meta };
+  }
+
+  /* Signature du contenu seul : replier un panneau ou changer d’onglet ne déclenche pas de sauvegarde. */
+  function contentSignature(state) {
+    const saved = savedDocument(state);
+    const Merge = merger();
+    return JSON.stringify(Merge ? Merge.withoutViewState(saved) : saved);
   }
 
   function isSaved(state) {
@@ -526,7 +534,7 @@
     const signature = contentSignature(state);
     const stillCurrent = () => generation === app()?.getDocumentGeneration?.()
       && userId === authState.user?.id && sourceId === currentDesignId();
-    const document = JSON.parse(signature);
+    const document = savedDocument(state);
     const title = String(state.meta?.name || "").trim() || tr("Production sans titre", "Untitled scenario");
     // Dans un scénario partagé, l’enregistrement automatique reste discret : il a lieu à chaque pause.
     const quiet = automatic && isCollaborating();
@@ -833,7 +841,11 @@
           }
         }
         renderDesignProvenance(data.design.provenance);
-        app()?.loadDocument?.(data.design.document, {
+        const Merge = merger();
+        const shown = Merge && localId === designId
+          ? Merge.withLocalViewState(data.design.document, local)
+          : data.design.document;
+        app()?.loadDocument?.(shown, {
           remoteDesignId: data.design.id,
           remoteUpdatedAt: data.design.updatedAt,
           remoteRevision: data.design.revision,

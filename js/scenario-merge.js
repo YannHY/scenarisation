@@ -429,6 +429,27 @@
     return copy;
   }
 
+  /* Version distante affichée avec les réglages d’affichage de cette personne : ceux-ci ne sont plus
+     enregistrés sur le site à chaque bascule, et recharger le scénario ne doit pas les réinitialiser. */
+  function withLocalViewState(remote, local) {
+    if (!isObject(remote) || !isObject(local)) return remote;
+    const copy = { ...remote };
+    for (const key of VIEW_STATE_KEYS) if (key in local) copy[key] = local[key];
+    if (isObject(copy.meta) && isObject(local.meta)) {
+      copy.meta = { ...copy.meta };
+      for (const key of ["boardLayout", "activeTab"]) if (key in local.meta) copy.meta[key] = local.meta[key];
+    }
+    const localMoments = new Map(sessionsOf(local).map((moment) => [idOf(moment), moment]));
+    copy.sessions = sessionsOf(remote).map((moment) => {
+      const mine = localMoments.get(idOf(moment));
+      if (!mine) return moment;
+      const merged = { ...moment };
+      for (const key of VIEW_STATE_MOMENT_KEYS) if (key in mine) merged[key] = mine[key];
+      return merged;
+    });
+    return copy;
+  }
+
   function sameContent(a, b) {
     return equal(withoutViewState(a), withoutViewState(b));
   }
@@ -485,7 +506,7 @@
     return { start: mappedStart, end: Math.max(mappedStart, map(end)) };
   }
 
-  const api = { merge, mergeText, order, equal, sameContent, withoutViewState, changedFocus, adjustSelection };
+  const api = { merge, mergeText, order, equal, sameContent, withoutViewState, withLocalViewState, changedFocus, adjustSelection };
   root.LearningDesignerMerge = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -351,7 +351,7 @@ function setBoardLayout(layout) {
   const nextLayout = allowed.includes(layout) ? layout : "columns";
   if (getBoardLayout() === nextLayout) return;
   state.meta.boardLayout = nextLayout;
-  saveState();
+  saveState({ markDirty: false });
   render();
 }
 
@@ -4239,7 +4239,7 @@ function render() {
 
     toggleSessionNotesBtn.addEventListener("click", () => {
       session.notesExpanded = !session.notesExpanded;
-      saveState();
+      saveState({ markDirty: false });
       const isVisible = session.notesExpanded;
       sessionNotes.classList.toggle("hidden", !isVisible);
       setSessionNotesButtonLabel(toggleSessionNotesBtn, isVisible);
@@ -4291,7 +4291,7 @@ function bindTopPanelEvents() {
 
   topPanelToggleBtn.addEventListener("click", () => {
     state.topPanelCollapsed = !state.topPanelCollapsed;
-    saveState();
+    saveState({ markDirty: false });
     renderTopPanel();
   });
 
@@ -4302,7 +4302,7 @@ function bindTopPanelEvents() {
       state.meta.activeTab = "settings";
       state.topPanelCollapsed = false;
     }
-    saveState();
+    saveState({ markDirty: false });
     renderTopPanel();
   });
 
@@ -4313,7 +4313,7 @@ function bindTopPanelEvents() {
       state.meta.activeTab = "analysis";
       state.topPanelCollapsed = false;
     }
-    saveState();
+    saveState({ markDirty: false });
     renderTopPanel();
   });
 
@@ -4324,7 +4324,7 @@ function bindTopPanelEvents() {
       state.meta.activeTab = "chronology";
       state.topPanelCollapsed = false;
     }
-    saveState();
+    saveState({ markDirty: false });
     renderTopPanel();
     renderPartitionView();
   });
@@ -4446,7 +4446,7 @@ function bindTopPanelEvents() {
 
 document.getElementById("toggle-intentions-btn")?.addEventListener("click", () => {
   state.intentionsCollapsed = !state.intentionsCollapsed;
-  saveState();
+  saveState({ markDirty: false });
   render();
 });
 
@@ -4499,6 +4499,15 @@ newDesignModalBackdrop.addEventListener("click", (e) => {
   if (e.target === newDesignModalBackdrop) closeModal(newDesignModalBackdrop);
 });
 
+// Les champs de synchronisation décrivent le compte de l’auteur sur le site : ils ne quittent pas l’éditeur.
+function exportedMeta(meta = {}) {
+  const {
+    remoteDesignId, remoteUpdatedAt, remoteRevision, remoteSaveConflict, remoteDirty,
+    ...exported
+  } = meta;
+  return exported;
+}
+
 function getExportPayload(format = "json", scope = exportScope, sessionIds = exportSessionIds) {
   const chosen = String(format).toLowerCase();
   const normalizedScope = normalizeExportScope(scope);
@@ -4537,6 +4546,7 @@ function getExportPayload(format = "json", scope = exportScope, sessionIds = exp
         ? buildStudentInstructionsData(sessionIds)
         : {
             ...state,
+            meta: exportedMeta(state.meta),
             sessions: getExportSessionEntries(sessionIds).map(({ session }) => session)
           },
       null,

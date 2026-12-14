@@ -145,3 +145,23 @@ test('the cursor stays in place when a colleague edits the field', () => {
   assert.deepEqual(Merge.adjustSelection(25, 25, text, text + ' Comparer.'), { start: 25, end: 25 });
   assert.deepEqual(Merge.adjustSelection(5, 7, text, ''), { start: 0, end: 0 });
 });
+
+test('reloading the site version keeps this person’s display settings', () => {
+  const remote = clone(base);
+  remote.meta.name = 'Renommé par un collègue';
+  remote.meta.provenance = { verified: true };
+  const local = clone(base);
+  local.topPanelCollapsed = false;
+  local.meta.boardLayout = 'list';
+  local.meta.activeTab = 'analysis';
+  local.meta.provenance = null;
+  local.sessions[0].notesExpanded = true;
+  const shown = Merge.withLocalViewState(remote, local);
+  assert.equal(shown.meta.name, 'Renommé par un collègue');
+  assert.equal(shown.topPanelCollapsed, false);
+  assert.equal(shown.meta.boardLayout, 'list');
+  assert.equal(shown.meta.activeTab, 'analysis');
+  assert.deepEqual(shown.meta.provenance, { verified: true });
+  assert.equal(shown.sessions[0].notesExpanded, true);
+  assert.equal(remote.meta.boardLayout, 'columns');
+});

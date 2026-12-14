@@ -446,3 +446,20 @@ test('without a known common version a conflict still keeps the draft and offers
   assert.equal(h.state.meta.remoteSaveConflict, 1);
   assert.equal(h.state.meta.name, 'Titre local');
 });
+
+test('display changes alone are not saved to the site, but travel with the next edit', async () => {
+  const h = harness(initialState(), { merge: true });
+  await h.autoSaveRemote();
+  assert.equal(h.requests.length, 1);
+  h.app.updateMeta({ boardLayout: 'list', activeTab: 'analysis' }, { markDirty: false });
+  assert.equal(h.autoTimers.length, 0);
+  await h.autoSaveRemote();
+  assert.equal(h.requests.length, 1);
+  h.edit('Real change');
+  await h.autoSaveRemote();
+  assert.equal(h.requests.length, 2);
+  const sent = h.requests[1].body.document;
+  assert.equal(sent.meta.boardLayout, 'list');
+  assert.equal(sent.meta.remoteDesignId, undefined);
+  assert.equal(sent.meta.remoteDirty, undefined);
+});
