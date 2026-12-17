@@ -882,6 +882,8 @@ $hasActivityContextData = false;
 foreach ($sessions as $s) {
     $totalActivities += count($s['activities'] ?? []);
     $totalMinutes    += totalSessionDuration($s);
+    // Les totaux portent sur tous les moments : seule la recherche de données de contexte s’arrête tôt.
+    if ($hasActivityContextData) continue;
     foreach (($s['activities'] ?? []) as $act) {
         if (!is_array($act)) continue;
         $hasContext = labelFor($GROUP_MODES, (string)($act['groupMode'] ?? '')) !== ''
@@ -901,7 +903,7 @@ foreach ($sessions as $s) {
         }
         if ($hasContext) {
             $hasActivityContextData = true;
-            break 2;
+            break;
         }
     }
 }
