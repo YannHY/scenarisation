@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/outcome-alignment.php';
 
 header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 header('Pragma: no-cache');
@@ -906,6 +907,9 @@ foreach ($sessions as $s) {
     }
 }
 $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinutes;
+$alignment = ld_outcome_alignment($meta, $sessions);
+// Les acquis visés par les activités font partie des données que le bouton permet de masquer.
+$hasActivityContextData = $hasActivityContextData || $alignment['hasLinks'];
 
 ?><!doctype html>
 <html lang="fr">
@@ -919,6 +923,7 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
   <link rel="stylesheet" href="css/view-footer.css?v=20261124-rem">
   <link rel="stylesheet" href="css/view-toolbar.css?v=20260910">
   <link rel="stylesheet" href="css/view-links.css?v=<?= hash_file('sha256', __DIR__ . '/css/view-links.css') ?>">
+  <link rel="stylesheet" href="css/view-outcomes.css?v=<?= hash_file('sha256', __DIR__ . '/css/view-outcomes.css') ?>">
   <link rel="stylesheet" href="css/provenance.css?v=<?= hash_file('sha256', __DIR__ . '/css/provenance.css') ?>">
   <link rel="stylesheet" href="assets/vendor/katex/katex.min.css?v=0.16.27">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
@@ -1289,6 +1294,34 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
   <div class="meta-description markdown-content"><?= markdownHtml($metaDescription) ?></div>
   <?php endif; ?>
 
+  <?php if ($alignment['outcomes']):
+    $outcomeReferences = static fn(array $references): string => implode(', ', array_map(
+        static fn(array $reference): string => trim($reference['number'] . ' ' . $reference['title']),
+        $references
+    ));
+  ?>
+  <section class="public-outcomes" aria-labelledby="public-outcomes-title">
+    <h2 id="public-outcomes-title" class="public-outcomes-title">Acquis d’apprentissage</h2>
+    <ol class="public-outcomes-list">
+      <?php foreach ($alignment['outcomes'] as $outcome): ?>
+      <li class="public-outcome">
+        <span class="public-outcome-label"><?php if ($outcome['verb'] !== ''): ?><strong><?= esc($outcome['verb']) ?></strong> <?php endif; ?><?= esc($outcome['text']) ?></span>
+        <?php if ($alignment['hasLinks']): ?>
+        <span class="public-outcome-coverage">
+          <?php if (!$outcome['developing'] && !$outcome['assessing']): ?>
+          Aucune activité reliée
+          <?php else: ?>
+          <?php if ($outcome['developing']): ?><span>Travaillé&nbsp;: <?= esc($outcomeReferences($outcome['developing'])) ?></span><?php endif; ?>
+          <?php if ($outcome['assessing']): ?><span>Évalué&nbsp;: <?= esc($outcomeReferences($outcome['assessing'])) ?></span><?php endif; ?>
+          <?php endif; ?>
+        </span>
+        <?php endif; ?>
+      </li>
+      <?php endforeach; ?>
+    </ol>
+  </section>
+  <?php endif; ?>
+
   <?php if ($hasActivityContextData): ?>
   <div class="sessions-toolbar">
     <button
@@ -1352,6 +1385,7 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
         $aNotes = safeText($act['notes'] ?? '');
         $aTools = is_array($act['tools'] ?? null) ? array_filter($act['tools'], 'is_string') : [];
         $aLinks = is_array($act['links'] ?? null) ? $act['links'] : [];
+        $aOutcomes = $alignment['byActivity'][$si . ':' . $ai] ?? [];
 
         $chips = [];
         $aiasChip = null;
@@ -1391,7 +1425,7 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
         <?php if ($aInstructions !== ''): ?>
         <div class="activity-instructions"><span class="activity-text-label">Consignes pour les élèves</span><div class="markdown-content"><?= markdownHtml($aInstructions) ?></div></div>
         <?php endif; ?>
-        <?php if ($chips || $aiasChip !== null || $aTools): ?>
+        <?php if ($chips || $aiasChip !== null || $aTools || $aOutcomes): ?>
         <div class="activity-chips">
           <?php foreach ($chips as $chip): ?>
           <span class="chip activity-context-chip"><?= esc($chip) ?></span>
@@ -1399,6 +1433,9 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
           <?php if ($aiasChip !== null): ?>
           <span class="chip activity-context-chip <?= esc($aiasChip['class']) ?>"><?= esc($aiasChip['label']) ?></span>
           <?php endif; ?>
+          <?php foreach ($aOutcomes as $outcomeNumber): ?>
+          <span class="chip chip-outcome activity-context-chip" data-tooltip="<?= esc($alignment['outcomes'][$outcomeNumber - 1]['label']) ?>">Acquis <?= $outcomeNumber ?></span>
+          <?php endforeach; ?>
           <?php foreach ($aTools as $toolId):
             $competency = competencyForReference($toolId);
             if ($competency) {
