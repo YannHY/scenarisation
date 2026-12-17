@@ -231,7 +231,8 @@ const {
   labelForType, labelForGroupMode, labelForTeachingMode, labelForSyncMode,
   labelForLocationMode, labelForEvaluationMode, aiasSummary, SELECTABLE_TOOLS_DATA,
   formatCompetencyLabel, defaultSessionTitle, slidersToString, formatCompetencyShortCode,
-  currentLang, t, renderMarkdown: value => renderInlineMarkdown(value)
+  currentLang, t, renderMarkdown: value => renderInlineMarkdown(value),
+  activityOutcomeLabels: (activity) => activityOutcomes(activity).map(outcomeLabel)
 });
 
 const {
