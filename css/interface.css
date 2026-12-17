@@ -3615,6 +3615,7 @@ main {
 .grid-col-teaching { width: 180px; }
 .grid-col-eval    { width: 100px; }
 .grid-col-aias    { width: 116px; }
+.grid-col-outcomes { width: 64px; text-align: center; }
 .grid-col-desc    { width: 180px; }
 .grid-col-instructions { width: 200px; }
 .grid-col-actions { width: 96px;  text-align: center; }
@@ -3710,6 +3711,28 @@ main {
   background: var(--aias-color);
   filter: brightness(.97);
 }
+.grid-outcomes-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  margin: 0 auto;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  padding: 3px 6px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.grid-activity-row td:has(> .grid-outcomes-btn) { text-align: center; }
+.grid-outcomes-btn:hover { background: var(--hover-bg-mid); border-color: var(--line); }
+.grid-outcomes-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; }
+.grid-outcomes-btn.has-outcomes { border-color: var(--indigo); color: var(--indigo); }
 .grid-dur-wrap { display: flex; align-items: center; gap: 2px; }
 .grid-dur-input {
   width: 44px;

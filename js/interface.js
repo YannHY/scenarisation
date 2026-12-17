@@ -1699,14 +1699,22 @@ function refreshAlignmentViews() {
 
 function updateActivityOutcomesDisplay(trigger, activity) {
   if (!trigger) return;
-  const card = trigger.closest(".activity-card");
-  if (!card) return;
   const outcomes = activityOutcomes(activity);
   trigger.dataset.count = outcomes.length;
   trigger.classList.toggle("has-outcomes", outcomes.length > 0);
   trigger.setAttribute("aria-label", t("selectOutcomes"));
   trigger.title = t("selectOutcomes");
-  const row = card.querySelector(".activity-outcomes");
+  const gridCount = trigger.querySelector(".grid-outcomes-count");
+  if (gridCount) {
+    // La vue Grille n’a pas de pastilles : le bouton porte le nombre d’acquis et les nomme au survol.
+    gridCount.textContent = String(outcomes.length);
+    const names = outcomes.map(outcomeLabel).join(t("listSeparator"));
+    const label = names ? `${t("selectOutcomes")}${t("labelSeparator")}${names}` : t("selectOutcomes");
+    trigger.setAttribute("aria-label", label);
+    trigger.title = label;
+    return;
+  }
+  const row = trigger.closest(".activity-card")?.querySelector(".activity-outcomes");
   if (!row) return;
   row.classList.toggle("hidden", outcomes.length === 0);
   row.setAttribute("aria-label", t("outcomesAriaLabel"));
@@ -1744,6 +1752,7 @@ function updateActivityOutcomesDisplay(trigger, activity) {
 }
 
 function refreshActivityOutcomeDisplays() {
+  // La vue Grille se reconstruit sans passer par render() : écarter les boutons des lignes remplacées.
   activityOutcomeDisplays = activityOutcomeDisplays.filter(({ trigger }) => trigger.isConnected);
   activityOutcomeDisplays.forEach(({ trigger, activity }) => updateActivityOutcomesDisplay(trigger, activity));
 }
@@ -3822,6 +3831,20 @@ function buildGridActivityRow(session, act, aIdx, hideDetails = false) {
   aiasTd.appendChild(aiasSelect);
   tr.appendChild(aiasTd);
 
+  // Col 10 — Acquis visés
+  const outcomesTd = mkTd();
+  const outcomesBtn = document.createElement("button");
+  outcomesBtn.type = "button";
+  outcomesBtn.className = "grid-outcomes-btn";
+  outcomesBtn.setAttribute("aria-haspopup", "dialog");
+  outcomesBtn.setAttribute("aria-expanded", "false");
+  outcomesBtn.innerHTML = '<i class="fa-solid fa-bullseye" aria-hidden="true"></i><span class="grid-outcomes-count"></span>';
+  outcomesBtn.addEventListener("click", () => openOutcomesModal(outcomesBtn, act));
+  activityOutcomeDisplays.push({ trigger: outcomesBtn, activity: act });
+  updateActivityOutcomesDisplay(outcomesBtn, act);
+  outcomesTd.appendChild(outcomesBtn);
+  tr.appendChild(outcomesTd);
+
   if (!hideDetails) {
     // Col 11 — Description
     const descTd = mkTd();
@@ -3902,6 +3925,8 @@ function buildGridActivityRow(session, act, aIdx, hideDetails = false) {
 
 function renderGridView() {
   board.innerHTML = "";
+  // Les lignes sont reconstruites : leurs boutons « Acquis visés » aussi.
+  activityOutcomeDisplays = [];
   const hideDetails = Boolean(state.intentionsCollapsed);
 
   const wrapper = document.createElement("div");
@@ -3924,6 +3949,7 @@ function renderGridView() {
     { cls: "grid-col-teaching", label: t("gridColTeaching") },
     { cls: "grid-col-eval",     label: t("gridColEval") },
     { cls: "grid-col-aias",     label: t("gridColAias") },
+    { cls: "grid-col-outcomes", label: t("gridColOutcomes") },
     ...(hideDetails ? [] : [
       { cls: "grid-col-desc",         label: t("gridColDesc") },
       { cls: "grid-col-instructions", label: t("gridColInstructions") }
