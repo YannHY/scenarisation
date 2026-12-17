@@ -273,6 +273,68 @@ test('settings are clamped and fall back to defaults', () => {
   assert.equal(verification.isDefaultSettings(normalizeVerificationSettings([])), true);
 });
 
+// --- CLI : relier une activité à des acquis ---
+
+const os = require('node:os');
+const { spawnSync } = require('node:child_process');
+const cli = path.join(__dirname, '..', 'bin', 'scenarisation');
+
+function runCli(args) {
+  return spawnSync('python3', [cli, ...args], {
+    cwd: path.join(__dirname, '..'),
+    encoding: 'utf8',
+    env: { ...process.env, SCENARISATION_NO_BANNER: '1' }
+  });
+}
+
+const ACTIVITY_CHOICES = [
+  '--type', 'practice', '--duration', '10', '--group', 'whole', '--teaching', 'directed',
+  '--pacing', 'sync', '--mode', 'onsite', '--evaluation', 'formative', '--aias', 'not-applicable'
+];
+
+test('the CLI links an activity to outcomes by number and reports them in its summary', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'scenarisation-alignment-'));
+  const design = path.join(directory, 'design.json');
+  const ok = (result) => assert.equal(result.status, 0, result.stderr || result.stdout);
+  try {
+    ok(runCli(['init', design, '--title', 'Test', '--duration', '30']));
+    ok(runCli(['outcome', design, '--bloom', 'comprendre', '--verb', 'Expliquer', '--text', 'A']));
+    ok(runCli(['outcome', design, '--bloom', 'appliquer', '--verb', 'Utiliser', '--text', 'B']));
+    ok(runCli(['add-moment', design, '--title', 'Moment']));
+    ok(runCli(['add-activity', design, ...ACTIVITY_CHOICES, '--outcomes', '2,1,2']));
+    ok(runCli(['add-activity', design, ...ACTIVITY_CHOICES]));
+
+    const unknown = runCli(['add-activity', design, ...ACTIVITY_CHOICES, '--outcomes', '3']);
+    assert.notEqual(unknown.status, 0);
+    assert.match(unknown.stderr, /invalid outcome number: 3/);
+
+    const document = JSON.parse(fs.readFileSync(design, 'utf8'));
+    const [first, second] = document.meta.sliders.map((item) => item.id);
+    assert.deepEqual(document.sessions[0].activities[0].outcomeIds, [second, first]);
+    assert.ok(!('outcomeIds' in document.sessions[0].activities[1]));
+    assert.equal(document.sessions[0].activities.length, 2);
+    assert.equal(buildAlignment(document).rows.every((row) => row.status === 'aligned'), true);
+    ok(runCli(['validate', design]));
+
+    const summary = runCli(['prompt', design]);
+    ok(summary);
+    assert.match(summary.stdout, /1\. Comprendre \/ Expliquer: A\n2\. Appliquer \/ Utiliser: B/);
+    assert.match(summary.stdout, /Targeted outcomes: 1, 2/);
+
+    // Un lien vers un acquis disparu est toléré, comme dans les éditeurs ; seule la forme du champ est vérifiée.
+    document.sessions[0].activities[1].outcomeIds = ['missing'];
+    fs.writeFileSync(design, `${JSON.stringify(document)}\n`);
+    ok(runCli(['validate', design]));
+    document.sessions[0].activities[1].outcomeIds = 'missing';
+    fs.writeFileSync(design, `${JSON.stringify(document)}\n`);
+    const invalid = runCli(['validate', design]);
+    assert.notEqual(invalid.status, 0);
+    assert.match(invalid.stdout, /outcomeIds must be a list/);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 // --- Fusion de modifications simultanées ---
 
 test('simultaneous edits of outcome links and check settings merge without loss', () => {

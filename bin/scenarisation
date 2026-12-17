@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 DEFAULT_DAY_HOURS = 7
 AIAS_VERSION = "2.1"
 DEFAULT_SITE = "https://www.ralentirtravaux.com/flo/learning-designer"
@@ -877,6 +877,28 @@ def command_add_moment(args: argparse.Namespace) -> None:
     print(f"Added moment {len(document['sessions'])}: {args.title}")
 
 
+def resolve_outcome_ids(document: dict[str, Any], raw_values: list[str]) -> list[str]:
+    """Turn 1-based outcome numbers into the ids of the design's Bloom outcomes."""
+    outcomes = document.get("meta", {}).get("sliders") or []
+    if not isinstance(outcomes, list):
+        outcomes = []
+    ids: list[str] = []
+    for raw in raw_values or []:
+        for token in raw.split(","):
+            token = token.strip()
+            if not token:
+                continue
+            if not token.isdigit() or not 1 <= int(token) <= len(outcomes):
+                die(f"invalid outcome number: {token}. The design has {len(outcomes)} outcome(s); add them with `outcome` first.")
+            outcome = outcomes[int(token) - 1]
+            outcome_id = str(outcome.get("id") or "") if isinstance(outcome, dict) else ""
+            if not outcome_id:
+                die(f"outcome {token} has no id and cannot be linked")
+            if outcome_id not in ids:
+                ids.append(outcome_id)
+    return ids
+
+
 def command_add_activity(args: argparse.Namespace) -> None:
     path = Path(args.file)
     document = load_document(path)
@@ -894,6 +916,7 @@ def command_add_activity(args: argparse.Namespace) -> None:
                 meta_frameworks.append(framework_id)
     tools = [competency_id(item, frameworks) for raw in args.competencies for item in raw.split(",") if item.strip()]
     tools = [item for item in tools if item]
+    outcome_ids = resolve_outcome_ids(document, args.outcomes)
     description = (args.description or "").strip()
     markdown_links = parse_links_as_markdown(args.link)
     if markdown_links:
@@ -914,6 +937,8 @@ def command_add_activity(args: argparse.Namespace) -> None:
             "instructions": args.instructions or "",
             "notes": args.notes or "",
             "tools": tools,
+            # Written only when the activity targets an outcome, as the editor does.
+            **({"outcomeIds": outcome_ids} if outcome_ids else {}),
         }
     )
     save_document(path, document)
@@ -981,11 +1006,15 @@ def summarize_document(document: dict[str, Any]) -> str:
     if meta.get("personas"):
         lines.append(f"- Learning objectives/personas: {meta['personas']}")
     outcomes = meta.get("sliders") or []
+    # Outcome numbers are the ones `add-activity --outcomes` expects.
+    outcome_numbers: dict[str, int] = {}
     if outcomes:
         lines.extend(["", "## Bloom learning outcomes"])
-        for outcome in outcomes:
+        for number, outcome in enumerate(outcomes, start=1):
             prefix = " / ".join(filter(None, [outcome.get("categoryLabel"), outcome.get("verb")]))
-            lines.append(f"- {prefix}: {outcome.get('text', '')}")
+            lines.append(f"{number}. {prefix}: {outcome.get('text', '')}")
+            if outcome.get("id"):
+                outcome_numbers.setdefault(str(outcome["id"]), number)
     lines.extend(["", "## Moments"])
     for session_index, session in enumerate(document.get("sessions", []), start=1):
         lines.append(f"{session_index}. {session.get('title') or 'Moment'}")
@@ -1027,6 +1056,11 @@ def summarize_document(document: dict[str, Any]) -> str:
                 except SystemExit:
                     competency_labels = activity["tools"]
                 lines.append(f"      Digital competencies: {', '.join(competency_labels)}")
+            targeted = sorted(
+                {outcome_numbers[str(item)] for item in activity.get("outcomeIds") or [] if str(item) in outcome_numbers}
+            ) if isinstance(activity.get("outcomeIds"), list) else []
+            if targeted:
+                lines.append(f"      Targeted outcomes: {', '.join(str(number) for number in targeted)}")
     return "\n".join(lines)
 
 
@@ -1150,6 +1184,10 @@ def command_validate(args: argparse.Namespace) -> None:
                     warnings.append(
                         f"{prefix}: competency {tool_id} uses undeclared framework {item.get('frameworkId')}"
                     )
+            # A link to an outcome that no longer exists is ignored by the editors, and a merge of
+            # simultaneous edits can leave one behind: only the shape of the field is checked.
+            if not isinstance(activity.get("outcomeIds", []), list):
+                warnings.append(f"{prefix}: outcomeIds must be a list")
             if args.strict_pedagogy and activity.get("teachingMode") == "undefined":
                 warnings.append(f"{prefix}: teaching mode is still undecided")
             if args.strict_pedagogy and aias_status == "undecided":
@@ -1590,6 +1628,14 @@ def build_parser(language: str = "fr") -> argparse.ArgumentParser:
             language,
             "Référentiel utilisé pour résoudre les codes et ajouté au scénario",
             "Framework used to resolve codes and added to the design",
+        ),
+    )
+    activity.add_argument(
+        "--outcomes", "--acquis", action="append", default=[],
+        help=localized(
+            language,
+            "Numéros des acquis visés, séparés par des virgules, dans l’ordre de leur ajout (1 pour le premier)",
+            "Comma-separated numbers of the targeted outcomes, in the order they were added (1 for the first)",
         ),
     )
     activity.add_argument(
