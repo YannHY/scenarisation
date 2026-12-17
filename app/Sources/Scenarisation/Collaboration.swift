@@ -157,6 +157,7 @@ enum CollaborationStyle {
         [
             "description": L10n.tr("la description"), "instructions": L10n.tr("les consignes"), "notes": L10n.tr("les notes"), "objectives": L10n.tr("les objectifs"),
             "intentions": L10n.tr("les intentions"), "title": L10n.tr("le titre"), "duration": L10n.tr("la durée"), "type": L10n.tr("le type"), "tools": L10n.tr("les compétences"),
+            "outcomeIds": L10n.tr("les acquis visés"),
             "name": L10n.tr("le titre"), "command": L10n.tr("la commande institutionnelle"), "personas": L10n.tr("les objectifs de la formation"),
             "teacherMaterials": L10n.tr("le matériel enseignant"),
         ]

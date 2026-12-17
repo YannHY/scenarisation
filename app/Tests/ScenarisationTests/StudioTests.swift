@@ -70,7 +70,7 @@ struct StudioTests {
     @Test func spreadsheetRowsMatchSiteColumnCount() {
         let rows = ScenarioExporter.rows(.template(), students: false)
         #expect(rows.count == 4)
-        #expect(rows.allSatisfy { $0.count == 34 })
+        #expect(rows.allSatisfy { $0.count == 35 })
         #expect(ScenarioExporter.column(27) == "AA")
         #expect(ScenarioExporter.column(34) == "AH")
         #expect(StoredZip.crc32(Data("123456789".utf8)) == 0xcbf43926)

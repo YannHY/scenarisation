@@ -69,7 +69,9 @@ enum ScenarioTextReader {
         let activityFields = ["titre", "title", "duree", "duration", "groupe", "group", "enseignement", "teaching", "rythme", "pacing",
                               "modalite", "mode of delivery", "delivery mode", "evaluation", "assessment", "aias", "description",
                               "consignes", "consignes pour les eleves", "instructions", "instructions for students", "instructions for learners", "student instructions",
-                              "notes", "competences", "competencies"]
+                              "notes", "competences", "competencies", "acquis vises", "targeted outcomes"]
+        // Libellés des acquis visés, gardés le temps de lire tout le document : les acquis peuvent venir après.
+        let pendingOutcomes = "_outcomeLabels"
         var fence: String?
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -156,6 +158,7 @@ enum ScenarioTextReader {
                         activity?[key] = ImportValues.choice(value, key: key)
                     case "aias": if var item = activity { ImportValues.aias(value, activity: &item); activity = item }
                     case "competences", "competencies": activity?.fields["tools"] = ImportValues.tools(value)
+                    case "acquis vises", "targeted outcomes": activity?.fields[pendingOutcomes] = .string(value)
                     default:
                         let key = ["consignes", "consignes pour les eleves", "instructions", "instructions for students", "instructions for learners", "student instructions"].contains(label) ? "instructions" : label
                         target = .activity(key); buffer = [value]
@@ -192,6 +195,24 @@ enum ScenarioTextReader {
         }
         finishMoment()
         guard hasStructure else { throw ScenarioError.invalid(L10n.tr("Aucune structure de scénario reconnue. Importez un fichier Markdown exporté par Scénarisation.")) }
+        // Les exports nomment les acquis visés par leur libellé « Verbe · intitulé » : retrouver les acquis
+        // du document qui les portent. Un libellé modifié à la main ne rétablit pas son lien.
+        let labelled = result.outcomes.map { (id: $0.id, label: ImportValues.token($0.label)) }
+        result.moments = result.moments.map { moment in
+            var moment = moment
+            moment.activities = moment.activities.map { activity in
+                var activity = activity
+                guard let value = activity.fields.removeValue(forKey: pendingOutcomes)?.string, !value.isEmpty else { return activity }
+                let wanted = ImportValues.token(value)
+                let parts = wanted.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+                var matched = labelled.filter { parts.contains($0.label) }
+                // Un point-virgule dans l’intitulé d’un acquis fausse le découpage : chercher alors le libellé entier.
+                if matched.count < parts.count { matched = labelled.filter { wanted.contains($0.label) } }
+                activity.outcomeIDs = matched.map(\.id)
+                return activity
+            }
+            return moment
+        }
         return result
     }
 }

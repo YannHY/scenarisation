@@ -1389,6 +1389,838 @@
     "100 %" : {
 
     },
+    "%lld acquis d’apprentissage ne sont visés par aucune activité." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld learning outcomes are targeted by no activity."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld acquis d’apprentissage ne sont visés par aucune activité."
+          }
+        }
+      }
+    },
+    "%lld acquis sont travaillés, mais aucune activité reliée ne les évalue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld outcomes are developed, but no linked activity assesses them."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld acquis sont travaillés, mais aucune activité reliée ne les évalue."
+          }
+        }
+      }
+    },
+    "%lld acquis sont évalués de façon sommative ou certificative sans activité pour les travailler." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld outcomes have a summative or certifying assessment but no activity to develop them."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld acquis sont évalués de façon sommative ou certificative sans activité pour les travailler."
+          }
+        }
+      }
+    },
+    "%lld activités ne visent aucun acquis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld activities target no outcome."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld activités ne visent aucun acquis."
+          }
+        }
+      }
+    },
+    "%lld activités évaluées ne sont reliées à aucun acquis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld assessed activities are linked to no outcome."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld activités évaluées ne sont reliées à aucun acquis."
+          }
+        }
+      }
+    },
+    "%lld conseils ignorés." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pieces of advice ignored."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld conseils ignorés."
+          }
+        }
+      }
+    },
+    "%lld moments ne contiennent aucune activité." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld moments contain no activity."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld moments ne contiennent aucune activité."
+          }
+        }
+      }
+    },
+    "%lld évaluations sommatives ou certificatives ne précisent pas la place de l’IA (AIAS)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld summative or certifying assessments do not state the role of AI (AIAS)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld évaluations sommatives ou certificatives ne précisent pas la place de l’IA (AIAS)."
+          }
+        }
+      }
+    },
+    "Acquis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outcomes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquis"
+          }
+        }
+      }
+    },
+    "Acquis sans intitulé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled outcome"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquis sans intitulé"
+          }
+        }
+      }
+    },
+    "Acquis visés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Targeted outcomes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquis visés"
+          }
+        }
+      }
+    },
+    "acquis visés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "targeted outcomes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "acquis visés"
+          }
+        }
+      }
+    },
+    "Acquis visés : %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Targeted outcomes: %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acquis visés : %lld"
+          }
+        }
+      }
+    },
+    "Alignement pédagogique" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Constructive alignment"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alignement pédagogique"
+          }
+        }
+      }
+    },
+    "Aucun acquis d’apprentissage n’est défini : ajoutez-en dans les paramètres pour vérifier l’alignement." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No learning outcome is defined: add some in the settings to check the alignment."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun acquis d’apprentissage n’est défini : ajoutez-en dans les paramètres pour vérifier l’alignement."
+          }
+        }
+      }
+    },
+    "Aucun acquis n’est défini dans les paramètres." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No outcome is defined in the settings."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun acquis n’est défini dans les paramètres."
+          }
+        }
+      }
+    },
+    "Aucun point à signaler." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to report."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun point à signaler."
+          }
+        }
+      }
+    },
+    "Aucune activité de type « Produire » : les élèves ne réalisent aucune production." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No “Produce” activity: learners never make anything of their own."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune activité de type « Produire » : les élèves ne réalisent aucune production."
+          }
+        }
+      }
+    },
+    "Aucune activité ne vise encore d’acquis : reliez-les avec le bouton « Acquis visés » de chaque activité pour vérifier l’alignement." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activity targets an outcome yet: link them with the “Targeted outcomes” button of each activity to check the alignment."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune activité ne vise encore d’acquis : reliez-les avec le bouton « Acquis visés » de chaque activité pour vérifier l’alignement."
+          }
+        }
+      }
+    },
+    "Aucune activité n’est évaluée, de façon formative, sommative ou certificative." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No activity is assessed, whether formatively, summatively or for certification."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune activité n’est évaluée, de façon formative, sommative ou certificative."
+          }
+        }
+      }
+    },
+    "Conseil" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advice"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conseil"
+          }
+        }
+      }
+    },
+    "Définissez des acquis d’apprentissage dans les paramètres, puis reliez-les aux activités avec le bouton « Acquis visés » de chaque carte." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Define learning outcomes in the settings, then link them to activities with the “Targeted outcomes” button on each card."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définissez des acquis d’apprentissage dans les paramètres, puis reliez-les aux activités avec le bouton « Acquis visés » de chaque carte."
+          }
+        }
+      }
+    },
+    "Ignorer" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer"
+          }
+        }
+      }
+    },
+    "Ignorer : %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignore: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignorer : %@"
+          }
+        }
+      }
+    },
+    "Le type « %@ » occupe %lld %% du temps conçu (seuil : %lld %%)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” takes up %lld%% of the designed time (threshold: %lld%%)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le type « %@ » occupe %lld %% du temps conçu (seuil : %lld %%)."
+          }
+        }
+      }
+    },
+    "les acquis visés" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the targeted outcomes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "les acquis visés"
+          }
+        }
+      }
+    },
+    "Non travaillé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not developed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non travaillé"
+          }
+        }
+      }
+    },
+    "Non évalué" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not assessed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non évalué"
+          }
+        }
+      }
+    },
+    "Part maximale d’un type d’apprentissage" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maximum share of one learning type"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part maximale d’un type d’apprentissage"
+          }
+        }
+      }
+    },
+    "Retirer cet acquis" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove this outcome"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer cet acquis"
+          }
+        }
+      }
+    },
+    "Réafficher" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show again"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réafficher"
+          }
+        }
+      }
+    },
+    "Réception d’affilée, au maximum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reception in a row, at most"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réception d’affilée, au maximum"
+          }
+        }
+      }
+    },
+    "Réception prolongée : plus de %lld minutes d’affilée de « Lire \/ Regarder \/ Écouter » dans %lld moments." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prolonged reception: more than %lld minutes of “Read \/ Watch \/ Listen” in a row in %lld moments."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réception prolongée : plus de %lld minutes d’affilée de « Lire \/ Regarder \/ Écouter » dans %lld moments."
+          }
+        }
+      }
+    },
+    "Réception prolongée : plus de %lld minutes d’affilée de « Lire \/ Regarder \/ Écouter »." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prolonged reception: more than %lld minutes of “Read \/ Watch \/ Listen” in a row."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réception prolongée : plus de %lld minutes d’affilée de « Lire \/ Regarder \/ Écouter »."
+          }
+        }
+      }
+    },
+    "Seuils" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thresholds"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuils"
+          }
+        }
+      }
+    },
+    "Seuls %lld types d’apprentissage sont mobilisés (repère : au moins %lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only %lld learning types are used (guideline: at least %lld)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls %lld types d’apprentissage sont mobilisés (repère : au moins %lld)."
+          }
+        }
+      }
+    },
+    "Toutes les activités se déroulent en classe entière : aucun travail individuel ni en sous-groupes." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every activity is run with the whole class: no individual or small-group work."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les activités se déroulent en classe entière : aucun travail individuel ni en sous-groupes."
+          }
+        }
+      }
+    },
+    "Travaillé et évalué" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Developed and assessed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travaillé et évalué"
+          }
+        }
+      }
+    },
+    "Travaillé par" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Developed by"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travaillé par"
+          }
+        }
+      }
+    },
+    "Types d’apprentissage attendus, au minimum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learning types expected, at least"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Types d’apprentissage attendus, au minimum"
+          }
+        }
+      }
+    },
+    "Un acquis d’apprentissage n’est visé par aucune activité." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One learning outcome is targeted by no activity."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un acquis d’apprentissage n’est visé par aucune activité."
+          }
+        }
+      }
+    },
+    "Un acquis est travaillé, mais aucune activité reliée ne l’évalue." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One outcome is developed, but no linked activity assesses it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un acquis est travaillé, mais aucune activité reliée ne l’évalue."
+          }
+        }
+      }
+    },
+    "Un acquis est évalué de façon sommative ou certificative sans activité pour le travailler." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One outcome has a summative or certifying assessment but no activity to develop it."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un acquis est évalué de façon sommative ou certificative sans activité pour le travailler."
+          }
+        }
+      }
+    },
+    "Un conseil ignoré." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One piece of advice ignored."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un conseil ignoré."
+          }
+        }
+      }
+    },
+    "Un moment ne contient aucune activité." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One moment contains no activity."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un moment ne contient aucune activité."
+          }
+        }
+      }
+    },
+    "Un seul type d’apprentissage est mobilisé (repère : au moins %lld)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only one learning type is used (guideline: at least %lld)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un seul type d’apprentissage est mobilisé (repère : au moins %lld)."
+          }
+        }
+      }
+    },
+    "Une activité ne vise aucun acquis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One activity targets no outcome."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une activité ne vise aucun acquis."
+          }
+        }
+      }
+    },
+    "Une activité évaluée n’est reliée à aucun acquis." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One assessed activity is linked to no outcome."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une activité évaluée n’est reliée à aucun acquis."
+          }
+        }
+      }
+    },
+    "Une évaluation sommative ou certificative ne précise pas la place de l’IA (AIAS)." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One summative or certifying assessment does not state the role of AI (AIAS)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une évaluation sommative ou certificative ne précise pas la place de l’IA (AIAS)."
+          }
+        }
+      }
+    },
+    "Valeurs par défaut" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Default values"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valeurs par défaut"
+          }
+        }
+      }
+    },
+    "Vérification du scénario" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scenario check"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification du scénario"
+          }
+        }
+      }
+    },
+    "À corriger" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To fix"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À corriger"
+          }
+        }
+      }
+    },
     "À définir" : {
       "localizations" : {
         "en" : {
@@ -8247,6 +9079,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "et 1 autre moment"
+          }
+        }
+      }
+    },
+    "État" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État"
           }
         }
       }
@@ -19381,6 +20229,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vous pourrez revenir à la version précédente avec Édition → Annuler."
+          }
+        }
+      }
+    },
+    "Évalué par" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessed by"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évalué par"
+          }
+        }
+      }
+    },
+    "Évalué sans être travaillé" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Assessed without being developed"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Évalué sans être travaillé"
           }
         }
       }
