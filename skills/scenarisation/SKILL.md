@@ -198,6 +198,7 @@ Use only CLI-controlled values for controlled fields. Safe values:
 - `evaluation`: `none`, `diagnostic`, `formative`, `summative`, `certificative`
 - `aias`: `1`, `2`, `3`, `4`, `5`, or `not-applicable`; never use `undecided` in a generated design
 - `competencies`: codes from the declared framework, framework-qualified codes such as `crcn:1.1.N2.2`, or full ids such as `competency:crcn:1.1.N2.2`; legacy `A1`, `P6`, and `C14` aliases are Florimont-only
+- `outcomes`: comma-separated numbers of the Bloom outcomes the activity targets, such as `1,3`; `1` is the first outcome added with `outcome`
 
 Never put long natural-language text in controlled fields such as `--school-system`, `--school-level`, `--group`, `--teaching`, `--evaluation`, `--type`, or `--pacing`.
 
@@ -218,10 +219,29 @@ Allowed Bloom levels:
 - `evaluate`
 - `create`
 
+## Align Activities with Outcomes
+
+When the `add-activity` help includes `--outcomes`, link every activity to the Bloom outcomes it develops or assesses:
+
+```bash
+$SCENARISATION add-activity design.json --moment 2 --title "ACTIVITY TITLE" --type practice --duration 20 --group individual --teaching supported --pacing sync --mode onsite --evaluation formative --aias 1 --outcomes 1,3 --description "ACTIVITY DESCRIPTION" --instructions "INSTRUCTIONS FOR STUDENTS"
+```
+
+Outcome numbers follow the order of the `outcome` commands, so add all outcomes before the activities and keep that order stable. The editor reads these links to show the alignment of the design and to check it:
+
+- every outcome is targeted by at least one activity
+- every outcome is developed by an activity whose `evaluation` is `none`, `diagnostic`, or `formative`
+- every outcome is assessed by an activity whose `evaluation` is `formative`, `summative`, or `certificative`; a `diagnostic` activity does not assess an outcome
+- every assessed activity targets at least one outcome
+
+Link an activity only to the outcomes it genuinely serves. Do not link every activity to every outcome to satisfy the check. When an outcome cannot be developed and assessed within the planned time, say so in the report instead of forcing a link.
+
+When the CLI does not offer `--outcomes`, create the design without links and tell the user that the activities can be linked to the outcomes in the editor.
+
 Recommended workflow:
 
 1. Create `design.json` with `init`.
-2. Add Bloom outcomes with `outcome`.
+2. Add Bloom outcomes with `outcome`, before any activity that targets them.
 3. Add one moment and one complete activity to test the accepted CLI values.
 4. If the command succeeds, add the remaining moments and activities.
 5. If a command fails, explain why, correct the value, and retry.
