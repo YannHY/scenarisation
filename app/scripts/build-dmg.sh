@@ -9,11 +9,10 @@
 #         --apple-id <identifiant Apple> --team-id <Team ID>
 #
 # Usage : bash scripts/build-dmg.sh
-# Variables facultatives : SIGN_IDENTITY (certificat), NOTARY_PROFILE (profil, par défaut scenarisation-notary).
+# Variables facultatives : SIGN_IDENTITY, NOTARY_PROFILE et NOTARY_KEYCHAIN (prioritaires sur la configuration Git locale).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-profile="${NOTARY_PROFILE:-scenarisation-notary}"
 identity="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)}"
 export SIGN_IDENTITY="$identity"
 
@@ -31,7 +30,7 @@ hdiutil create -volname "$name" -srcfolder "$stage" -fs HFS+ -format UDZO \
     -imagekey zlib-level=9 -ov "$dmg" >/dev/null
 codesign --force --timestamp --sign "$identity" "$dmg"
 
-xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
+bash scripts/notarize.sh "$dmg"
 xcrun stapler staple "$dmg"
 spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
 echo "$dmg"

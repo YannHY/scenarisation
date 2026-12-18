@@ -9,11 +9,10 @@
 #
 # Prérequis : ceux de build-dmg.sh (certificat Developer ID Application, profil notarytool).
 # Usage : bash scripts/build-pkg.sh
-# Variables facultatives : SIGN_IDENTITY, INSTALLER_IDENTITY, NOTARY_PROFILE (par défaut scenarisation-notary).
+# Variables facultatives : SIGN_IDENTITY, INSTALLER_IDENTITY, NOTARY_PROFILE et NOTARY_KEYCHAIN.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-profile="${NOTARY_PROFILE:-scenarisation-notary}"
 installer_identity="${INSTALLER_IDENTITY:-$(security find-identity -v | sed -n 's/.*"\(Developer ID Installer: [^"]*\)".*/\1/p' | head -1)}"
 
 app="$(bash scripts/sign-app.sh | tail -1)"
@@ -26,7 +25,7 @@ trap 'rm -rf "$stage"' EXIT
 
 # Notarisation de l’app elle-même : le ticket agrafé l’accompagne dans le paquet.
 ditto -c -k --keepParent "$app" "$stage/app.zip"
-xcrun notarytool submit "$stage/app.zip" --keychain-profile "$profile" --wait
+bash scripts/notarize.sh "$stage/app.zip"
 xcrun stapler staple "$app"
 
 # pkgbuild perd le contenu d’un bundle dont le nom accentué est en forme composée (NFC, celle de
@@ -56,7 +55,7 @@ if ! grep -q 'Contents/MacOS/Scenarisation$' "$stage/payload.txt"; then
 fi
 
 if [ -n "$installer_identity" ]; then
-    xcrun notarytool submit "$pkg" --keychain-profile "$profile" --wait
+    bash scripts/notarize.sh "$pkg"
     xcrun stapler staple "$pkg"
     spctl --assess --type install --verbose=2 "$pkg"
 else
