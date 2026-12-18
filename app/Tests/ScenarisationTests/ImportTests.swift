@@ -53,7 +53,8 @@ struct ImportTests {
         #expect(try Scenario.decode(result.encoded(), strict: true).activityCount == 3)
     }
 
-    @Test(arguments: ScenarioFormat.allCases)
+    /// Les cours Moodle et Common Cartridge ne se réimportent pas.
+    @Test(arguments: ScenarioFormat.allCases.filter { !$0.isCourse })
     func nativeExportsCanBeImported(_ format: ScenarioFormat) throws {
         var source = Scenario.template()
         source.meta["description"] = .string("Description\navec accents & <chevrons>.")

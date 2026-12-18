@@ -11,29 +11,31 @@ typealias PlatformTextView = UITextView
 
 /// Les actions et raccourcis de la barre Markdown du site.
 enum MarkdownAction: String, CaseIterable, Identifiable {
-    case bold, italic, heading, list, orderedList, quote, link, math
+    case bold, italic, heading, list, orderedList, taskList, quote, link, math
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .bold: L10n.tr("Gras"); case .italic: L10n.tr("Italique"); case .heading: L10n.tr("Titre"); case .list: L10n.tr("Liste à puces")
-        case .orderedList: L10n.tr("Liste numérotée"); case .quote: L10n.tr("Citation"); case .link: L10n.tr("Lien"); case .math: L10n.tr("Formule mathématique")
+        case .orderedList: L10n.tr("Liste numérotée"); case .taskList: L10n.tr("Liste à cocher"); case .quote: L10n.tr("Citation"); case .link: L10n.tr("Lien"); case .math: L10n.tr("Formule mathématique")
         }
     }
     var symbol: String {
         switch self {
         case .bold: "bold"; case .italic: "italic"; case .heading: "textformat.size"; case .list: "list.bullet"
-        case .orderedList: "list.number"; case .quote: "text.quote"; case .link: "link"; case .math: "sum"
+        case .orderedList: "list.number"; case .taskList: "checklist"; case .quote: "text.quote"; case .link: "link"; case .math: "sum"
         }
     }
-    /// Touche et présence de Maj, comme sur le site (⌘B, ⌘I, ⌘K, ⇧⌘H, ⇧⌘L, ⇧⌘7, ⇧⌘Q, ⇧⌘M).
-    var key: (character: String, shift: Bool) {
+    /// Touche et présence de Maj, comme sur le site (⌘B, ⌘I, ⌘K, ⇧⌘H, ⇧⌘L, ⇧⌘7, ⇧⌘Q, ⇧⌘M) ; la liste à cocher n’a pas de raccourci.
+    var key: (character: String, shift: Bool)? {
         switch self {
         case .bold: ("b", false); case .italic: ("i", false); case .link: ("k", false); case .heading: ("h", true)
         case .list: ("l", true); case .orderedList: ("7", true); case .quote: ("q", true); case .math: ("m", true)
+        case .taskList: nil
         }
     }
-    var shortcutLabel: String { (key.shift ? "⇧⌘" : "⌘") + key.character.uppercased() }
+    var shortcutLabel: String? { key.map { ($0.shift ? "⇧⌘" : "⌘") + $0.character.uppercased() } }
+    var help: String { shortcutLabel.map { "\(title) (\($0))" } ?? title }
 
 #if os(macOS)
     static func matching(_ event: NSEvent) -> MarkdownAction? {
@@ -42,10 +44,10 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
         let shift = flags.contains(.shift)
         let character = (event.charactersIgnoringModifiers ?? "").lowercased()
         return allCases.first { action in
-            guard action.key.shift == shift else { return false }
+            guard let key = action.key, key.shift == shift else { return false }
             // Le 7 se repère à sa touche physique : sur un clavier AZERTY, Maj est nécessaire pour l’obtenir.
             if action == .orderedList { return event.keyCode == 26 || character == "7" }
-            return character == action.key.character
+            return character == key.character
         }
     }
 #endif
@@ -80,6 +82,7 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
         case .heading: prefixLines { _ in "## " }
         case .list: prefixLines { _ in "- " }
         case .orderedList: prefixLines { "\($0 + 1). " }
+        case .taskList: prefixLines { _ in "- [ ] " }
         case .quote: prefixLines { _ in "> " }
         case .link: insertLink()
         case .math: mathRequest = selectedRange()
@@ -166,12 +169,27 @@ enum MarkdownAction: String, CaseIterable, Identifiable {
 
     private static let listLinePattern = try! NSRegularExpression(pattern: #"^(\s*)([-*+]|\d+[.)])\s+(.*)$"#)
 
-    /// Entrée dans une liste : nouvelle puce ou numéro suivant ; sur un élément vide, termine la liste.
+    /// Entrée dans une liste : nouvelle puce, case à cocher ou numéro suivant ; sur un élément vide, termine la liste.
     func continueList() -> Bool {
         guard let selection = selectedRange(), selection.length == 0 else { return false }
         let caret = selection.location
         let lineRange = string.lineRange(for: NSRange(location: caret, length: 0))
         let beforeCaret = string.substring(with: NSRange(location: lineRange.location, length: caret - lineRange.location))
+        if let task = RichText.taskPattern.firstMatch(in: beforeCaret, range: NSRange(location: 0, length: (beforeCaret as NSString).length)) {
+            let ns = beforeCaret as NSString
+            let indent = ns.substring(with: task.range(at: 1))
+            var line = string.substring(with: lineRange)
+            if line.hasSuffix("\n") { line.removeLast() }
+            let content = ns.substring(with: task.range(at: 4)) + (line as NSString).substring(from: beforeCaret.utf16.count)
+            if content.trimmingCharacters(in: .whitespaces).isEmpty {
+                let range = NSRange(location: lineRange.location, length: (line as NSString).length)
+                replace(range, with: indent, select: NSRange(location: lineRange.location + indent.utf16.count, length: 0))
+                return true
+            }
+            let insertion = "\n\(indent)\(ns.substring(with: task.range(at: 2))) [ ] "
+            replace(NSRange(location: caret, length: 0), with: insertion, select: NSRange(location: caret + insertion.utf16.count, length: 0))
+            return true
+        }
         guard let match = Self.listLinePattern.firstMatch(in: beforeCaret, range: NSRange(location: 0, length: (beforeCaret as NSString).length)) else { return false }
         let ns = beforeCaret as NSString
         let indent = ns.substring(with: match.range(at: 1))
@@ -334,7 +352,7 @@ private struct ToolbarKey: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("\(action.title) (\(action.shortcutLabel))")
+        .help(action.help)
         .accessibilityLabel(action.title)
         .onHover { hovering = $0 }
     }
@@ -469,6 +487,7 @@ struct MarkdownEditorSheet: View {
     @StateObject private var controller = MarkdownEditorController()
     @AppStorage("markdownEditorLayout") private var layout: EditorLayout = .split
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.scenarioReadOnly) private var readOnly
     @State private var draftText: String
     @State private var previewText: String
     @State private var lastCommitted: String
@@ -508,7 +527,8 @@ struct MarkdownEditorSheet: View {
                 }
                 if layout != .write {
                     ScrollView {
-                        MarkdownPreview(text: previewText, fontSize: 14.5, placeholder: L10n.tr("L’aperçu apparaîtra ici."))
+                        MarkdownPreview(text: previewText, fontSize: 14.5, placeholder: L10n.tr("L’aperçu apparaîtra ici."),
+                                        onToggleTask: readOnly ? nil : { toggleTask($0) })
                             .equatable()
                             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -520,7 +540,7 @@ struct MarkdownEditorSheet: View {
             }
             HStack(spacing: 10) {
                 Image(systemName: "info.circle").foregroundStyle(.secondary)
-                Text(verbatim: L10n.tr("Markdown : **gras**, *italique*, ## titre, - liste, > citation, [lien](https://…). LaTeX : $…$ ou $$…$$."))
+                Text(verbatim: L10n.tr("Markdown : **gras**, *italique*, ## titre, - liste, - [ ] case à cocher, > citation, [lien](https://…). HTML : <sup>, <sub>, <u>, <mark>… LaTeX : $…$ ou $$…$$."))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 Button("Aide") { HelpCenter.shared.show(.formatting, openWindow) }.linkButton().font(.caption)
                 Spacer()
@@ -549,6 +569,13 @@ struct MarkdownEditorSheet: View {
             }
         }
         .onDisappear { flush() }
+    }
+
+    /// Case cochée dans l’aperçu : le texte change comme si on l’avait modifié dans l’éditeur.
+    private func toggleTask(_ line: Int) {
+        guard let toggled = RichText.toggleTask(draftText, line: line) else { return }
+        draftText = toggled
+        previewText = toggled
     }
 
     private func schedulePreview(for value: String) {

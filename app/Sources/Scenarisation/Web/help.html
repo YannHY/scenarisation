@@ -24,11 +24,15 @@
 <tr><td>Titre</td><td><code>## Titre</code></td><td>Aa</td><td><kbd>⇧⌘H</kbd></td></tr>
 <tr><td>Liste à puces</td><td><code>- élément</code></td><td>•</td><td><kbd>⇧⌘L</kbd></td></tr>
 <tr><td>Liste numérotée</td><td><code>1. élément</code></td><td>1.</td><td><kbd>⇧⌘7</kbd></td></tr>
+<tr><td>Liste à cocher</td><td><code>- [ ] élément</code> ou <code>- [x] élément</code></td><td>☑</td><td>—</td></tr>
 <tr><td>Citation</td><td><code>&gt; citation</code></td><td>❝</td><td><kbd>⇧⌘Q</kbd></td></tr>
 <tr><td>Lien ou ressource</td><td><code>[titre](https://…)</code></td><td>Lien</td><td><kbd>⌘K</kbd></td></tr>
 <tr><td>Formule</td><td><code>$…$</code> ou <code>$$…$$</code></td><td>∑</td><td><kbd>⇧⌘M</kbd></td></tr>
 </table>
 <p>Sans sélection, un bouton insère un exemple déjà sélectionné, qu’il suffit de remplacer. Pour créer un lien, sélectionnez son libellé, utilisez <kbd>⌘K</kbd>, puis remplacez <code>https://</code> par l’adresse voulue. Dans une liste, <kbd>Entrée</kbd> crée la puce ou le numéro suivant ; sur un élément vide, elle termine la liste ; <kbd>⇧Entrée</kbd> insère un simple saut de ligne. Toutes ces modifications s’annulent avec <kbd>⌘Z</kbd>.</p>
+<p>Dans une liste à cocher, cliquez sur une case de l’aperçu, dans la carte ou dans l’éditeur agrandi, pour la cocher ou la décocher. Les cases restent en lecture seule dans un scénario que vous ne pouvez pas modifier.</p>
+<h3>Balises HTML</h3>
+<p>Quelques balises HTML s’écrivent directement dans le texte, sans attributs, et se ferment sur la même ligne (sauf <code>&lt;br&gt;</code>)&nbsp;: <code>&lt;sup&gt;</code> pour l’exposant (6<sup>e</sup>), <code>&lt;sub&gt;</code> pour l’indice (H<sub>2</sub>O), <code>&lt;strong&gt;</code> ou <code>&lt;b&gt;</code>, <code>&lt;em&gt;</code> ou <code>&lt;i&gt;</code>, <code>&lt;u&gt;</code> pour souligner, <code>&lt;s&gt;</code> ou <code>&lt;del&gt;</code> pour barrer, <code>&lt;mark&gt;</code> pour surligner, <code>&lt;small&gt;</code>, <code>&lt;code&gt;</code> et <code>&lt;br&gt;</code> pour un saut de ligne.</p>
 </section>
 
 <section id="latex">
@@ -59,8 +63,11 @@
 <tr><td>HTML</td><td>Partager une page autonome lisible dans un navigateur, avec les formules composées.</td></tr>
 <tr><td>Word</td><td>Relire, annoter, imprimer ou diffuser un document bureautique.</td></tr>
 <tr><td>Excel, CSV</td><td>Analyser, filtrer ou retravailler les activités dans un tableur.</td></tr>
+<tr><td>Moodle (<code>.mbz</code>)</td><td>Créer un cours Moodle avec une section par moment et une page de consignes par activité. Dans Moodle, choisissez <strong>Réutilisation de cours → Restaurer</strong> et déposez le fichier.</td></tr>
+<tr><td>Common Cartridge (<code>.imscc</code>)</td><td>Transférer le scénario vers Moodle ou une autre plateforme d’apprentissage. Restaurez le fichier sans le décompresser.</td></tr>
 </table>
 <p>L’export propose une version <strong>enseignant</strong> ou <strong>élève</strong> ; la version élève retire les métadonnées, objectifs, notes et descriptions réservés à l’enseignant.</p>
+<p>Pour Moodle, l’export enseignant ajoute des fiches enseignant, avec notamment vos notes&nbsp;: elles sont masquées aux élèves dans le fichier <code>.mbz</code>&nbsp;; avec le fichier <code>.imscc</code>, vérifiez leur visibilité après la restauration. Les activités deviennent des pages de contenu, pas des devoirs ni des tests notés.</p>
 <h3>Partir d’un modèle</h3>
 <p><strong>Scénario → Importer un modèle</strong> (<kbd>⇧⌘M</kbd>) ouvre la bibliothèque des modèles du site, avec recherche et filtres. Il reste à remplacer les jalons entre crochets, comme <code>[MATIÈRE]</code> ou <code>[NOTION 1]</code>, par le contenu de votre discipline.</p>
 </section>

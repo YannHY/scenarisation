@@ -214,20 +214,21 @@ state.meta.uiLanguage = preferredInterfaceLanguage(state.meta.uiLanguage);
 let dragState = null;
 let activeModalBackdrop = null;
 let previousFocusedElement = null;
-let exportPreviewObjectUrl = "";
 let exportScope = "full";
 let exportSessionIds = null;
 
 const {
   normalizeExportScope, exportSessionKey, getExportSessionEntries,
-  buildStudentInstructionsData, buildMarkdownExport, buildHtmlExportDocument,
-  buildWordExportDocument, SPREADSHEET_COLUMNS, buildExcelExportDocument, createZipArchive
+  buildStudentInstructionsData, buildMarkdownExport, buildHtmlExportDocument, buildMoodleBackupExportDocument,
+  buildCommonCartridgeExportDocument, buildWordExportDocument, SPREADSHEET_COLUMNS, buildExcelExportDocument,
+  createZipArchive
 } = window.LearningDesignerModules.createExports({
   escapeHtml, getState: () => state, totalSessionMinutes, splitMinutesToPedagogicalTime,
   getDayHours, labelForDeliveryMode, labelForSchoolSystem, labelForSchoolLevel,
   labelForType, labelForGroupMode, labelForTeachingMode, labelForSyncMode,
   labelForLocationMode, labelForEvaluationMode, aiasSummary, SELECTABLE_TOOLS_DATA,
-  formatCompetencyLabel, defaultSessionTitle, slidersToString, formatCompetencyShortCode
+  formatCompetencyLabel, defaultSessionTitle, slidersToString, formatCompetencyShortCode,
+  currentLang, t, renderMarkdown: value => renderInlineMarkdown(value)
 });
 
 const {
@@ -249,7 +250,7 @@ const {
 });
 
 const {
-  ensureMarkdownToolbars, ensureMarkdownPreviews, AUTO_RESIZE_SELECTOR,
+  ensureMarkdownToolbars, ensureMarkdownPreviews, renderInlineMarkdown, AUTO_RESIZE_SELECTOR,
   autoResizeTextarea, initAutoResizeTextareas, localizeExpandableFieldControls,
   setupExpandableFields, restoreAllFullscreenExpandableFields
 } = window.LearningDesignerModules.createFields({
@@ -2552,7 +2553,7 @@ async function downloadBlob(content, type, filename) {
     }
   }
 
-  if (isSafariLike && typeof FileReader !== "undefined") {
+  if (isSafariLike && !/\.(imscc|mbz)$/.test(filename) && typeof FileReader !== "undefined") {
     const popup = window.open("", "_blank", "noopener");
     const reader = new FileReader();
     reader.onloadend = () => {
@@ -2580,31 +2581,32 @@ async function downloadBlob(content, type, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function clearExportPreviewUrl() {
-  if (!exportPreviewObjectUrl) return;
-  URL.revokeObjectURL(exportPreviewObjectUrl);
-  exportPreviewObjectUrl = "";
-}
-
 function isCopyableExportFormat(format = "json") {
   const chosen = String(format).toLowerCase();
   return chosen === "json" || chosen === "md" || chosen === "markdown" || chosen === "html";
 }
 
 function updateExportPreview(format = exportFormatSelect?.value || "json", scope = exportScope) {
-  const normalizedScope = normalizeExportScope(scope);
-  const { content, type } = getExportPayload(format, normalizedScope, exportSessionIds);
-  const filename = getExportFilename(format, normalizedScope);
-  const text = typeof content === "string" ? content : "";
   const isCopyable = isCopyableExportFormat(format);
   const exportPreviewCopy = document.getElementById("export-result-modal-copy");
-  clearExportPreviewUrl();
-  exportPreviewObjectUrl = URL.createObjectURL(new Blob([content], { type }));
+  const courseFormat = format === "moodle" || format === "imscc";
+  const emptyCourse = courseFormat && !getExportSessionEntries(exportSessionIds).length;
+  exportModalConfirmBtn.disabled = emptyCourse;
   if (exportPreviewCopy) {
-    exportPreviewCopy.textContent = isCopyable ? t("exportPreviewCopy") : t("exportDownloadOnly");
+    let hint = isCopyable ? t("exportPreviewCopy") : t("exportDownloadOnly");
+    if (emptyCourse) {
+      hint = t(state.sessions.length ? "exportMoodleEmpty" : "exportMomentsEmpty");
+    } else if (format === "moodle") {
+      hint = t("exportMoodleHint");
+      if (scope === "full") hint += ` ${t("exportMoodleTeacher")}`;
+    } else if (format === "imscc") {
+      hint = t("exportImsccHint");
+      if (scope === "full") hint += ` ${t("exportImsccTeacher")}`;
+    }
+    exportPreviewCopy.textContent = hint;
   }
   if (exportResultText) {
-    exportResultText.value = isCopyable ? text : "";
+    exportResultText.value = isCopyable ? getExportPayload(format, scope).content : "";
   }
   if (exportPreviewDetails) {
     exportPreviewDetails.classList.toggle("hidden", !isCopyable);
@@ -2612,7 +2614,6 @@ function updateExportPreview(format = exportFormatSelect?.value || "json", scope
   if (exportResultCopyBtn) {
     exportResultCopyBtn.classList.toggle("hidden", !isCopyable);
   }
-  return { content, type, filename };
 }
 
 function getFocusableElements(container) {
@@ -2644,7 +2645,6 @@ function closeModal(backdrop) {
 }
 
 function openExportModal() {
-  clearExportPreviewUrl();
   exportScope = "full";
   exportSessionIds = new Set(state.sessions.map(exportSessionKey));
   if (exportMomentsDetails) exportMomentsDetails.open = false;
@@ -2655,14 +2655,13 @@ function openExportModal() {
   exportModalBackdrop.querySelector("#export-modal-title").textContent = t("exportTitle");
   exportFormatSelect.value = "markdown";
   if (exportFilenameInput) {
-    exportFilenameInput.value = getDefaultExportName(exportFormatSelect.value, exportScope);
+    exportFilenameInput.value = getDefaultExportName(exportScope);
   }
   updateExportPreview(exportFormatSelect.value, exportScope);
   openModal(exportModalBackdrop, "#export-scope-full-input");
 }
 
 function closeExportModal() {
-  clearExportPreviewUrl();
   closeModal(exportModalBackdrop);
 }
 
@@ -4512,6 +4511,20 @@ function getExportPayload(format = "json", scope = exportScope, sessionIds = exp
   const chosen = String(format).toLowerCase();
   const normalizedScope = normalizeExportScope(scope);
   const filenamePrefix = normalizedScope === "students" ? "consignes-eleves" : "design";
+  if (chosen === "moodle" || chosen === "mbz") {
+    return {
+      content: buildMoodleBackupExportDocument(normalizedScope, sessionIds),
+      type: "application/vnd.moodle.backup",
+      filename: `${filenamePrefix}-scenarisation-fr.mbz`
+    };
+  }
+  if (chosen === "imscc") {
+    return {
+      content: buildCommonCartridgeExportDocument(normalizedScope, sessionIds),
+      type: "application/zip",
+      filename: `${filenamePrefix}-scenarisation-fr.imscc`
+    };
+  }
   if (chosen === "excel" || chosen === "xls" || chosen === "xlsx") {
     return {
       content: buildExcelExportDocument(normalizedScope, sessionIds),
@@ -4562,13 +4575,12 @@ function getFilenameExtension(filename = "") {
   return match ? match[1] : "";
 }
 
-function getDefaultExportName(format = "json", scope = exportScope) {
-  const normalizedScope = normalizeExportScope(scope);
-  const payload = getExportPayload(format, normalizedScope);
-  const extension = getFilenameExtension(payload.filename);
+function getDefaultExportName(scope) {
+  const students = normalizeExportScope(scope) === "students";
   const title = String(state?.meta?.name || "").trim();
-  if (title) return normalizedScope === "students" ? `${title} - consignes élèves` : title;
-  return String(payload.filename || "").slice(0, -extension.length) || "export";
+  if (!title) return `${students ? "consignes-eleves" : "design"}-scenarisation-fr`;
+  if (!students) return title;
+  return `${title} - ${currentLang() === "en" ? "student instructions" : "consignes élèves"}`;
 }
 
 function sanitizeExportFilename(rawName, defaultFilename) {
@@ -4579,23 +4591,20 @@ function sanitizeExportFilename(rawName, defaultFilename) {
     .replace(/\s+/g, " ")
     .replace(/^\.+|\.+$/g, "")
     .trim();
-  const baseName = (cleaned || fallbackBase).replace(/\.(json|md|markdown|html|doc|docx|xls|xlsx)$/i, "") || fallbackBase;
+  const baseName = (cleaned || fallbackBase).replace(/\.(json|md|markdown|html|doc|docx|xls|xlsx|imscc|mbz|zip)$/i, "") || fallbackBase;
   if (baseName.toLowerCase().endsWith(extension.toLowerCase())) {
     return baseName;
   }
   return `${baseName}${extension}`;
 }
 
-function getExportFilename(format = "json", scope = exportScope) {
-  const defaultFilename = getExportPayload(format, scope).filename;
-  return sanitizeExportFilename(exportFilenameInput?.value, defaultFilename);
-}
-
 window.learningDesignerGetExportPayload = getExportPayload;
 
 async function exportDesign(format = "json", scope = exportScope) {
-  const { content, type, filename } = updateExportPreview(format, scope);
+  if (exportModalConfirmBtn.disabled) return;
   try {
+    const { content, type, filename: defaultFilename } = getExportPayload(format, scope);
+    const filename = sanitizeExportFilename(exportFilenameInput?.value, defaultFilename);
     await downloadBlob(content, type, filename);
   } catch (error) {
     console.error("Export failed", error);
@@ -4620,7 +4629,7 @@ exportDesignBtn.addEventListener("click", () => {
     if (!input.checked) return;
     exportScope = normalizeExportScope(input.value);
     if (exportFilenameInput) {
-      exportFilenameInput.value = getDefaultExportName(exportFormatSelect?.value || "markdown", exportScope);
+      exportFilenameInput.value = getDefaultExportName(exportScope);
     }
     updateExportPreview(exportFormatSelect?.value || "markdown", exportScope);
   });
@@ -4660,14 +4669,7 @@ exportModalConfirmBtn.addEventListener("click", async () => {
 });
 
 exportFormatSelect?.addEventListener("change", () => {
-  if (exportFilenameInput) {
-    exportFilenameInput.value = getDefaultExportName(exportFormatSelect.value, exportScope);
-  }
   updateExportPreview(exportFormatSelect.value, exportScope);
-});
-
-exportFilenameInput?.addEventListener("input", () => {
-  updateExportPreview(exportFormatSelect?.value || "json", exportScope);
 });
 
 exportModalBackdrop.addEventListener("click", (event) => {

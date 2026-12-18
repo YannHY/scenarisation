@@ -106,7 +106,11 @@ Chaque modèle contient déjà des moments, des activités, des durées, des mod
 
 Scénarisation accepte les scénarios issus de son ancien format LDJ ainsi que des fichiers JSON, CSV, Excel et Markdown.
 
-Un scénario peut être exporté en Markdown, HTML, JSON, Excel ou Word. L'export peut produire une version enseignant ou élève et se limiter aux moments sélectionnés. La publication en ligne crée une page de consultation partageable ; les auteurs qui le souhaitent peuvent également rendre leur scénario visible dans le catalogue public.
+Un scénario peut être exporté en Markdown, HTML, JSON, Excel, Word, sauvegarde Moodle (`.mbz`) ou Common Cartridge 1.1 (`.imscc`). L'export peut produire une version enseignant ou élève et se limiter aux moments sélectionnés. La publication en ligne crée une page de consultation partageable ; les auteurs qui le souhaitent peuvent également rendre leur scénario visible dans le catalogue public.
+
+Dans Moodle, utilisez **Réutilisation de cours → Restaurer** avec le fichier `.mbz` ou `.imscc`, sans le décompresser. Chaque moment correspond à une section et chaque activité à une page de consignes. L’export enseignant ajoute des fiches enseignant : masquées aux élèves dans le `.mbz`, elles sont seulement marquées comme destinées à l’enseignant (`Instructor`) dans le `.imscc`, dont il faut vérifier la visibilité avant de partager le cours. L’export élève exclut ces fiches et les notes.
+
+La sauvegarde `.mbz` ne contient aucune donnée d’utilisateur. Elle se présente comme une sauvegarde de Moodle 4.1 afin d’être restaurée sans avertissement à partir de cette version. Le format Common Cartridge, normalisé, est aussi accepté par d’autres plateformes d’apprentissage.
 
 ## Synchronisation de l’application Mac
 
@@ -159,7 +163,7 @@ Conservez les secrets dans un fichier local non versionné, par exemple `learnin
 
 - `config.js` : options pédagogiques, traductions FR/EN et normalisation des libellés ;
 - `competencies.js` : référentiels, recherche et présentation des compétences ;
-- `exports.js` : exports Markdown, HTML, Word et Excel ;
+- `exports.js` : exports Markdown, HTML, Word, Excel et Moodle ;
 - `imports.js` : lecture des fichiers CSV, Markdown et anciens LDJ ;
 - `analysis.js` : répartitions du temps, graphiques et alertes ;
 - `fields.js` : champs extensibles, aperçu Markdown et raccourcis clavier.

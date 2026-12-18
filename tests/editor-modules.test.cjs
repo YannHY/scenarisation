@@ -89,6 +89,152 @@ for (const format of ['Markdown', 'Html', 'Word', 'Excel']) {
   });
 }
 
+function markdownRenderer() {
+  const escapeHtml = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  return loadModules().window.LearningDesignerModules.createFields({ escapeHtml }).renderInlineMarkdown;
+}
+
+test('checklists preserve source lines, regular bullets, links and math blocks', () => {
+  const render = markdownRenderer();
+  const text = '## Travail\n\n-[ ]Lire **ceci**\n- [x] 6<sup>e</sup>\n  *[X] Fini\n- [x](https://example.org)\n- Suite\n\n$$\n- [ ] formule\n$$';
+  const preview = render(text, { interactive: true });
+  assert.equal(preview.match(/type="checkbox"/g).length, 3);
+  assert.match(preview, /data-task-line="2"> Lire <strong>ceci<\/strong>/);
+  assert.match(preview, /data-task-line="3" checked> 6<sup>e<\/sup>/);
+  assert.match(preview, /data-task-line="4" checked> Fini/);
+  assert.match(preview, /<li><a href="https:\/\/example.org".*>x<\/a><\/li><li>Suite<\/li><\/ul>/);
+  assert.match(preview, /\$\$\n- \[ \] formule\n\$\$/);
+  const exported = render(text);
+  assert.doesNotMatch(exported, /<input/);
+  assert.match(exported, /&#9744; Lire/);
+  assert.equal(exported.match(/&#9745;/g).length, 2);
+});
+
+test('inline formatting only restores attribute-free allowed HTML tags', () => {
+  const render = markdownRenderer();
+  const formatted = 'H<sub>2</sub>O et <mark><u>6<sup>e</sup></u></mark>';
+  assert.equal(render(formatted + '<br>**suite**'), `<p>${formatted}<br /><strong>suite</strong></p>`);
+  const unsafe = render('<sup onclick="alert(1)">e</sup> <img src=x> <script>alert(1)</script> <br onload=x> &lt;sup&gt;');
+  assert.doesNotMatch(unsafe, /<(?:sup|img|script|br)\b/i);
+  assert.match(unsafe, /&lt;sup onclick=/);
+  assert.match(unsafe, /e&lt;\/sup&gt;/);
+  assert.match(unsafe, /&amp;lt;sup&amp;gt;/);
+  assert.equal(render('6<sup>e\nSuite'), '<p>6&lt;sup&gt;e<br />Suite</p>');
+});
+
+test('Common Cartridge packages only selected moments and never falls back to private content for students', () => {
+  const modules = loadModules().window.LearningDesignerModules;
+  const state = documentWith('Sciences & société <2026>', 'excluded', 'Excluded instructions');
+  state.meta.teacherMaterials = 'Private materials';
+  state.sessions.push({
+    id: '../unsafe', title: 'Énergie & climat', notes: 'Private notes',
+    activities: [
+      { title: 'Lecture <1>', instructions: '**Lisez** [ici](https://example.org/) <script>bad()</script>' },
+      { description: 'Private description', instructions: '' }
+    ]
+  }, { id: 'empty', title: 'Bilan', activities: [] });
+  const escapeHtml = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const exporter = modules.createExports({
+    getState: () => state, escapeHtml, currentLang: () => 'en', t: key => modules.config.I18N.en[key],
+    renderMarkdown: modules.createFields({ escapeHtml }).renderInlineMarkdown
+  });
+  const content = exporter.buildCommonCartridgeExportDocument('students', ['empty', '../unsafe']);
+  const archive = new TextDecoder().decode(content);
+  assert.equal(archive.slice(0, 2), 'PK');
+  assert.equal(archive.slice(30, 45), 'imsmanifest.xml');
+  assert.match(archive, /xmlns="http:\/\/www.imsglobal.org\/xsd\/imsccv1p1\/imscp_v1p1"/);
+  assert.match(archive, /Sciences &amp; société &lt;2026&gt;/);
+  assert.match(archive, /2\. Énergie &amp; climat[\s\S]+2\.1 Lecture &lt;1&gt;[\s\S]+2\.2 Activity[\s\S]+3\. Bilan/);
+  assert.equal(archive.match(/type="webcontent"/g).length, 3);
+  assert.match(archive, /<strong>Lisez<\/strong> <a href="https:\/\/example.org\/"/);
+  assert.match(archive, /&lt;script&gt;/);
+  assert.doesNotMatch(archive, /Excluded instructions|Private|Instructor|\.\.\/unsafe|<script>/);
+  assert.throws(() => exporter.buildCommonCartridgeExportDocument('students', []), /Select at least one moment/);
+});
+
+// Les archives produites par l’éditeur ne sont pas compressées : les en-têtes locaux suffisent à les lire.
+function readStoredZip(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder();
+  const files = new Map();
+  let offset = 0;
+  while (view.getUint32(offset, true) === 0x04034b50) {
+    const size = view.getUint32(offset + 18, true);
+    const nameLength = view.getUint16(offset + 26, true);
+    const start = offset + 30 + nameLength;
+    files.set(decoder.decode(bytes.subarray(offset + 30, start)), decoder.decode(bytes.subarray(start, start + size)));
+    offset = start + size;
+  }
+  return files;
+}
+
+const MOODLE_ACTIVITY_FILES = ['module.xml', 'page.xml', 'inforef.xml', 'roles.xml', 'grades.xml',
+  'grade_history.xml', 'filters.xml', 'calendar.xml', 'competencies.xml'];
+
+test('Moodle backup restores selected moments as sections and pages without private content', () => {
+  const modules = loadModules().window.LearningDesignerModules;
+  const state = documentWith('Sciences & société <2026>', 'excluded', 'Excluded instructions');
+  state.meta.teacherMaterials = 'Private materials';
+  state.sessions.push({
+    id: '../unsafe', title: 'Énergie & climat', notes: 'Private notes',
+    activities: [
+      { title: 'Lecture <1>', instructions: '**Lisez** [ici](https://example.org/) <script>bad()</script>' },
+      { description: 'Private description', instructions: '' }
+    ]
+  }, { id: 'empty', title: 'Bilan', activities: [] });
+  const escapeHtml = text => String(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const exporter = modules.createExports({
+    getState: () => state, escapeHtml, currentLang: () => 'en', t: key => modules.config.I18N.en[key],
+    renderMarkdown: modules.createFields({ escapeHtml }).renderInlineMarkdown
+  });
+  const files = readStoredZip(exporter.buildMoodleBackupExportDocument('students', ['empty', '../unsafe'], Date.UTC(2026, 11, 14, 20)));
+  const names = [...files.keys()];
+  const backup = files.get('moodle_backup.xml');
+
+  // Moodle reconnaît une sauvegarde à ces trois marqueurs, cherchés dans les 200 premiers caractères.
+  assert.equal(names[0], 'moodle_backup.xml');
+  for (const marker of ['<?xml version="1.0" encoding="UTF-8"?>', '<moodle_backup>', '<information>']) {
+    assert.ok(backup.slice(0, 200).includes(marker), marker);
+  }
+  assert.match(backup, /<original_course_fullname>Sciences &amp; société &lt;2026&gt;<\/original_course_fullname>/);
+  assert.match(backup, /<backup_date>1797278400<\/backup_date>/);
+  for (const name of ['files.xml', 'groups.xml', 'roles.xml', 'scales.xml', 'outcomes.xml', 'questions.xml',
+    'completion.xml', 'badges.xml', 'course/course.xml', 'course/inforef.xml', 'course/roles.xml',
+    'course/enrolments.xml', 'course/filters.xml', 'course/calendar.xml', 'course/competencies.xml',
+    'course/completiondefaults.xml', 'course/contentbank.xml']) {
+    assert.ok(files.has(name), name);
+  }
+  for (const [name, content] of files) {
+    assert.ok(content.startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<'), name);
+    assert.match(name, /^[a-z_]+(\/[a-z]+_\d+)?\/?[a-z_]+\.xml$/, name);
+  }
+
+  // La section 0 reste vide ; chaque moment sélectionné devient une section, dans l’ordre du scénario.
+  const sections = [1, 2, 3].map(id => files.get(`sections/section_${id}/section.xml`));
+  assert.match(sections[0], /<number>0<\/number>\n  <name>\$@NULL@\$<\/name>[\s\S]*<sequence><\/sequence>/);
+  assert.match(sections[1], /<number>1<\/number>\n  <name>2\. Énergie &amp; climat<\/name>[\s\S]*<sequence>1,2<\/sequence>/);
+  assert.match(sections[2], /<number>2<\/number>\n  <name>3\. Bilan<\/name>[\s\S]*<sequence><\/sequence>/);
+  assert.ok(!files.has('sections/section_4/section.xml'));
+  assert.match(backup, /<sectionid>2<\/sectionid>\n          <modulename>page<\/modulename>\n          <title>2\.1 Lecture &lt;1&gt;<\/title>/);
+  assert.match(backup, /<title>2\.2 Activity<\/title>/);
+  for (const key of ['section_1', 'section_2', 'section_3', 'page_1', 'page_2']) {
+    assert.match(backup, new RegExp(`<name>${key}_included</name>\\n        <value>1</value>`), key);
+  }
+
+  for (const id of [1, 2]) {
+    for (const name of MOODLE_ACTIVITY_FILES) assert.ok(files.has(`activities/page_${id}/${name}`), `page_${id}/${name}`);
+    assert.match(files.get(`activities/page_${id}/module.xml`), /<visible>1<\/visible>/);
+  }
+  assert.ok(!files.has('activities/page_3/module.xml'));
+  const page = files.get('activities/page_1/page.xml');
+  assert.match(page, /<content>&lt;p&gt;&lt;strong&gt;Lisez&lt;\/strong&gt; &lt;a href=&quot;https:\/\/example.org\/&quot;/);
+  assert.match(page, /&amp;lt;script&amp;gt;/);
+
+  const archive = [...files.values()].join('\n');
+  assert.doesNotMatch(archive, /Excluded instructions|Private|Teacher guide|<visible>0<\/visible>|\.\.\/unsafe|<script>/);
+  assert.throws(() => exporter.buildMoodleBackupExportDocument('students', []), /Select at least one moment/);
+});
+
 test('HTML and Word exports render LaTeX while source-oriented formats preserve it', () => {
   const context = loadModules();
   vm.runInContext(`window.katex = {
@@ -272,6 +418,8 @@ test('activity title exports across formats and round-trips through Markdown and
     .replaceAll('>', '&gt;');
   const exporter = modules.createExports({
     escapeHtml,
+    currentLang: () => 'fr', t: key => config.I18N.fr[key],
+    renderMarkdown: modules.createFields({ escapeHtml }).renderInlineMarkdown,
     getState: () => state,
     totalSessionMinutes: (session) => session.activities.reduce((sum, a) => sum + a.duration, 0),
     splitMinutesToPedagogicalTime: (m) => ({ days: 0, hours: Math.floor(m / 60), minutes: m % 60 }),
@@ -301,8 +449,28 @@ test('activity title exports across formats and round-trips through Markdown and
   const wordStudents = new TextDecoder().decode(exporter.buildWordExportDocument('students'));
   const excelFull = new TextDecoder().decode(exporter.buildExcelExportDocument('full'));
   const excelStudents = new TextDecoder().decode(exporter.buildExcelExportDocument('students'));
+  const moodleFull = new TextDecoder().decode(exporter.buildCommonCartridgeExportDocument('full'));
+  const moodleStudents = new TextDecoder().decode(exporter.buildCommonCartridgeExportDocument('students'));
+  assert.match(moodleFull, /<lomr:value>Instructor<\/lomr:value>/);
+  assert.match(moodleFull, /Mise en activité rapide\./);
+  assert.match(moodleFull, /Analyser le corpus\./);
+  assert.match(moodleStudents, /Notez trois indices\./);
+  assert.doesNotMatch(moodleStudents, /Instructor|Mise en activité rapide|Analyser le corpus/);
+  const backupFull = readStoredZip(exporter.buildMoodleBackupExportDocument('full'));
+  const backupStudents = readStoredZip(exporter.buildMoodleBackupExportDocument('students'));
+  const hiddenGuides = [...backupFull].filter(([name, content]) => name.endsWith('/module.xml') && content.includes('<visible>0</visible>'));
+  assert.equal(hiddenGuides.length, 2);
+  assert.match(backupFull.get('activities/page_1/page.xml'), /<name>Fiche enseignant — /);
+  assert.match(backupFull.get('sections/section_1/section.xml'), /<sequence>1<\/sequence>/);
+  const backupFullText = [...backupFull.values()].join('\n');
+  const backupStudentsText = [...backupStudents.values()].join('\n');
+  assert.match(backupFullText, /Mise en activité rapide\./);
+  assert.match(backupFullText, /Analyser le corpus\./);
+  assert.match(backupStudentsText, /Notez trois indices\./);
+  assert.doesNotMatch(backupStudentsText, /Fiche enseignant|<visible>0<\/visible>|Mise en activité rapide|Analyser le corpus/);
 
-  for (const output of [mdFull, mdStudents, htmlFull, htmlStudents, wordFull, wordStudents, excelFull, excelStudents]) {
+  for (const output of [mdFull, mdStudents, htmlFull, htmlStudents, wordFull, wordStudents, excelFull, excelStudents,
+    moodleFull, moodleStudents, backupFullText, backupStudentsText]) {
     assert.match(output, /Observation guidée/);
   }
   assert.match(mdFull, /- Titre: Observation guidée/);

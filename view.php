@@ -352,8 +352,25 @@ function safeUrl(string $url): string {
     return preg_match('#^(?:https?://|mailto:)#i', $url) === 1 ? $url : '';
 }
 
+function renderSimpleHtml(string $text): string {
+    $escaped = esc($text);
+    $escaped = preg_replace('~&lt;br\s*/?&gt;~i', '<br>', $escaped) ?? $escaped;
+    $stack = [];
+    $formatted = preg_replace_callback('~&lt;(/?)(sup|sub|strong|em|b|i|u|s|del|mark|small|code)&gt;~i', function ($match) use (&$stack) {
+        $tag = strtolower($match[2]);
+        if ($match[1] === '/') {
+            if (end($stack) !== $tag) return $match[0];
+            array_pop($stack);
+        } else {
+            $stack[] = $tag;
+        }
+        return '<' . $match[1] . $tag . '>';
+    }, $escaped);
+    return $stack ? $escaped : ($formatted ?? $escaped);
+}
+
 function inlineMarkdown(string $text): string {
-    $html = esc($text);
+    $html = renderSimpleHtml($text);
     $html = preg_replace('/\*\*([^*\n]+)\*\*/u', '<strong>$1</strong>', $html) ?? $html;
     $html = preg_replace('/(^|[^*])\*([^*\n]+)\*/u', '$1<em>$2</em>', $html) ?? $html;
     $html = preg_replace(
@@ -416,6 +433,13 @@ function markdownHtml(string $text): string {
             $closeParagraph();
             $closeList();
             $html[] = '<h2>' . inlineMarkdown($m[1]) . '</h2>';
+            continue;
+        }
+
+        if (preg_match('/^[-*]\s*\[([ xX])\](?!\()\s*(.*)$/u', $trimmed, $task)) {
+            $openList('ul');
+            $checked = $task[1] !== ' ' ? ' checked' : '';
+            $html[] = '<li class="markdown-task"><input type="checkbox" disabled' . $checked . '> ' . inlineMarkdown($task[2]) . '</li>';
             continue;
         }
 
@@ -891,7 +915,7 @@ $displayDesignedMinutes = $designedMinutes > 0 ? $designedMinutes : $totalMinute
   <link rel="icon" href="assets/favicon.svg?v=20260906-scenarisation" type="image/svg+xml" sizes="any">
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=20261213b">
   <title><?= esc($title) ?> — Scénarisation</title>
-  <link rel="stylesheet" href="css/interface.css?v=20261124-rem">
+  <link rel="stylesheet" href="css/interface.css?v=<?= hash_file('sha256', __DIR__ . '/css/interface.css') ?>">
   <link rel="stylesheet" href="css/view-footer.css?v=20261124-rem">
   <link rel="stylesheet" href="css/view-toolbar.css?v=20260910">
   <link rel="stylesheet" href="css/view-links.css?v=<?= hash_file('sha256', __DIR__ . '/css/view-links.css') ?>">

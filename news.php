@@ -35,6 +35,46 @@ app_start_session();
            data-site-i18n-fr="Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.">Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.</p>
     </header>
 
+    <section class="updates-entry" aria-labelledby="updates-2026-12-15">
+        <div class="updates-date">
+            <time datetime="2026-12-15" data-site-i18n-en="15 December 2026" data-site-i18n-fr="15 décembre 2026">15 décembre 2026</time>
+        </div>
+        <div class="updates-content">
+            <h2 id="updates-2026-12-15"
+                data-site-i18n-en="Export to Moodle, checklists and HTML tags"
+                data-site-i18n-fr="Export vers Moodle, listes à cocher et balises HTML">Export vers Moodle, listes à cocher et balises HTML</h2>
+            <p class="updates-summary"
+               data-site-i18n-en="On the site and in the Mac app (0.4.21), you can turn a scenario into a Moodle course in a few clicks and use checklists and HTML tags in descriptions, instructions and notes. All three features are coming in the next update to the iPad app."
+               data-site-i18n-fr="Sur le site et dans l’app Mac (0.4.21), vous pouvez transformer un scénario en cours Moodle en quelques clics et utiliser des listes à cocher et des balises HTML dans les descriptions, les consignes et les notes. Ces trois nouveautés seront également disponibles dans la prochaine mise à jour de l’app iPad.">Sur le site et dans l’app Mac (0.4.21), vous pouvez transformer un scénario en cours Moodle en quelques clics et utiliser des listes à cocher et des balises HTML dans les descriptions, les consignes et les notes. Ces trois nouveautés seront également disponibles dans la prochaine mise à jour de l’app iPad.</p>
+            <div class="updates-list">
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-graduation-cap"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Export to Moodle" data-site-i18n-fr="Export vers Moodle">Export vers Moodle</h3>
+                        <p><span data-site-i18n-en="The Export window offers two new formats: a Moodle backup (.mbz) and a Common Cartridge package (.imscc), also accepted by other learning platforms. In Moodle, choose Course reuse, then Restore, and upload the file: each moment becomes a section and each activity a page of instructions. The teacher export adds teacher guides with your notes, hidden from students in the .mbz file; the student export only keeps the instructions. See"
+                                 data-site-i18n-fr="La fenêtre Exporter propose deux nouveaux formats&nbsp;: une sauvegarde Moodle (.mbz) et un paquet Common Cartridge (.imscc), accepté aussi par d’autres plateformes d’apprentissage. Dans Moodle, choisissez «&nbsp;Réutilisation de cours&nbsp;», puis «&nbsp;Restaurer&nbsp;», et déposez le fichier&nbsp;: chaque moment devient une section et chaque activité une page de consignes. L’export enseignant ajoute des fiches enseignant avec vos notes, masquées aux élèves dans le fichier .mbz&nbsp;; l’export élève ne conserve que les consignes. Voir">La fenêtre Exporter propose deux nouveaux formats&nbsp;: une sauvegarde Moodle (.mbz) et un paquet Common Cartridge (.imscc), accepté aussi par d’autres plateformes d’apprentissage. Dans Moodle, choisissez «&nbsp;Réutilisation de cours&nbsp;», puis «&nbsp;Restaurer&nbsp;», et déposez le fichier&nbsp;: chaque moment devient une section et chaque activité une page de consignes. L’export enseignant ajoute des fiches enseignant avec vos notes, masquées aux élèves dans le fichier .mbz&nbsp;; l’export élève ne conserve que les consignes. Voir</span> <a href="help.php#formats-export" data-site-i18n-en="Export formats" data-site-i18n-fr="Formats d’export">Formats d’export</a>.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Checklists" data-site-i18n-fr="Des listes à cocher">Des listes à cocher</h3>
+                        <p data-site-i18n-en="The new “Checklist” button in the formatting bar starts each line with - [ ], and - [x] marks an item as done. Leave the field to check or uncheck items directly in the preview; in the Mac app, click the boxes on the card or in the expanded editor. Checkboxes are read-only on the shared page and in a scenario you cannot edit."
+                           data-site-i18n-fr="Le nouveau bouton «&nbsp;Liste à cocher&nbsp;» de la barre de mise en forme commence chaque ligne par - [ ], et - [x] marque un élément comme fait. Quittez le champ pour cocher ou décocher les cases directement dans l’aperçu&nbsp;; dans l’app Mac, cliquez sur les cases de la carte ou de l’éditeur agrandi. Les cases restent en lecture seule sur la page partagée et dans un scénario que vous ne pouvez pas modifier.">Le nouveau bouton «&nbsp;Liste à cocher&nbsp;» de la barre de mise en forme commence chaque ligne par - [ ], et - [x] marque un élément comme fait. Quittez le champ pour cocher ou décocher les cases directement dans l’aperçu&nbsp;; dans l’app Mac, cliquez sur les cases de la carte ou de l’éditeur agrandi. Les cases restent en lecture seule sur la page partagée et dans un scénario que vous ne pouvez pas modifier.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-code"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="HTML tags" data-site-i18n-fr="Balises HTML">Balises HTML</h3>
+                        <p><span data-site-i18n-en="Type a few HTML tags directly in the text: &lt;sup&gt; and &lt;sub&gt; for superscript and subscript (6th, H₂O), &lt;u&gt; to underline, &lt;mark&gt; to highlight, &lt;s&gt; to strike through, as well as &lt;strong&gt;, &lt;em&gt;, &lt;small&gt;, &lt;code&gt; and &lt;br&gt; for a line break. They are rendered in the preview, on the shared page and in Moodle courses. See"
+                                 data-site-i18n-fr="Saisissez quelques balises HTML directement dans le texte&nbsp;: &lt;sup&gt; et &lt;sub&gt; pour l’exposant et l’indice (6ᵉ, H₂O), &lt;u&gt; pour souligner, &lt;mark&gt; pour surligner, &lt;s&gt; pour barrer, ainsi que &lt;strong&gt;, &lt;em&gt;, &lt;small&gt;, &lt;code&gt; et &lt;br&gt; pour un saut de ligne. Elles sont rendues dans l’aperçu, sur la page partagée et dans les cours Moodle. Voir">Saisissez quelques balises HTML directement dans le texte&nbsp;: &lt;sup&gt; et &lt;sub&gt; pour l’exposant et l’indice (6ᵉ, H₂O), &lt;u&gt; pour souligner, &lt;mark&gt; pour surligner, &lt;s&gt; pour barrer, ainsi que &lt;strong&gt;, &lt;em&gt;, &lt;small&gt;, &lt;code&gt; et &lt;br&gt; pour un saut de ligne. Elles sont rendues dans l’aperçu, sur la page partagée et dans les cours Moodle. Voir</span> <a href="help.php#balises-html" data-site-i18n-en="HTML tags" data-site-i18n-fr="Balises HTML">Balises HTML</a>.</p>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
     <section class="updates-entry" aria-labelledby="updates-2026-12-09">
         <div class="updates-date">
             <time datetime="2026-12-09" data-site-i18n-en="9 December 2026" data-site-i18n-fr="9 décembre 2026">9 décembre 2026</time>

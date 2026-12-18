@@ -95,6 +95,21 @@
                 </div>
                 <p>The AIAS field is based on <a href="https://aiassessmentscale.com/">The AI Assessment Scale 2.1</a>. In an activity, the sparkles icon identifies this artificial-intelligence setting. Once selected, the button directly displays the chosen level, from 1 to 5. These five levels describe different task designs and do not form a progression.</p>
                 <p>Descriptions, instructions, and notes support light <a href="https://github.com/YannHY/cours/blob/master/Tech/Markdown/Apprendre%20le%20Markdown.md" title="Markdown">Markdown</a> formatting. A toolbar and preview make the text easier to structure. Add links directly using the syntax <code>[titre](URL)</code>.</p>
+                <p>To create a checklist, start each line with <code>- [ ]</code> or <code>- [x]</code>. Leave the field to check or uncheck items in the preview. Checkboxes are read-only on the shared page.</p>
+                <h3 id="balises-html">HTML tags</h3>
+                <p>Type tags directly in descriptions, instructions and notes. Leave the field to see the result. Use tags without attributes and close them on the same line, except for <code>&lt;br&gt;</code>.</p>
+                <ul>
+                    <li><strong>Superscript</strong>: <code>6&lt;sup&gt;th&lt;/sup&gt;</code> → 6<sup>th</sup></li>
+                    <li><strong>Subscript</strong>: <code>H&lt;sub&gt;2&lt;/sub&gt;O</code> → H<sub>2</sub>O</li>
+                    <li><strong>Bold</strong>: <code>&lt;strong&gt;Paris&lt;/strong&gt;</code> or <code>&lt;b&gt;Paris&lt;/b&gt;</code> → <strong>Paris</strong></li>
+                    <li><strong>Italic</strong>: <code>&lt;em&gt;Rome&lt;/em&gt;</code> or <code>&lt;i&gt;Rome&lt;/i&gt;</code> → <em>Rome</em></li>
+                    <li><strong>Underline</strong>: <code>&lt;u&gt;Berlin&lt;/u&gt;</code> → <u>Berlin</u></li>
+                    <li><strong>Strikethrough</strong>: <code>&lt;s&gt;1788&lt;/s&gt;</code> or <code>&lt;del&gt;1788&lt;/del&gt;</code> → <s>1788</s></li>
+                    <li><strong>Highlight</strong>: <code>&lt;mark&gt;1789&lt;/mark&gt;</code> → <mark>1789</mark></li>
+                    <li><strong>Small text</strong>: <code>&lt;small&gt;Note&lt;/small&gt;</code> → <small>Note</small></li>
+                    <li><strong>Inline code</strong>: <code>&lt;code&gt;x = 2&lt;/code&gt;</code> → <code>x = 2</code></li>
+                    <li><strong>Line break</strong>: <code>Paris&lt;br&gt;Rome</code> → Paris<br>Rome</li>
+                </ul>
                 <h3 id="formules-latex">Write math formulas with LaTeX</h3>
                 <p>In a Markdown-enabled field, open the full-screen editor, then click the <strong>∑</strong> button. The LaTeX assistant lets you type a formula, check its preview immediately, and start from templates grouped by category: essentials, operators, relations, sets, Greek letters, and structures. These templates are optional: you can type any formula supported by the rendering engine directly.</p>
                 <div class="help-table-wrap">
@@ -310,12 +325,15 @@
                             <tr><td><span class="help-format-badge">JSON</span></td><td>Preserve all structured data or work with the CLI.</td><td>This is the most faithful format for technical exchange, reimporting, and preserving LaTeX code.</td></tr>
                             <tr><td><span class="help-format-badge">Excel</span></td><td>Analyse, filter, or rework activities in a spreadsheet.</td><td>The <code>.xlsx</code> file keeps LaTeX code as plain text.</td></tr>
                             <tr><td><span class="help-format-badge">Word</span></td><td>Review, annotate, print, or distribute an office document.</td><td>The <code>.docx</code> file converts formulas into Word equations.</td></tr>
+                            <tr><td><span class="help-format-badge">Moodle</span></td><td>Create a Moodle course with a section for each moment and an instructions page for each activity.</td><td>In Moodle, choose Course reuse, then Restore, and upload the .mbz file. Teacher guides are hidden from students.</td></tr>
+                            <tr><td><span class="help-format-badge">Common Cartridge</span></td><td>Transfer the scenario to Moodle or another learning platform.</td><td>The .imscc file follows a standard supported by several platforms. In Moodle, restore it the same way, without unzipping it.</td></tr>
                         </tbody>
                     </table>
                 </div>
                 <p>JSON and Markdown exports of a derived scenario, as well as ZIP backups, preserve its source tracking so that attribution accompanies the content outside the application.</p>
                 <p>To export, select <strong>Export</strong>, choose the format and filename, then preview text-based formats. You can copy or download the result.</p>
                 <p>The same dialog lets you choose what to export: the <strong>Full export</strong> option includes all the scenario information, while the <strong>Student instructions only</strong> option keeps only the sessions, activities, and instructions addressed to students. You can also limit the export to specific moments.</p>
+                <p>For Moodle, choose the student export if you only want to share instructions. The teacher export adds guides that include your notes. They are hidden from students in the .mbz file; with the .imscc file, check their visibility after restoring. Activities are content pages, not assignments or graded quizzes.</p>
                 <h3 id="modeles">Start from a template</h3>
                 <p class="help-spaced">The <strong>Import</strong> opens a dialog offering, first, a library of generic pre-filled scenarios: introduce a chapter, document study, structured debate, student presentation, complex task, framed AI lesson… Moments, durations, learning types, delivery settings, Bloom outcomes and AIAS levels are already set; all that remains is to replace the bracketed placeholders, such as <code>[MATIÈRE]</code> or <code>[NOTION 1]</code>, with your own subject content. The <a href="https://scenarisation.eu/models.php">Scenario templates</a> lists the whole library and lets you download each template as JSON.</p>
                 <p>From the <a href="https://scenarisation.eu/new-design.php">New scenario</a> page, the template library and the shared scenario library can be filtered by search, family, duration, number of moments, delivery mode, and learning type. Shared scenarios can also be filtered by school system, cycle, level, and competency.</p>
@@ -336,88 +354,88 @@
 
             <article class="help-section" id="markdown">
                 <h2>Import a scenario from Markdown</h2>
-                <p>The safest approach is to start with a Markdown file exported from Scénarisation and edit it without changing its structure. The file must contain the sections <code>## Paramètres</code> and <code>## Séances</code>, which allow the application to recognise the document.</p>
+                <p>The safest approach is to start with a Markdown file exported from Scénarisation and edit it without changing its structure. The file must contain the sections <code>## Settings</code> and <code>## Sessions</code>, which allow the application to recognise the document.</p>
                 <h3 id="markdown-structure">Expected structure</h3>
                 <div class="help-code-wrap">
                     <button class="help-copy-btn" type="button" aria-label="Copy Markdown example" title="Copy"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-                    <pre class="help-code"># Titre du scénario
+                    <pre class="help-code"># Comparing two sources
 
-## Paramètres
+## Settings
 
-- Mode: Hybride
-- Système scolaire: France
-- Niveau: 4e
-- Taille du groupe: 24
-- Concepteur(s): Nom
-- Enseignant(s): Nom
-- Durée prévue: 1 j 2 h 30 min
-- Durée conçue: 0 j 1 h 30 min
-- 1 jour = 7 heures
+- Mode: Blended
+- School system: France
+- Level: 4e
+- Group size: 24
+- Designer(s): Alex Martin
+- Teacher(s): Alex Martin
+- Planned time: 0 d 0 h 30 min
+- Designed time: 0 d 0 h 30 min
+- 1 day = 7 hours
 
 ### Description
-Description générale du scénario.
+Two articles cover the same event.
 
-### Commande institutionnelle
-Contexte ou demande de départ.
+### Institutional brief
+Media and information literacy.
 
-### Matériel enseignant
-Vidéoprojecteur et tablettes.
+### Teacher materials
+Two articles and a projector.
 
-### Objectifs
-Objectifs généraux de la formation.
+### Objectives
+Learn how to verify information.
 
-### Acquis d'apprentissage
-- Comparer : comparer deux solutions
+### Learning outcomes
+- Compare : identify two differences between the articles.
 
-## Séances
+## Sessions
 
-## 1. Première séance
-&gt; Objectifs:
-&gt; Objectifs de la séance
-&gt; Choix pédagogiques:
-&gt; Intentions pédagogiques
+## 1. Checking sources
+&gt; Objectives:
+&gt; Distinguish facts from opinions.
+&gt; Pedagogical choices:
+&gt; Have students compare their readings in pairs.
 &gt; Notes:
-&gt; Notes de la séance
+&gt; Allow five minutes for a class discussion.
 
-### 1.1 Investiguer
-- Titre: Comparer trois propositions
-- Durée: 30 min
-- Groupe: Sous-groupes
-- Enseignement: Enseignement guidé
-- Rythme: Synchrone
-- Modalité: En classe
-- Évaluation: Formative
-- AIAS: AIAS 3 · Collaboration avec l’IA
-- Description: Consultez [cet exemple](https://example.com), puis comparez les propositions.
-- Consignes pour les élèves: Lisez les documents puis justifiez votre réponse.
-- Compétences: A6 - Exemple de compétence</pre>
+### 1.1 Investigate
+- Title: Which article is more reliable?
+- Duration: 30 min
+- Group: Sub-groups
+- Teaching: Teacher-guided
+- Pacing: Synchronous
+- Mode of delivery: Classroom-based
+- Assessment: Formative
+- AIAS: AIAS 1
+- Description: Pairs compare the two articles.
+- Instructions for students: Identify two differences and justify your choice.
+- Competencies: Critical thinking</pre>
                 </div>
                 <h3 id="markdown-numerotation">Numbering rules</h3>
                 <p>Each moment must begin with a numbered level-two heading, and each activity with a level-three heading:</p>
                 <div class="help-code-wrap">
                     <button class="help-copy-btn" type="button" aria-label="Copy numbering rule" title="Copy"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-                    <pre class="help-code">## 1. Titre du moment
-### 1.1 Type d'activité</pre>
+                    <pre class="help-code">## 1. Moment title
+### 1.1 Activity type</pre>
                 </div>
                 <h3 id="markdown-valeurs">Recognised values</h3>
                 <div class="help-table-wrap">
                     <table class="help-table">
                         <thead><tr><th>Field</th><th>Recommended values</th></tr></thead>
                         <tbody>
-                            <tr><td>Type</td><td><code>Non défini</code>, <code>Lire / Regarder / Écouter</code>, <code>Investiguer</code>, <code>Pratiquer</code>, <code>Produire</code>, <code>Discuter</code>, <code>Collaborer</code></td></tr>
-                            <tr><td>Group</td><td><code>Groupe entier</code>, <code>Sous-groupes</code>, <code>Individuel</code></td></tr>
-                            <tr><td>Teaching</td><td><code>Enseignement dirigé</code>, <code>Enseignement guidé</code>, <code>Enseignement accompagné</code>, <code>Enseignement en autonomie</code></td></tr>
-                            <tr><td>Pacing</td><td><code>Synchrone</code>, <code>Asynchrone</code></td></tr>
-                            <tr><td>Mode of delivery</td><td><code>En classe</code>, <code>Sur site</code>, <code>En ligne</code>, <code>Hybride</code>, <code>Autre</code></td></tr>
-                            <tr><td>Assessment</td><td><code>Aucune</code>, <code>Diagnostique</code>, <code>Formative</code>, <code>Sommative</code>, <code>Certificative</code></td></tr>
-                            <tr><td>AIAS</td><td><code>À définir</code>, <code>Non pertinent</code>, <code>AIAS 1</code> to <code>AIAS 5</code></td></tr>
+                            <tr><td>Type</td><td><code>Undefined</code>, <code>Read / Watch / Listen</code>, <code>Investigate</code>, <code>Practice</code>, <code>Produce</code>, <code>Discuss</code>, <code>Collaborate</code></td></tr>
+                            <tr><td>Group</td><td><code>Whole class</code>, <code>Sub-groups</code>, <code>Individual</code></td></tr>
+                            <tr><td>Teaching</td><td><code>To be defined</code>, <code>Teacher-directed</code>, <code>Teacher-guided</code>, <code>Teacher-supported</code>, <code>Independent work</code></td></tr>
+                            <tr><td>Pacing</td><td><code>Synchronous</code>, <code>Asynchronous</code></td></tr>
+                            <tr><td>Mode of delivery</td><td><code>Classroom-based</code>, <code>Place-based</code>, <code>Online</code>, <code>Blended</code>, <code>Other</code></td></tr>
+                            <tr><td>Assessment</td><td><code>No assessment</code>, <code>Diagnostic</code>, <code>Formative</code>, <code>Summative</code>, <code>Certifying</code></td></tr>
+                            <tr><td>AIAS</td><td><code>To be defined</code>, <code>Not applicable</code>, <code>AIAS 1</code> to <code>AIAS 5</code></td></tr>
                         </tbody>
                     </table>
                 </div>
                 <h3 id="markdown-modifications">What you can edit</h3>
                 <p>You can edit the title, settings, description, institutional brief, objectives, learning outcomes, moment titles and content, activities, and all their fields.</p>
                 <h3 id="markdown-libelles">Labels to keep</h3>
-                <p>Avoid changing the fixed labels <code>## Paramètres</code>, <code>### Matériel enseignant</code>, <code>## Séances</code>, <code>- Système scolaire:</code>, <code>- Niveau:</code>, <code>- Titre:</code>, <code>- Durée:</code>, <code>- Groupe:</code>, <code>- Enseignement:</code>, <code>- Rythme:</code>, <code>- Modalité:</code>, <code>- Évaluation:</code>, <code>- AIAS:</code>, <code>- Description:</code> and <code>- Consignes pour les élèves:</code>. If they change too much, some information may no longer be recognised.</p>
+                <p>Avoid changing the fixed labels <code>## Settings</code>, <code>### Teacher materials</code>, <code>## Sessions</code>, <code>- School system:</code>, <code>- Level:</code>, <code>- Title:</code>, <code>- Duration:</code>, <code>- Group:</code>, <code>- Teaching:</code>, <code>- Pacing:</code>, <code>- Mode of delivery:</code>, <code>- Assessment:</code>, <code>- AIAS:</code>, <code>- Description:</code> and <code>- Instructions for students:</code>. If they change too much, some information may no longer be recognised.</p>
                 <h3 id="markdown-import">Import procedure</h3>
                 <ol>
                     <li>Open Scénarisation.</li>

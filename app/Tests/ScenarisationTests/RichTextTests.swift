@@ -64,6 +64,49 @@ import WebKit
         #expect(String(nested.characters) == "**le grand texte**")
     }
 
+    @Test func rendersChecklistsLikeTheSite() {
+        let text = "Avant :\n- [ ] lire **le texte**\n- [x] répondre\n-[X] serré\n- [lien](https://exemple.fr)\n* [ ] étoile"
+        let blocks = RichText.blocks(text)
+        #expect(blocks == [
+            .paragraph(["Avant :"]),
+            .tasks([.init(checked: false, text: "lire **le texte**", line: 1), .init(checked: true, text: "répondre", line: 2),
+                    .init(checked: true, text: "serré", line: 3)]),
+            .list(ordered: false, items: ["[lien](https://exemple.fr)"]),
+            .tasks([.init(checked: false, text: "étoile", line: 5)]),
+        ])
+        let html = RichText.html("- [ ] lire\n- [x] répondre")
+        #expect(html == "<ul class=\"tasks\">\n<li class=\"markdown-task\">&#9744; lire</li>\n<li class=\"markdown-task\">&#9745; répondre</li>\n</ul>")
+        #expect(RichText.toggleTask(text, line: 1) == text.replacingOccurrences(of: "- [ ] lire", with: "- [x] lire"))
+        #expect(RichText.toggleTask(text, line: 3) == text.replacingOccurrences(of: "-[X] serré", with: "-[ ] serré"))
+        #expect(RichText.toggleTask(text, line: 4) == nil)
+        #expect(RichText.toggleTask(text, line: 99) == nil)
+        #expect(RichText.toggleTask("- [ ] a\r\n- [ ] b", line: 1) == "- [ ] a\r\n- [x] b")
+    }
+
+    @Test func rendersAllowedHTMLTagsLikeTheSite() {
+        #expect(RichText.html("6<sup>e</sup>, H<SUB>2</SUB>O") == "<p>6<sup>e</sup>, H<sub>2</sub>O</p>")
+        #expect(RichText.html("<u>Berlin</u><br><mark>1789</mark><br/>fin") == "<p><u>Berlin</u><br><mark>1789</mark><br>fin</p>")
+        // Balise restée ouverte : le texte est affiché tel quel ; balise fermante orpheline : elle reste du texte.
+        #expect(RichText.html("<b>ouvert") == "<p>&lt;b&gt;ouvert</p>")
+        #expect(RichText.html("texte</i>") == "<p>texte&lt;/i&gt;</p>")
+        #expect(RichText.html("<span>x</span> <a href=\"x\">y</a>") == "<p>&lt;span&gt;x&lt;/span&gt; &lt;a href=&quot;x&quot;&gt;y&lt;/a&gt;</p>")
+
+        let text = RichText.attributed("6<sup>e</sup> **<u>gras souligné</u>** <i>Rome</i> <s>1788</s><br>suite")
+        #expect(String(text.characters) == "6e gras souligné Rome 1788\nsuite")
+        func run(_ word: String) -> AttributedString.Runs.Run? { text.runs.first { String(text[$0.range].characters) == word } }
+        #expect(run("e")?.baselineOffset == 5)
+        #expect(run("gras souligné")?.underlineStyle == .single)
+        #expect(run("gras souligné")?.inlinePresentationIntent == .stronglyEmphasized)
+        #expect(run("Rome")?.inlinePresentationIntent == .emphasized)
+        #expect(run("1788")?.strikethroughStyle == .single)
+        #expect(String(RichText.attributed("a <b>ouvert").characters) == "a <b>ouvert")
+
+        let spans = RichText.spans("H<sub>2</sub>O <b>x</b>")
+        #expect(spans.map(\.text) == ["H", "2", "O ", "x"])
+        #expect(spans[1].tags == ["sub"])
+        #expect(spans[3].bold)
+    }
+
     @Test func escapesHTMLAndRejectsUnsafeLinks() {
         let html = RichText.html("<script>x</script> [clic](javascript:alert(1))")
         #expect(!html.contains("<script>"))

@@ -12,9 +12,12 @@ const MARKDOWN_ACTIONS = [
   { id: "heading", text: "H", titleKey: "mdHeading", code: "KeyH", shift: true, key: "H" },
   { id: "list", text: "-", titleKey: "mdList", code: "KeyL", shift: true, key: "L" },
   { id: "ordered-list", text: "1.", titleKey: "mdOrderedList", code: "Digit7", shift: true, key: "7" },
+  { id: "task-list", iconClass: "fa-solid fa-list-check", titleKey: "mdTaskList" },
   { id: "quote", text: ">", titleKey: "mdQuote", code: "KeyQ", shift: true, key: "Q" },
   { id: "link", iconClass: "fa-solid fa-link", titleKey: "mdLink", code: "KeyK", shift: false, key: "K" }
 ];
+
+const TASK_LINE = /^(\s*)([-*])\s*\[([ xX])\](?!\()\s*(.*)$/;
 
 const MATH_RENDER_OPTIONS = {
   delimiters: [
@@ -158,26 +161,25 @@ function handleMarkdownListEnter(textarea, event) {
   const lineStart = value.lastIndexOf("\n", Math.max(0, caret - 1)) + 1;
   const nextLineBreak = value.indexOf("\n", caret);
   const lineEnd = nextLineBreak === -1 ? value.length : nextLineBreak;
-  const currentLine = value.slice(lineStart, lineEnd);
   const beforeCaret = value.slice(lineStart, caret);
+  const task = beforeCaret.match(TASK_LINE);
   const unordered = beforeCaret.match(/^(\s*)([-*])\s+(.*)$/);
   const ordered = beforeCaret.match(/^(\s*)(\d+)\.\s+(.*)$/);
-  if (!unordered && !ordered) return false;
+  const item = task || unordered || ordered;
+  if (!item) return false;
 
   event.preventDefault();
-  const indent = (unordered || ordered)[1];
-  const fullUnordered = currentLine.match(/^(\s*)([-*])\s*(.*)$/);
-  const fullOrdered = currentLine.match(/^(\s*)(\d+)\.\s*(.*)$/);
-  const fullMatch = unordered ? fullUnordered : fullOrdered;
+  const indent = item[1];
+  const content = item[task ? 4 : 3] + value.slice(caret, lineEnd);
 
-  if (fullMatch && fullMatch[3].trim() === "") {
+  if (!content.trim()) {
     const nextValue = `${value.slice(0, lineStart)}${indent}${value.slice(lineEnd)}`;
     const nextCaret = lineStart + indent.length;
     updateTextareaValue(textarea, nextValue, nextCaret);
     return true;
   }
 
-  const marker = unordered ? unordered[2] : `${Number(ordered[2]) + 1}.`;
+  const marker = task ? `${task[2]} [ ]` : unordered ? unordered[2] : `${Number(ordered[2]) + 1}.`;
   const insertion = `\n${indent}${marker} `;
   const nextValue = `${value.slice(0, caret)}${insertion}${value.slice(caret)}`;
   updateTextareaValue(textarea, nextValue, caret + insertion.length);
@@ -533,14 +535,30 @@ function updateLearningOutcomeVerbSelect(form) {
   verb.disabled = !category;
 }
 
-function renderInlineMarkdown(value) {
+function renderSimpleHtml(text) {
+  const escaped = escapeHtml(text).replace(/&lt;br\s*\/?&gt;/gi, "<br />");
+  const stack = [];
+  const formatted = escaped.replace(/&lt;(\/?)(sup|sub|strong|em|b|i|u|s|del|mark|small|code)&gt;/gi, (token, closing, name) => {
+    const tag = name.toLowerCase();
+    if (closing) {
+      if (stack[stack.length - 1] !== tag) return token;
+      stack.pop();
+    } else {
+      stack.push(tag);
+    }
+    return `<${closing}${tag}>`;
+  });
+  return stack.length ? escaped : formatted;
+}
+
+function renderInlineMarkdown(value, { interactive = false } = {}) {
   const lines = String(value || "").split("\n");
   const html = [];
   let listType = "";
   let paragraph = [];
   let mathBlock = null;
 
-  const inline = (text) => escapeHtml(text)
+  const inline = (text) => renderSimpleHtml(text)
     .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
     .replace(
@@ -565,7 +583,7 @@ function renderInlineMarkdown(value) {
     listType = type;
   };
 
-  lines.forEach((line) => {
+  lines.forEach((line, index) => {
     const trimmed = line.trim();
     if (mathBlock) {
       if (trimmed === "$$") {
@@ -593,6 +611,17 @@ function renderInlineMarkdown(value) {
       closeParagraph();
       closeList();
       html.push(`<h2>${inline(heading[1])}</h2>`);
+      return;
+    }
+
+    const task = trimmed.match(TASK_LINE);
+    if (task) {
+      openList("ul");
+      const checked = task[3] !== " ";
+      const marker = interactive
+        ? `<input type="checkbox" data-task-line="${index}"${checked ? " checked" : ""}>`
+        : checked ? "&#9745;" : "&#9744;";
+      html.push(`<li class="markdown-task">${marker} ${inline(task[4])}</li>`);
       return;
     }
 
@@ -635,7 +664,13 @@ function refreshMarkdownPreview(wrapper) {
   const preview = wrapper?.querySelector(".markdown-preview");
   if (!textarea || !preview) return;
   const value = textarea.value || "";
-  preview.innerHTML = renderInlineMarkdown(value);
+  preview.innerHTML = renderInlineMarkdown(value, { interactive: true });
+  const tasks = preview.querySelectorAll("input[data-task-line]");
+  preview.setAttribute("aria-hidden", String(!tasks.length && !preview.querySelector("a")));
+  tasks.forEach((checkbox) => {
+    checkbox.disabled = textarea.readOnly || textarea.disabled || document.body.classList.contains("is-read-only-scenario");
+    checkbox.setAttribute("aria-label", checkbox.parentElement.textContent.trim() || t("mdTaskList"));
+  });
   renderMath(preview);
   wrapper.classList.toggle("preview-active", value.trim() !== "");
 }
@@ -648,7 +683,6 @@ function ensureMarkdownPreviews(root = document) {
     if (!preview) {
       preview = document.createElement("div");
       preview.className = "markdown-preview";
-      preview.setAttribute("aria-hidden", "true");
       textarea.insertAdjacentElement("afterend", preview);
     }
     refreshMarkdownPreview(wrapper);
@@ -681,8 +715,8 @@ function localizeExpandableFieldControls(root = document) {
     if (!action) return;
     const label = t(action.titleKey);
     button.setAttribute("aria-label", label);
-    button.setAttribute("title", `${label} (${markdownShortcutLabel(action)})`);
-    button.setAttribute("aria-keyshortcuts", markdownAriaKeyShortcuts(action));
+    button.setAttribute("title", action.key ? `${label} (${markdownShortcutLabel(action)})` : label);
+    if (action.key) button.setAttribute("aria-keyshortcuts", markdownAriaKeyShortcuts(action));
   });
   root.querySelectorAll(".expand-btn").forEach((button) => {
     const wrapper = button.closest(".expandable-field");
@@ -775,8 +809,8 @@ function applyMarkdownAction(textarea, actionId) {
     prefixSelectionLines(textarea, wrapper, "## ", placeholders.heading);
     return;
   }
-  if (actionId === "list") {
-    prefixSelectionLines(textarea, wrapper, "- ", placeholders.list);
+  if (actionId === "list" || actionId === "task-list") {
+    prefixSelectionLines(textarea, wrapper, actionId === "list" ? "- " : "- [ ] ", placeholders.list);
     return;
   }
   if (actionId === "ordered-list") {
@@ -930,7 +964,7 @@ function setupExpandableFields() {
     if (!button) return;
     const wrapper = button.closest(".expandable-field");
     const textarea = getExpandableTextarea(wrapper);
-    if (!textarea) return;
+    if (!textarea || textarea.readOnly || textarea.disabled) return;
     applyMarkdownAction(textarea, button.dataset.mdAction || "");
   });
 
@@ -1121,7 +1155,7 @@ function setupExpandableFields() {
 
   document.addEventListener("keydown", (event) => {
     const textarea = event.target.closest(".expandable-field textarea:not(.math-assistant-input), .grid-desc-input");
-    if (!textarea) return;
+    if (!textarea || textarea.readOnly || textarea.disabled) return;
     if (handleMarkdownListEnter(textarea, event)) return;
     if (!event.altKey && event.shiftKey && (event.metaKey || event.ctrlKey) && event.code === "KeyM") {
       event.preventDefault();
@@ -1162,9 +1196,24 @@ function setupExpandableFields() {
     }, 0);
   });
 
+  document.addEventListener("change", (event) => {
+    const checkbox = event.target.closest(".markdown-preview input[data-task-line]");
+    if (!checkbox || checkbox.disabled || document.body.classList.contains("is-read-only-scenario")) return;
+    const wrapper = checkbox.closest(".expandable-field");
+    const textarea = getExpandableTextarea(wrapper);
+    if (!textarea || textarea.readOnly || textarea.disabled) return;
+    const lines = textarea.value.split("\n");
+    const index = Number(checkbox.dataset.taskLine);
+    if (!TASK_LINE.test(lines[index])) return;
+    lines[index] = lines[index].replace(/\[[ xX]\]/, checkbox.checked ? "[x]" : "[ ]");
+    textarea.value = lines.join("\n");
+    textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    wrapper.querySelector(`input[data-task-line="${index}"]`)?.focus({ preventScroll: true });
+  });
+
   document.addEventListener("click", (event) => {
     const preview = event.target.closest(".markdown-preview");
-    if (!preview) return;
+    if (!preview || event.target.closest("input, a")) return;
     const textarea = getExpandableTextarea(preview.closest(".expandable-field"));
     if (textarea) textarea.focus();
   });
@@ -1183,7 +1232,7 @@ function toggleExpandableFieldFullscreen(wrapper, shouldOpen) {
         textarea.readOnly = true;
         textarea.tabIndex = -1;
       });
-      placeholder.querySelectorAll("button").forEach((button) => {
+      placeholder.querySelectorAll("button, input").forEach((button) => {
         button.tabIndex = -1;
         button.disabled = true;
       });
@@ -1225,7 +1274,7 @@ function restoreAllFullscreenExpandableFields() {
   });
 }
 return {
-  ensureMarkdownToolbars, ensureMarkdownPreviews, AUTO_RESIZE_SELECTOR,
+  ensureMarkdownToolbars, ensureMarkdownPreviews, renderInlineMarkdown, AUTO_RESIZE_SELECTOR,
   autoResizeTextarea, initAutoResizeTextareas, localizeExpandableFieldControls,
   setupExpandableFields, restoreAllFullscreenExpandableFields
 };

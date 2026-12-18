@@ -563,10 +563,12 @@ app_start_session();
           <option value="json">JSON</option>
           <option value="excel">Excel</option>
           <option value="word">Word</option>
+          <option value="moodle">Moodle (.mbz)</option>
+          <option value="imscc">Common Cartridge (.imscc)</option>
         </select>
         <label for="export-filename-input">Nom du fichier</label>
         <input id="export-filename-input" class="panel-input" type="text" maxlength="160" autocomplete="off" />
-        <p id="export-result-modal-copy">Le contenu exporté est lisible ci-dessous. Vous pouvez le copier ou télécharger le fichier.</p>
+        <p id="export-result-modal-copy" aria-live="polite">Le contenu exporté est lisible ci-dessous. Vous pouvez le copier ou télécharger le fichier.</p>
         <details id="export-preview-details" class="export-preview-details">
           <summary>
             <span id="export-preview-label">Prévisualisation</span>

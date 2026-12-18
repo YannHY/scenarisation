@@ -24,11 +24,15 @@
 <tr><td>Heading</td><td><code>## Heading</code></td><td>Aa</td><td><kbd>⇧⌘H</kbd></td></tr>
 <tr><td>Bulleted list</td><td><code>- item</code></td><td>•</td><td><kbd>⇧⌘L</kbd></td></tr>
 <tr><td>Numbered list</td><td><code>1. item</code></td><td>1.</td><td><kbd>⇧⌘7</kbd></td></tr>
+<tr><td>Checklist</td><td><code>- [ ] item</code> or <code>- [x] item</code></td><td>☑</td><td>—</td></tr>
 <tr><td>Quote</td><td><code>&gt; quote</code></td><td>❝</td><td><kbd>⇧⌘Q</kbd></td></tr>
 <tr><td>Link or resource</td><td><code>[title](https://…)</code></td><td>Link</td><td><kbd>⌘K</kbd></td></tr>
 <tr><td>Formula</td><td><code>$…$</code> or <code>$$…$$</code></td><td>∑</td><td><kbd>⇧⌘M</kbd></td></tr>
 </table>
 <p>With no selection, a button inserts a pre-selected placeholder that you can immediately type over. To create a link, select its label, press <kbd>⌘K</kbd>, then replace <code>https://</code> with the target URL. Inside a list, <kbd>Return</kbd> creates the next bullet or number; on an empty item, it ends the list; <kbd>⇧Return</kbd> inserts a plain line break. All edits can be undone with <kbd>⌘Z</kbd>.</p>
+<p>In a checklist, click a box in the preview, on the card or in the expanded editor, to check or uncheck it. Boxes are read-only in a scenario you cannot edit.</p>
+<h3>HTML tags</h3>
+<p>A few HTML tags can be typed directly in the text, without attributes, and closed on the same line (except <code>&lt;br&gt;</code>): <code>&lt;sup&gt;</code> for superscript (6<sup>th</sup>), <code>&lt;sub&gt;</code> for subscript (H<sub>2</sub>O), <code>&lt;strong&gt;</code> or <code>&lt;b&gt;</code>, <code>&lt;em&gt;</code> or <code>&lt;i&gt;</code>, <code>&lt;u&gt;</code> to underline, <code>&lt;s&gt;</code> or <code>&lt;del&gt;</code> to strike through, <code>&lt;mark&gt;</code> to highlight, <code>&lt;small&gt;</code>, <code>&lt;code&gt;</code> and <code>&lt;br&gt;</code> for a line break.</p>
 </section>
 
 <section id="latex">
@@ -59,8 +63,11 @@
 <tr><td>HTML</td><td>Sharing a standalone page readable in any browser, with rendered math formulas.</td></tr>
 <tr><td>Word</td><td>Reviewing, commenting, printing, or distributing an office document.</td></tr>
 <tr><td>Excel, CSV</td><td>Analyzing, filtering, or reworking activities in a spreadsheet.</td></tr>
+<tr><td>Moodle (<code>.mbz</code>)</td><td>Creating a Moodle course with a section for each moment and an instructions page for each activity. In Moodle, choose <strong>Course reuse → Restore</strong> and upload the file.</td></tr>
+<tr><td>Common Cartridge (<code>.imscc</code>)</td><td>Transferring the scenario to Moodle or another learning platform. Restore the file without unzipping it.</td></tr>
 </table>
 <p>Export offers both <strong>teacher</strong> and <strong>student</strong> versions; the student version omits teacher-only metadata, objectives, notes, and descriptions.</p>
+<p>For Moodle, the teacher export adds teacher guides that include your notes: they are hidden from students in the <code>.mbz</code> file; with the <code>.imscc</code> file, check their visibility after restoring. Activities become content pages, not assignments or graded quizzes.</p>
 <h3>Starting from a template</h3>
 <p><strong>Scenario → Import Template</strong> (<kbd>⇧⌘M</kbd>) opens the website’s template library with search and filters. Simply replace bracketed placeholders such as <code>[SUBJECT]</code> or <code>[CONCEPT 1]</code> with your own course content.</p>
 </section>

@@ -12606,19 +12606,18 @@
         }
       }
     },
-    "Markdown : **gras**, *italique*, ## titre, - liste, > citation, [lien](https://…). LaTeX : $…$ ou $$…$$." : {
-      "extractionState" : "stale",
+    "Markdown : **gras**, *italique*, ## titre, - liste, - [ ] case à cocher, > citation, [lien](https://…). HTML : <sup>, <sub>, <u>, <mark>… LaTeX : $…$ ou $$…$$." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Markdown: **bold**, *italic*, ## heading, - list, > quote, [link](https://…). LaTeX: $…$ or $$…$$."
+            "value" : "Markdown: **bold**, *italic*, ## heading, - list, - [ ] checkbox, > quote, [link](https://…). HTML: <sup>, <sub>, <u>, <mark>… LaTeX: $…$ or $$…$$."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Markdown : **gras**, *italique*, ## titre, - liste, > citation, [lien](https://…). LaTeX : $…$ ou $$…$$."
+            "value" : "Markdown : **gras**, *italique*, ## titre, - liste, - [ ] case à cocher, > citation, [lien](https://…). HTML : <sup>, <sub>, <u>, <mark>… LaTeX : $…$ ou $$…$$."
           }
         }
       }
@@ -19398,6 +19397,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Yann Houry & François Jourde"
+          }
+        }
+      }
+    },
+    "Liste à cocher" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checklist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste à cocher"
+          }
+        }
+      }
+    },
+    "Coché" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checked"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coché"
+          }
+        }
+      }
+    },
+    "Non coché" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unchecked"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non coché"
+          }
+        }
+      }
+    },
+    "Fiche enseignant" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teacher guide"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fiche enseignant"
+          }
+        }
+      }
+    },
+    "Sélectionnez au moins un moment pour ce format." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select at least one moment for this format."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez au moins un moment pour ce format."
+          }
+        }
+      }
+    },
+    "Dans Moodle, utilisez « Restaurer » avec le fichier .mbz." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Moodle, use Restore with the .mbz file."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Moodle, utilisez « Restaurer » avec le fichier .mbz."
+          }
+        }
+      }
+    },
+    "Les notes figurent dans des fiches enseignant masquées aux élèves." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes appear in teacher guides hidden from students."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes figurent dans des fiches enseignant masquées aux élèves."
+          }
+        }
+      }
+    },
+    "Dans Moodle, utilisez « Restaurer » avec le fichier .imscc sans le décompresser. D’autres plateformes acceptent aussi ce format." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Moodle, use Restore with the .imscc file without unzipping it. Other platforms also accept this format."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Moodle, utilisez « Restaurer » avec le fichier .imscc sans le décompresser. D’autres plateformes acceptent aussi ce format."
+          }
+        }
+      }
+    },
+    "Les notes sont incluses. Vérifiez la visibilité des fiches enseignant avant d’ouvrir le cours aux élèves." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notes are included. Check the visibility of teacher guides before opening the course to students."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes sont incluses. Vérifiez la visibilité des fiches enseignant avant d’ouvrir le cours aux élèves."
           }
         }
       }

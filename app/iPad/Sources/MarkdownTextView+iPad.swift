@@ -39,9 +39,10 @@ final class MarkdownUITextView: UITextView {
 
     /// Raccourcis du site avec un clavier physique (⌘B, ⌘I, ⌘K, ⇧⌘H, ⇧⌘L, ⇧⌘7, ⇧⌘Q, ⇧⌘M).
     override var keyCommands: [UIKeyCommand]? {
-        MarkdownAction.allCases.map { action in
+        MarkdownAction.allCases.compactMap { action in
+            guard let key = action.key else { return nil }
             let command = UIKeyCommand(title: action.title, action: #selector(performMarkdownCommand(_:)),
-                                       input: action.key.character, modifierFlags: action.key.shift ? [.command, .shift] : .command,
+                                       input: key.character, modifierFlags: key.shift ? [.command, .shift] : .command,
                                        propertyList: action.rawValue)
             command.wantsPriorityOverSystemBehavior = true
             return command

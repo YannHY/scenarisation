@@ -703,6 +703,26 @@ select.panel-select:disabled {
   padding-left: 20px;
 }
 
+:is(.markdown-preview, .markdown-content) .markdown-task {
+  list-style: none;
+}
+
+:is(.markdown-preview, .markdown-content) .markdown-task > input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0 1px 0 -20px;
+  vertical-align: -2px;
+  accent-color: #222;
+}
+
+[data-theme="dark"] :is(.markdown-preview, .markdown-content) .markdown-task > input[type="checkbox"] {
+  accent-color: #eee;
+}
+
+.markdown-preview .markdown-task > input:enabled {
+  cursor: pointer;
+}
+
 .markdown-preview blockquote {
   padding-left: 10px;
   border-left: 3px solid var(--line);
@@ -6418,6 +6438,13 @@ html[data-theme="dark"] body {
   border-top: 1px solid var(--line);
 }
 
+.modal.export-modal #export-modal-confirm-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+  box-shadow: none;
+  transform: none;
+}
+
 .modal.export-modal #export-result-text.panel-textarea {
   flex: 0 0 120px;
   min-height: 120px;
@@ -7206,6 +7233,7 @@ body.help-page {
     color: var(--help-accent);
     font-size: 0.6875rem;
     font-weight: 800;
+    white-space: nowrap;
 }
 [data-theme="dark"] html:has(body.help-page),
 [data-theme="dark"] body.help-page {

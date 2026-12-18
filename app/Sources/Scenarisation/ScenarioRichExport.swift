@@ -222,6 +222,10 @@ enum ExportHTML {
             case .list(let ordered, let items):
                 let tag = ordered ? "ol" : "ul"
                 return "<\(tag)>" + items.map { "<li>\(RichText.inline($0))</li>" }.joined() + "</\(tag)>"
+            case .tasks(let items):
+                return "<ul class=\"tasks\">" + items.map {
+                    "<li class=\"markdown-task\">\(RichText.taskBox($0.checked)) \(RichText.inline($0.text))</li>"
+                }.joined() + "</ul>"
             case .quote(let text): return "<blockquote><p>\(RichText.inline(text))</p></blockquote>"
             case .math(let formula, closed: true): return "<p class=\"math-block\">$$\n\(e(formula))\n$$</p>"
             case .math(let formula, closed: false): return "<p>$$<br>" + e(formula).replacingOccurrences(of: "\n", with: "<br>") + "</p>"
@@ -364,7 +368,7 @@ enum ExportHTML {
     .consignes{background:var(--tint);border-radius:12px;padding:2px 18px 12px;margin-top:14px}
     .consignes .label{color:var(--deep);margin-top:12px}
     .md p{margin:0 0 .6em}.md>:last-child{margin-bottom:0}
-    .md ul,.md ol{margin:0 0 .6em;padding-left:1.4em}.md li{margin:.15em 0}
+    .md ul,.md ol{margin:0 0 .6em;padding-left:1.4em}.md li{margin:.15em 0}.md ul.tasks{list-style:none;padding-left:.2em}
     .md blockquote{margin:0 0 .6em;padding:.15em 1em;border-left:3px solid rgba(16,24,40,.18);color:#475467}
     .md blockquote p{margin:0}.md blockquote+blockquote{margin-top:-.6em}
     .md h5,.md h6{font-size:15.5px;margin:.9em 0 .3em}.md h6{font-size:14.5px;color:#475467}
@@ -420,8 +424,12 @@ final class ExportWord {
 
     // Paragraphes et segments.
     struct RunStyle {
-        var bold = false, italic = false, caps = false
+        var bold = false, italic = false, caps = false, strike = false, underline = false, highlight = false
         var color: String?, size: Int?, font: String?, style: String?
+        /// `superscript` ou `subscript`.
+        var vertAlign: String?
+        /// Taille réduite de moitié en points, appliquée à la taille du style (balise `small`).
+        var smaller = false
         var xml: String {
             var props = ""
             if let style { props += "<w:rStyle w:val=\"\(style)\"/>" }
@@ -429,13 +437,19 @@ final class ExportWord {
             if bold { props += "<w:b/>" }
             if italic { props += "<w:i/>" }
             if caps { props += "<w:caps/>" }
+            if strike { props += "<w:strike/>" }
             if let color { props += "<w:color w:val=\"\(color)\"/>" }
-            if let size { props += "<w:sz w:val=\"\(size)\"/><w:szCs w:val=\"\(size)\"/>" }
+            if let size = size ?? (smaller ? 18 : nil) { props += "<w:sz w:val=\"\(size)\"/><w:szCs w:val=\"\(size)\"/>" }
+            if highlight { props += "<w:highlight w:val=\"yellow\"/>" }
+            if underline { props += "<w:u w:val=\"single\"/>" }
+            if let vertAlign { props += "<w:vertAlign w:val=\"\(vertAlign)\"/>" }
             return props.isEmpty ? "" : "<w:rPr>\(props)</w:rPr>"
         }
     }
     private static func run(_ text: String, _ style: RunStyle = RunStyle()) -> String {
-        "<w:r>\(style.xml)<w:t xml:space=\"preserve\">\(x(text))</w:t></w:r>"
+        // Un saut de ligne (balise `<br>`) devient un saut de ligne Word.
+        text.components(separatedBy: "\n").map { "<w:r>\(style.xml)<w:t xml:space=\"preserve\">\(x($0))</w:t></w:r>" }
+            .joined(separator: "<w:r><w:br/></w:r>")
     }
     /// Propriétés de paragraphe, dans l’ordre imposé par le schéma OOXML.
     private static func paragraph(_ runs: String, style: String? = nil, keepNext: Bool = false, numbering: Int? = nil,
@@ -464,6 +478,11 @@ final class ExportWord {
             if span.italic || span.math { style.italic = true }
             if span.code { style.font = "Menlo"; style.color = "B42318" }
             if span.math { style.font = "Cambria Math" }
+            if span.tags.contains("u") { style.underline = true }
+            if span.tags.contains("s") || span.tags.contains("del") { style.strike = true }
+            if span.tags.contains("mark") { style.highlight = true }
+            if span.tags.contains("small") { style.smaller = true }
+            if span.tags.contains("sup") { style.vertAlign = "superscript" } else if span.tags.contains("sub") { style.vertAlign = "subscript" }
             if let link = span.link {
                 links.append(link)
                 style.style = "Hyperlink"
@@ -485,6 +504,8 @@ final class ExportWord {
                 var id = 1
                 if ordered { orderedLists += 1; id = 1 + orderedLists }
                 return items.map { Self.paragraph(inline($0, base), style: "ListParagraph", numbering: id) }.joined()
+            case .tasks(let items):
+                return items.map { Self.paragraph(Self.run($0.checked ? "☑ " : "☐ ", base) + inline($0.text, base), style: "ListParagraph") }.joined()
             case .quote(let text):
                 return Self.paragraph(inline(text, base), style: "Quote")
             case .math(let formula, _):

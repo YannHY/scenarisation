@@ -7,7 +7,7 @@ window.LearningDesignerModules.createExports = ({
   labelForDeliveryMode, labelForSchoolSystem, labelForSchoolLevel, labelForType,
   labelForGroupMode, labelForTeachingMode, labelForSyncMode, labelForLocationMode,
   labelForEvaluationMode, aiasSummary, SELECTABLE_TOOLS_DATA, formatCompetencyLabel,
-  defaultSessionTitle, slidersToString, formatCompetencyShortCode
+  defaultSessionTitle, slidersToString, formatCompetencyShortCode, currentLang, t, renderMarkdown
 }) => {
 // Lire le document courant à chaque appel : il peut être remplacé par un import.
 function escapeHtmlWithBreaks(value) {
@@ -246,8 +246,8 @@ function wordMathParagraph(latex) {
   return `<m:oMathPara><m:oMathParaPr><m:jc m:val="centerGroup"/></m:oMathParaPr>${wordMath(latex)}</m:oMathPara>`;
 }
 
-function formatPedagogicalTime(days, hours, minutes) {
-  return `${Math.max(0, Number(days) || 0)} j ${Math.max(0, Number(hours) || 0)} h ${Math.max(
+function formatPedagogicalTime(days, hours, minutes, dayUnit = "j") {
+  return `${Math.max(0, Number(days) || 0)} ${dayUnit} ${Math.max(0, Number(hours) || 0)} h ${Math.max(
     0,
     Number(minutes) || 0
   )} min`;
@@ -680,6 +680,358 @@ function createZipArchive(files) {
   writeUint16(endRecord, 20, 0);
 
   return concatUint8Arrays([...localParts, centralDirectory, endRecord]);
+}
+
+function moodleFields(fields) {
+  const rows = fields.filter(([, value]) => value && value !== "-").map(([key, value]) =>
+    `<dt><strong>${escapeHtml(t(key))}</strong></dt><dd>${renderMarkdown(value)}</dd>`
+  );
+  return rows.length ? `<dl>${rows.join("")}</dl>` : "";
+}
+
+function moodleCourseGuide(sessionIds) {
+  const { meta } = getState();
+  const designed = splitMinutesToPedagogicalTime(totalExportDesignedMinutes(sessionIds), getDayHours());
+  const dayUnit = currentLang() === "en" ? "d" : "j";
+  return moodleFields([
+    ["metaDescriptionLabel", meta.description], ["metaCommandLabel", meta.command],
+    ["metaPersonasLabel", meta.personas], ["outcomesLabel", slidersToString(meta.sliders)],
+    ["metaDeliveryLabel", labelForDeliveryMode(meta.modeDelivery)],
+    ["metaSchoolSystemLabel", labelForSchoolSystem(meta.schoolSystem)],
+    ["metaLevelLabel", labelForSchoolLevel(meta.schoolLevel)], ["metaSizeLabel", meta.sizeClass],
+    ["metaDesignersLabel", meta.designers], ["metaTrainersLabel", meta.trainers],
+    ["metaLearningLabel", formatPedagogicalTime(meta.learningDays, meta.learningHours, meta.learningMinutes, dayUnit)],
+    ["metaDesignedLabel", formatPedagogicalTime(designed.days, designed.hours, designed.minutes, dayUnit)],
+    ["metaDayLabel", `${getDayHours()} h`], ["metaTeacherMaterialsLabel", meta.teacherMaterials]
+  ]);
+}
+
+function moodleSessionGuide(session, titles) {
+  const details = moodleFields([
+    ["sessionObjectivesLabel", session.objectives], ["sessionIntentionsLabel", session.intentions],
+    ["sessionNotesLabel", session.notes]
+  ]);
+  return details + session.activities.map((activity, index) => {
+    const tools = (activity.tools || []).map(id => {
+      const tool = SELECTABLE_TOOLS_DATA.find(candidate => candidate.id === id);
+      return tool ? formatCompetencyLabel(tool, currentLang()) : id;
+    });
+    return `<h3>${escapeHtml(titles[index])}</h3>` + moodleFields([
+      ["groupTitleType", labelForType(activity.type)], ["gridColDuration", `${activity.duration || 0} min`],
+      ["groupTitleGroup", labelForGroupMode(activity.groupMode)],
+      ["groupTitleTeaching", labelForTeachingMode(activity.teachingMode)],
+      ["groupTitlePacing", labelForSyncMode(activity.syncMode)],
+      ["groupTitleMode", labelForLocationMode(activity.locationMode)],
+      ["groupTitleEvaluation", labelForEvaluationMode(activity.evaluationMode)],
+      ["gridColAias", aiasSummary(activity.aias)], ["toolsAriaLabel", tools.join(", ")],
+      ["activityDescriptionLabel", activity.description], ["activityNotesLabel", activity.notes]
+    ]);
+  }).join("");
+}
+
+// Contenu commun aux deux exports Moodle : les fiches enseignant ne sont préparées que pour l’export complet.
+function moodleExportPlan(scope, sessionIds) {
+  const entries = getExportSessionEntries(sessionIds);
+  if (!entries.length) throw new Error(t("exportMoodleEmpty"));
+  const full = normalizeExportScope(scope) === "full";
+  return {
+    full,
+    courseTitle: getState().meta.name || t("exportMoodleCourse"),
+    courseGuide: full ? moodleCourseGuide(sessionIds) : "",
+    sections: entries.map(({ session, sessionIndex }) => {
+      const number = sessionIndex + 1;
+      const title = session.title || defaultSessionTitle(number);
+      const titles = session.activities.map((activity, index) =>
+        `${number}.${index + 1} ${String(activity.title || "").trim() || t("activityLabel")}`
+      );
+      return {
+        number, title, name: `${number}. ${title}`,
+        guide: full ? moodleSessionGuide(session, titles) : "",
+        activities: session.activities.map((activity, index) => ({
+          title: titles[index], body: renderMarkdown(activity.instructions || "")
+        }))
+      };
+    })
+  };
+}
+
+function moodleGuideTitle(title) {
+  return `${t("exportMoodleGuide")} — ${title}`;
+}
+
+function buildCommonCartridgeExportDocument(scope = "full", sessionIds = null) {
+  const plan = moodleExportPlan(scope, sessionIds);
+  const language = currentLang();
+  const resources = [];
+  const files = [];
+
+  function page(id, title, body, role) {
+    const path = `web_resources/${id}.html`;
+    files.push({ name: path, content: `<!doctype html>
+<html lang="${language}"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head>
+<body>${body || `<p>${escapeHtml(title)}</p>`}</body></html>` });
+    resources.push(`<resource identifier="res_${id}" type="webcontent" href="${path}">
+      <metadata><lomr:lom><lomr:educational><lomr:intendedEndUserRole>
+        <lomr:source>IMSGLC_CC_Rolesv1p1</lomr:source><lomr:value>${role}</lomr:value>
+      </lomr:intendedEndUserRole></lomr:educational></lomr:lom></metadata>
+      <file href="${path}"/>
+    </resource>`);
+    return `<item identifier="item_${id}" identifierref="res_${id}"><title>${escapeXml(title)}</title></item>`;
+  }
+
+  const sections = plan.sections.map((section, position) => {
+    const { number } = section;
+    const pages = [];
+    if (plan.full) {
+      if (position === 0) {
+        pages.push(page("course", moodleGuideTitle(plan.courseTitle), plan.courseGuide, "Instructor"));
+      }
+      if (section.guide) pages.push(page(`guide_${number}`, moodleGuideTitle(section.title), section.guide, "Instructor"));
+    }
+    section.activities.forEach((activity, index) => {
+      pages.push(page(`activity_${number}_${index + 1}`, activity.title, activity.body, "Learner"));
+    });
+    if (!section.activities.length) pages.push(page(`moment_${number}`, section.title, "", "Learner"));
+    return `<item identifier="section_${number}"><title>${escapeXml(section.name)}</title>${pages.join("\n")}</item>`;
+  });
+
+  const manifest = `<?xml version="1.0" encoding="UTF-8"?>
+<manifest xmlns="http://www.imsglobal.org/xsd/imsccv1p1/imscp_v1p1" identifier="scenarisation"
+  xmlns:lomm="http://ltsc.ieee.org/xsd/imsccv1p1/LOM/manifest"
+  xmlns:lomr="http://ltsc.ieee.org/xsd/imsccv1p1/LOM/resource">
+  <metadata>
+    <schema>IMS Common Cartridge</schema><schemaversion>1.1.0</schemaversion>
+    <lomm:lom><lomm:general><lomm:title><lomm:string language="${language}">${escapeXml(plan.courseTitle)}</lomm:string></lomm:title></lomm:general></lomm:lom>
+  </metadata>
+  <organizations><organization identifier="org" structure="rooted-hierarchy">
+    <item identifier="root">${sections.join("\n")}</item>
+  </organization></organizations>
+  <resources>${resources.join("\n")}</resources>
+</manifest>`;
+  return createZipArchive([
+    { name: "imsmanifest.xml", content: manifest.replace(XML_INVALID_CHARACTERS, "") },
+    ...files
+  ]);
+}
+
+const XML_INVALID_CHARACTERS = /[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g;
+
+// Sauvegarde Moodle sans donn\u00e9es d\u2019utilisateurs, calqu\u00e9e sur celles que produit Moodle.
+// Annoncer la 4.1 LTS \u00e9vite l\u2019avertissement \u00ab sauvegarde plus r\u00e9cente que le site \u00bb \u00e0 partir de cette version.
+const MOODLE_BACKUP_VERSION = "2022112800";
+const MOODLE_BACKUP_RELEASE = "4.1";
+const MOODLE_NULL = "$@NULL@$";
+const MOODLE_EMPTY_ROLES = "<roles>\n  <role_overrides>\n  </role_overrides>\n  <role_assignments>\n  </role_assignments>\n</roles>";
+const MOODLE_EMPTY_FILTERS = "<filters>\n  <filter_actives>\n  </filter_actives>\n  <filter_configs>\n  </filter_configs>\n</filters>";
+const MOODLE_EMPTY_GRADE_HISTORY = "<grade_history>\n  <grade_grades>\n  </grade_grades>\n</grade_history>";
+
+// Moodle limite les noms de section et de page \u00e0 255 caract\u00e8res dans ses versions 4.x.
+function clipText(value, length) {
+  return Array.from(String(value ?? "")).slice(0, length).join("");
+}
+
+function moodleXmlFields(fields, indent) {
+  return Object.entries(fields).map(([name, value]) =>
+    `${indent}<${name}>${value === null ? MOODLE_NULL : escapeXml(value)}</${name}>`
+  ).join("\n");
+}
+
+function buildMoodleBackupExportDocument(scope = "full", sessionIds = null, now = Date.now()) {
+  const plan = moodleExportPlan(scope, sessionIds);
+  const time = Math.floor(now / 1000);
+  const startDate = Math.floor(now / 86400000) * 86400;
+  const fullName = clipText(plan.courseTitle, 254);
+  const shortName = clipText(plan.courseTitle, 100);
+  const filename = "scenarisation.mbz";
+  const sections = [];
+  const activities = [];
+  const files = [];
+  const xml = (name, body) => files.push({
+    name, content: `<?xml version="1.0" encoding="UTF-8"?>\n${body.replace(XML_INVALID_CHARACTERS, "")}\n`
+  });
+
+  function addSection(name) {
+    const section = { id: sections.length + 1, number: sections.length, name, modules: [] };
+    sections.push(section);
+    return section;
+  }
+
+  // Les fiches enseignant sont masqu\u00e9es aux \u00e9l\u00e8ves ; les consignes restent visibles.
+  function addPage(section, name, content, visible) {
+    const id = activities.length + 1;
+    activities.push({ id, section, name: clipText(name, 255), content, visible: visible ? 1 : 0 });
+    section.modules.push(id);
+  }
+
+  const general = addSection(null);
+  if (plan.courseGuide) addPage(general, moodleGuideTitle(plan.courseTitle), plan.courseGuide, false);
+  plan.sections.forEach((moment) => {
+    const section = addSection(clipText(moment.name, 255));
+    if (moment.guide) addPage(section, moodleGuideTitle(moment.title), moment.guide, false);
+    moment.activities.forEach(activity => addPage(section, activity.title, activity.body, true));
+  });
+
+  const setting = (level, owner, name, value) => `      <setting>
+        <level>${level}</level>${owner ? `\n        <${level}>${owner}</${level}>` : ""}
+        <name>${escapeXml(name)}</name>
+        <value>${escapeXml(value)}</value>
+      </setting>`;
+  const rootSettings = {
+    filename, imscc11: 0, users: 0, anonymize: 0, role_assignments: 0, activities: 1, blocks: 1, files: 1,
+    filters: 1, comments: 0, badges: 1, calendarevents: 1, userscompletion: 0, logs: 0, grade_histories: 0,
+    groups: 1, competencies: 1, customfield: 1, contentbankcontent: 1, xapistate: 0, legacyfiles: 1
+  };
+  const settings = [
+    ...Object.entries(rootSettings).map(([name, value]) => setting("root", "", name, value)),
+    ...sections.flatMap((section) => {
+      const key = `section_${section.id}`;
+      return [
+        setting("section", key, `${key}_included`, 1),
+        setting("section", key, `${key}_userinfo`, 0),
+        ...section.modules.flatMap((id) => [
+          setting("activity", `page_${id}`, `page_${id}_included`, 1),
+          setting("activity", `page_${id}`, `page_${id}_userinfo`, 0)
+        ])
+      ];
+    })
+  ];
+
+  xml("moodle_backup.xml", `<moodle_backup>
+  <information>
+${moodleXmlFields({
+    name: filename, moodle_version: MOODLE_BACKUP_VERSION, moodle_release: `${MOODLE_BACKUP_RELEASE} (Build: 20221128)`,
+    backup_version: MOODLE_BACKUP_VERSION, backup_release: MOODLE_BACKUP_RELEASE, backup_date: time,
+    mnet_remoteusers: 0, include_files: 1, include_file_references_to_external_content: 0,
+    original_wwwroot: "https://scenarisation.eu", original_site_identifier_hash: "4e3d573d2260a524f7d719d536642a7f",
+    original_course_id: 2, original_course_format: "topics", original_course_fullname: fullName,
+    original_course_shortname: shortName, original_course_startdate: startDate, original_course_enddate: 0,
+    original_course_contextid: 2, original_system_contextid: 1
+  }, "    ")}
+    <details>
+      <detail backup_id="36773a247937616de883246d7d6ffc46">
+        <type>course</type>
+        <format>moodle2</format>
+        <interactive>1</interactive>
+        <mode>10</mode>
+        <execution>1</execution>
+        <executiontime>0</executiontime>
+      </detail>
+    </details>
+    <contents>
+      <activities>
+${activities.map(activity => `        <activity>
+${moodleXmlFields({
+    moduleid: activity.id, sectionid: activity.section.id, modulename: "page", title: activity.name,
+    directory: `activities/page_${activity.id}`, insubsection: ""
+  }, "          ")}
+        </activity>`).join("\n")}
+      </activities>
+      <sections>
+${sections.map(section => `        <section>
+${moodleXmlFields({
+    sectionid: section.id, title: section.name ?? String(section.number),
+    directory: `sections/section_${section.id}`, parentcmid: "", modname: ""
+  }, "          ")}
+        </section>`).join("\n")}
+      </sections>
+      <course>
+        <courseid>2</courseid>
+        <title>${escapeXml(shortName)}</title>
+        <directory>course</directory>
+      </course>
+    </contents>
+    <settings>
+${settings.join("\n")}
+    </settings>
+  </information>
+</moodle_backup>`);
+
+  xml("course/course.xml", `<course id="2" contextid="2">
+${moodleXmlFields({
+    shortname: shortName, fullname: fullName, idnumber: "", summary: "", summaryformat: 1, format: "topics",
+    showgrades: 1, newsitems: 0, startdate: startDate, enddate: 0, marker: 0, maxbytes: 0, legacyfiles: 0,
+    showreports: 0, visible: 1, groupmode: 0, groupmodeforce: 0, defaultgroupingid: 0, lang: "", theme: "",
+    timecreated: time, timemodified: time, requested: 0, showactivitydates: 0, showcompletionconditions: 1,
+    pdfexportfont: null, enablecompletion: 1, completionnotify: 0, enableaitools: null
+  }, "  ")}
+  <category id="1">
+    <name>Sc\u00e9narisation</name>
+    <description>${MOODLE_NULL}</description>
+  </category>
+  <tags>
+  </tags>
+  <customfields>
+  </customfields>
+  <courseformatoptions>
+${[["hiddensections", 1], ["coursedisplay", 0]].map(([name, value]) => `    <courseformatoption>
+${moodleXmlFields({ format: "topics", sectionid: 0, name, value }, "      ")}
+    </courseformatoption>`).join("\n")}
+  </courseformatoptions>
+</course>`);
+  xml("course/inforef.xml", "<inforef>\n</inforef>");
+  xml("course/roles.xml", MOODLE_EMPTY_ROLES);
+  xml("course/enrolments.xml", "<enrolments>\n  <enrols>\n  </enrols>\n</enrolments>");
+  xml("course/filters.xml", MOODLE_EMPTY_FILTERS);
+  xml("course/calendar.xml", "<events>\n</events>");
+  xml("course/competencies.xml", "<course_competencies>\n  <competencies>\n  </competencies>\n  <user_competencies>\n  </user_competencies>\n</course_competencies>");
+  xml("course/completiondefaults.xml", "<course_completion_defaults>\n</course_completion_defaults>");
+  xml("course/contentbank.xml", "<contents>\n</contents>");
+
+  sections.forEach((section) => {
+    const directory = `sections/section_${section.id}`;
+    xml(`${directory}/section.xml`, `<section id="${section.id}">
+${moodleXmlFields({
+      number: section.number, name: section.name, summary: "", summaryformat: 1,
+      sequence: section.modules.join(","), visible: 1, availabilityjson: null, component: null, itemid: null,
+      timemodified: time
+    }, "  ")}
+</section>`);
+    xml(`${directory}/inforef.xml`, "<inforef>\n</inforef>");
+  });
+
+  activities.forEach((activity) => {
+    const directory = `activities/page_${activity.id}`;
+    xml(`${directory}/module.xml`, `<module id="${activity.id}" version="${MOODLE_BACKUP_VERSION}">
+${moodleXmlFields({
+      modulename: "page", sectionid: activity.section.id, sectionnumber: activity.section.number, idnumber: "",
+      added: time, score: 0, indent: 0, visible: activity.visible, visibleoncoursepage: 1,
+      visibleold: activity.visible, groupmode: 0, groupingid: 0, completion: 0, completiongradeitemnumber: null,
+      completionpassgrade: 0, completionview: 0, completionexpected: 0, availability: null, showdescription: 0,
+      downloadcontent: 1, lang: ""
+    }, "  ")}
+  <tags>
+  </tags>
+</module>`);
+    xml(`${directory}/page.xml`, `<activity id="${activity.id}" moduleid="${activity.id}" modulename="page" contextid="${100 + activity.id}">
+  <page id="${activity.id}">
+${moodleXmlFields({
+      name: activity.name, intro: "", introformat: 1, content: activity.content, contentformat: 1,
+      legacyfiles: 0, legacyfileslast: null, display: 5,
+      displayoptions: 'a:2:{s:10:"printintro";s:1:"0";s:17:"printlastmodified";s:1:"1";}',
+      revision: 1, timemodified: time
+    }, "    ")}
+  </page>
+</activity>`);
+    xml(`${directory}/inforef.xml`, "<inforef>\n</inforef>");
+    xml(`${directory}/roles.xml`, MOODLE_EMPTY_ROLES);
+    xml(`${directory}/grades.xml`, "<activity_gradebook>\n  <grade_items>\n  </grade_items>\n  <grade_letters>\n  </grade_letters>\n</activity_gradebook>");
+    xml(`${directory}/grade_history.xml`, MOODLE_EMPTY_GRADE_HISTORY);
+    xml(`${directory}/filters.xml`, MOODLE_EMPTY_FILTERS);
+    xml(`${directory}/calendar.xml`, "<events>\n</events>");
+    xml(`${directory}/competencies.xml`, "<course_module_competencies>\n  <competencies>\n  </competencies>\n</course_module_competencies>");
+  });
+
+  // Sans gradebook.xml, Moodle cr\u00e9e lui-m\u00eame le carnet de notes du cours restaur\u00e9.
+  xml("files.xml", "<files>\n</files>");
+  xml("groups.xml", "<groups>\n  <groupings>\n  </groupings>\n</groups>");
+  xml("roles.xml", "<roles_definition>\n</roles_definition>");
+  xml("scales.xml", "<scales_definition>\n</scales_definition>");
+  xml("outcomes.xml", "<outcomes_definition>\n</outcomes_definition>");
+  xml("questions.xml", "<question_categories>\n</question_categories>");
+  xml("completion.xml", "<course_completion>\n</course_completion>");
+  xml("badges.xml", "<badges>\n</badges>");
+  xml("grade_history.xml", MOODLE_EMPTY_GRADE_HISTORY);
+  return createZipArchive(files);
 }
 
 let wordListNumberingInstances = [];
@@ -1389,8 +1741,9 @@ function excelColumnName(index) {
 
 return {
   normalizeExportScope, exportSessionKey, getExportSessionEntries,
-  buildStudentInstructionsData, buildMarkdownExport, buildHtmlExportDocument,
-  buildWordExportDocument, SPREADSHEET_COLUMNS, buildExcelExportDocument, createZipArchive
+  buildStudentInstructionsData, buildMarkdownExport, buildHtmlExportDocument, buildMoodleBackupExportDocument,
+  buildCommonCartridgeExportDocument, buildWordExportDocument, SPREADSHEET_COLUMNS, buildExcelExportDocument,
+  createZipArchive
 };
 };
 })();

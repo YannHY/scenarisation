@@ -507,7 +507,7 @@ PROMPT;
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" referrerpolicy="no-referrer">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="css/interface.css?v=20261124-rem">
+    <link rel="stylesheet" href="css/interface.css?v=<?= hash_file('sha256', __DIR__ . '/css/interface.css') ?>">
     <link rel="stylesheet" href="css/account-ui.css?v=20261124-rem">
     <link rel="stylesheet" href="css/account-pages.css?v=20261124-rem">
     <link rel="stylesheet" href="css/help-terminal.css?v=20261124-rem">
@@ -638,6 +638,21 @@ PROMPT;
                 </div>
                 <p>Le champ AIAS s’appuie sur <a href="https://aiassessmentscale.com/" target="_blank" rel="noopener noreferrer">The AI Assessment Scale 2.1</a>. Dans une activité, l’icône avec des étincelles signale ce réglage lié à l’intelligence artificielle. Après sélection, le bouton affiche directement le niveau choisi, de 1 à 5. Ces cinq niveaux décrivent des conceptions différentes de la tâche et ne constituent pas une progression.</p>
                 <p>Les descriptions, les consignes et les notes acceptent une mise en forme <a href="https://github.com/YannHY/cours/blob/master/Tech/Markdown/Apprendre%20le%20Markdown.md" title="Markdown">Markdown</a> légère. Une barre d’outils et un aperçu permettent de structurer plus facilement le texte. Ajoutez les liens directement avec la syntaxe <code>[titre](URL)</code>.</p>
+                <p>Pour créer une liste à cocher, commencez chaque ligne par <code>- [ ]</code> ou <code>- [x]</code>. Quittez le champ pour cocher ou décocher les cases dans l’aperçu. Sur la page partagée, elles restent en lecture seule.</p>
+                <h3 id="balises-html">Balises HTML</h3>
+                <p>Dans les descriptions, les consignes et les notes, saisissez les balises directement dans le texte. Quittez le champ pour voir le résultat. Utilisez les balises sans attributs et fermez-les sur la même ligne, sauf <code>&lt;br&gt;</code>.</p>
+                <ul>
+                    <li><strong>Exposant</strong>&nbsp;: <code>6&lt;sup&gt;e&lt;/sup&gt;</code> → 6<sup>e</sup></li>
+                    <li><strong>Indice</strong>&nbsp;: <code>H&lt;sub&gt;2&lt;/sub&gt;O</code> → H<sub>2</sub>O</li>
+                    <li><strong>Gras</strong>&nbsp;: <code>&lt;strong&gt;Paris&lt;/strong&gt;</code> ou <code>&lt;b&gt;Paris&lt;/b&gt;</code> → <strong>Paris</strong></li>
+                    <li><strong>Italique</strong>&nbsp;: <code>&lt;em&gt;Rome&lt;/em&gt;</code> ou <code>&lt;i&gt;Rome&lt;/i&gt;</code> → <em>Rome</em></li>
+                    <li><strong>Souligné</strong>&nbsp;: <code>&lt;u&gt;Berlin&lt;/u&gt;</code> → <u>Berlin</u></li>
+                    <li><strong>Barré</strong>&nbsp;: <code>&lt;s&gt;1788&lt;/s&gt;</code> ou <code>&lt;del&gt;1788&lt;/del&gt;</code> → <s>1788</s></li>
+                    <li><strong>Surligné</strong>&nbsp;: <code>&lt;mark&gt;1789&lt;/mark&gt;</code> → <mark>1789</mark></li>
+                    <li><strong>Petit texte</strong>&nbsp;: <code>&lt;small&gt;Note&lt;/small&gt;</code> → <small>Note</small></li>
+                    <li><strong>Code en ligne</strong>&nbsp;: <code>&lt;code&gt;x = 2&lt;/code&gt;</code> → <code>x = 2</code></li>
+                    <li><strong>Saut de ligne</strong>&nbsp;: <code>Paris&lt;br&gt;Rome</code> → Paris<br>Rome</li>
+                </ul>
                 <h3 id="formules-latex">Écrire des formules mathématiques avec LaTeX</h3>
                 <p>Dans un champ compatible Markdown, ouvrez l’éditeur en plein écran puis cliquez sur le bouton <strong>∑</strong>. L’assistant LaTeX permet de saisir une formule, de vérifier immédiatement son aperçu et de partir de modèles classés par catégories : essentiels, opérateurs, relations, ensembles, lettres grecques et structures. Ces modèles restent facultatifs : vous pouvez saisir directement toute formule prise en charge par le moteur de rendu.</p>
                 <div class="help-table-wrap">
@@ -853,12 +868,15 @@ PROMPT;
                             <tr><td><span class="help-format-badge">JSON</span></td><td>Conserver toutes les données structurées ou travailler avec le CLI.</td><td>C’est le format le plus fidèle pour l’échange technique, la réimportation et la conservation du code LaTeX.</td></tr>
                             <tr><td><span class="help-format-badge">Excel</span></td><td>Analyser, filtrer ou retravailler les activités dans un tableur.</td><td>Le fichier <code>.xlsx</code> conserve le code LaTeX sous forme de texte.</td></tr>
                             <tr><td><span class="help-format-badge">Word</span></td><td>Relire, annoter, imprimer ou diffuser un document bureautique.</td><td>Le fichier <code>.docx</code> convertit les formules en équations Word.</td></tr>
+                            <tr><td><span class="help-format-badge">Moodle</span></td><td>Créer un cours Moodle avec une section par moment et une page de consignes par activité.</td><td>Dans Moodle, choisissez «&nbsp;Réutilisation de cours&nbsp;» puis «&nbsp;Restaurer&nbsp;», et déposez le fichier .mbz. Les fiches enseignant y sont masquées aux élèves.</td></tr>
+                            <tr><td><span class="help-format-badge">Common Cartridge</span></td><td>Transférer le scénario vers Moodle ou une autre plateforme d’apprentissage.</td><td>Le fichier .imscc suit une norme reconnue par plusieurs plateformes. Dans Moodle, restaurez-le de la même façon, sans le décompresser.</td></tr>
                         </tbody>
                     </table>
                 </div>
                 <p>Les exports JSON et Markdown d’un scénario dérivé, ainsi que les sauvegardes ZIP, conservent le suivi de son origine afin que l’attribution accompagne le contenu hors de l’application.</p>
                 <p>Pour exporter, cliquez sur <strong>Exporter</strong>, choisissez le format et le nom du fichier, puis prévisualisez le contenu lorsqu’il s’agit d’un format textuel. Vous pouvez le copier ou le télécharger.</p>
                 <p>La même fenêtre permet de choisir le contenu exporté&nbsp;: l’<strong>Export enseignant</strong> reprend toutes les informations du scénario, tandis que l’<strong>Export élève</strong> ne conserve que les séances, les activités et les consignes adressées aux élèves. Vous pouvez aussi limiter l’export à certains moments.</p>
+                <p>Pour Moodle, choisissez l’export élève si vous ne souhaitez transmettre que les consignes. L’export enseignant ajoute des fiches contenant notamment vos notes. Elles sont masquées aux élèves dans le fichier .mbz&nbsp;; avec le fichier .imscc, vérifiez leur visibilité après la restauration. Les activités sont des pages de contenu, pas des devoirs ou des tests notés.</p>
                 <h3 id="modeles">Partir d’un modèle</h3>
                 <p class="help-spaced">Le bouton <strong>Importer</strong> ouvre une fenêtre qui propose d’abord une bibliothèque de scénarios génériques et préremplis&nbsp;: introduire un chapitre, étude de documents, débat argumenté, exposé, tâche complexe, séance avec IA encadrée… Les moments, les durées, les types d’apprentissage, les modalités, les acquis Bloom et les niveaux AIAS sont déjà posés&nbsp;; il reste à remplacer les jalons entre crochets, comme <code>[MATIÈRE]</code> ou <code>[NOTION 1]</code>, par le contenu de votre discipline. La page <a href="models.php">Modèles de scénarios</a> présente l’ensemble de la bibliothèque et permet de télécharger chaque modèle au format JSON.</p>
                 <p>Depuis la page <a href="new-design.php">Nouveau scénario</a>, la bibliothèque de modèles et celle des scénarios partagés se filtrent par recherche, famille, durée, nombre de moments, mode de diffusion et type d’apprentissage. Les scénarios partagés se filtrent en plus par système scolaire, cycle, niveau et compétence.</p>
@@ -883,7 +901,7 @@ PROMPT;
                 <h3 id="markdown-structure">Structure attendue</h3>
                 <div class="help-code-wrap">
                     <button class="help-copy-btn" type="button" aria-label="Copier l’exemple Markdown" title="Copier"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
-                    <pre class="help-code"># Titre du scénario
+                    <pre class="help-code"># Comparer deux sources
 
 ## Paramètres
 
@@ -891,49 +909,49 @@ PROMPT;
 - Système scolaire: France
 - Niveau: 4e
 - Taille du groupe: 24
-- Concepteur(s): Nom
-- Enseignant(s): Nom
-- Durée prévue: 1 j 2 h 30 min
-- Durée conçue: 0 j 1 h 30 min
+- Concepteur(s): Alex Martin
+- Enseignant(s): Alex Martin
+- Durée prévue: 0 j 0 h 30 min
+- Durée conçue: 0 j 0 h 30 min
 - 1 jour = 7 heures
 
 ### Description
-Description générale du scénario.
+Deux articles présentent le même événement.
 
 ### Commande institutionnelle
-Contexte ou demande de départ.
+Éducation aux médias et à l’information.
 
 ### Matériel enseignant
-Vidéoprojecteur et tablettes.
+Deux articles et un vidéoprojecteur.
 
 ### Objectifs
-Objectifs généraux de la formation.
+Apprendre à vérifier une information.
 
 ### Acquis d'apprentissage
-- Comparer : comparer deux solutions
+- Comparer&nbsp;: relever deux différences entre les articles.
 
 ## Séances
 
-## 1. Première séance
+## 1. Vérifier les sources
 &gt; Objectifs:
-&gt; Objectifs de la séance
+&gt; Distinguer les faits des opinions.
 &gt; Choix pédagogiques:
-&gt; Intentions pédagogiques
+&gt; Confronter les lectures en binômes.
 &gt; Notes:
-&gt; Notes de la séance
+&gt; Prévoir cinq minutes de mise en commun.
 
 ### 1.1 Investiguer
-- Titre: Comparer trois propositions
+- Titre: Quel article est le plus fiable ?
 - Durée: 30 min
 - Groupe: Sous-groupes
 - Enseignement: Enseignement guidé
 - Rythme: Synchrone
 - Modalité: En classe
 - Évaluation: Formative
-- AIAS: AIAS 3 · Collaboration avec l’IA
-- Description: Consultez [cet exemple](https://example.com), puis comparez les propositions.
-- Consignes pour les élèves: Lisez les documents puis justifiez votre réponse.
-- Compétences: A6 - Exemple de compétence</pre>
+- AIAS: AIAS 1
+- Description: Les binômes comparent les deux articles.
+- Consignes pour les élèves: Relevez deux différences et justifiez votre choix.
+- Compétences: Pensée critique</pre>
                 </div>
                 <h3 id="markdown-numerotation">Règles de numérotation</h3>
                 <p>Chaque moment doit commencer par un titre de niveau 2 numéroté, et chaque activité par un titre de niveau 3 :</p>
@@ -949,10 +967,10 @@ Objectifs généraux de la formation.
                         <tbody>
                             <tr><td>Type</td><td><code>Non défini</code>, <code>Lire / Regarder / Écouter</code>, <code>Investiguer</code>, <code>Pratiquer</code>, <code>Produire</code>, <code>Discuter</code>, <code>Collaborer</code></td></tr>
                             <tr><td>Groupe</td><td><code>Groupe entier</code>, <code>Sous-groupes</code>, <code>Individuel</code></td></tr>
-                            <tr><td>Enseignement</td><td><code>Enseignement dirigé</code>, <code>Enseignement guidé</code>, <code>Enseignement accompagné</code>, <code>Enseignement en autonomie</code></td></tr>
+                            <tr><td>Enseignement</td><td><code>À définir</code>, <code>Enseignement dirigé</code>, <code>Enseignement guidé</code>, <code>Enseignement accompagné</code>, <code>Enseignement en autonomie</code></td></tr>
                             <tr><td>Rythme</td><td><code>Synchrone</code>, <code>Asynchrone</code></td></tr>
                             <tr><td>Modalité</td><td><code>En classe</code>, <code>Sur site</code>, <code>En ligne</code>, <code>Hybride</code>, <code>Autre</code></td></tr>
-                            <tr><td>Évaluation</td><td><code>Aucune</code>, <code>Diagnostique</code>, <code>Formative</code>, <code>Sommative</code>, <code>Certificative</code></td></tr>
+                            <tr><td>Évaluation</td><td><code>Aucune évaluation</code>, <code>Diagnostique</code>, <code>Formative</code>, <code>Sommative</code>, <code>Certificative</code></td></tr>
                             <tr><td>AIAS</td><td><code>À définir</code>, <code>Non pertinent</code>, <code>AIAS 1</code> à <code>AIAS 5</code></td></tr>
                         </tbody>
                     </table>
@@ -1354,7 +1372,7 @@ window.helpPromptTranslations = <?= json_encode([
     ],
 ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
-<script src="js/help-i18n.js?v=20261209-updates"></script>
+<script src="js/help-i18n.js?v=<?= hash_file('sha256', __DIR__ . '/js/help-i18n.js') ?>"></script>
 <script>
 var initialHelpLanguage = 'fr';
 try {

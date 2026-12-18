@@ -2,11 +2,16 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum ScenarioFormat: String, CaseIterable, Identifiable {
-    case json, markdown = "md", html, word = "docx", excel = "xlsx", csv
+    case json, markdown = "md", html, word = "docx", excel = "xlsx", csv, moodle = "mbz", commonCartridge = "imscc"
     var id: String { rawValue }
     var label: String {
-        switch self { case .json: "JSON"; case .markdown: "Markdown"; case .html: "HTML"; case .word: "Word"; case .excel: "Excel"; case .csv: "CSV" }
+        switch self {
+        case .json: "JSON"; case .markdown: "Markdown"; case .html: "HTML"; case .word: "Word"; case .excel: "Excel"; case .csv: "CSV"
+        case .moodle: "Moodle (.mbz)"; case .commonCartridge: "Common Cartridge (.imscc)"
+        }
     }
+    /// Cours pour une plateforme d’apprentissage : il faut au moins un moment.
+    var isCourse: Bool { self == .moodle || self == .commonCartridge }
 }
 
 struct ScenarioExportView: View {
@@ -34,7 +39,7 @@ struct ScenarioExportView: View {
                 } header: {
                     Text("Exporter le scénario")
                 } footer: {
-                    Text(students ? LocalizedStringKey("Les moments, les activités et les consignes destinées aux élèves.") : LocalizedStringKey("Toutes les informations du scénario pédagogique."))
+                    Text(footer)
                 }
                 Section(L10n.fmt("Moments à exporter (%lld/%lld)", selected.count, scenario.moments.count)) {
                     ForEach(scenario.moments) { moment in
@@ -48,7 +53,7 @@ struct ScenarioExportView: View {
                 Button("Fermer") { dismiss() }.keyboardShortcut(.cancelAction).studioButtons()
                 Spacer()
                 Button { export() } label: { ActionLabel(title: L10n.tr("Exporter…"), icon: "export") }
-                    .disabled(!scenario.moments.isEmpty && selected.isEmpty)
+                    .disabled((format.isCourse || !scenario.moments.isEmpty) && selected.isEmpty)
                     .keyboardShortcut(.defaultAction).studioButtons(prominent: true)
             }.padding([.horizontal, .bottom], 20).padding(.top, 4)
         }
@@ -64,6 +69,21 @@ struct ScenarioExportView: View {
         }
 #endif
     }
+    private var footer: String {
+        switch format {
+        case .moodle:
+            if selected.isEmpty { return L10n.tr("Sélectionnez au moins un moment pour ce format.") }
+            return L10n.tr("Dans Moodle, utilisez « Restaurer » avec le fichier .mbz.")
+                + (students ? "" : " " + L10n.tr("Les notes figurent dans des fiches enseignant masquées aux élèves."))
+        case .commonCartridge:
+            if selected.isEmpty { return L10n.tr("Sélectionnez au moins un moment pour ce format.") }
+            return L10n.tr("Dans Moodle, utilisez « Restaurer » avec le fichier .imscc sans le décompresser. D’autres plateformes acceptent aussi ce format.")
+                + (students ? "" : " " + L10n.tr("Les notes sont incluses. Vérifiez la visibilité des fiches enseignant avant d’ouvrir le cours aux élèves."))
+        default:
+            return students ? L10n.tr("Les moments, les activités et les consignes destinées aux élèves.") : L10n.tr("Toutes les informations du scénario pédagogique.")
+        }
+    }
+
     private func export() {
         do {
             let data = try ScenarioExporter.data(scenario, format: format, students: students, moments: selected)
@@ -118,6 +138,8 @@ enum ScenarioExporter {
             return Data(("\u{feff}" + text).utf8)
         case .word: return try ExportWord.document(scenario, students: students)
         case .excel: return excel(scenario, students: students)
+        case .moodle: return ExportMoodleBackup.document(try MoodleCourse(scenario, students: students))
+        case .commonCartridge: return ExportCommonCartridge.document(try MoodleCourse(scenario, students: students))
         }
     }
     static func markdown(_ scenario: Scenario, students: Bool) -> String {

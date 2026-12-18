@@ -268,7 +268,15 @@ struct ExpandableText: View {
     var focus: String? = nil
     @State private var expanded = false
     @Environment(CollaborationSession.self) private var collaboration: CollaborationSession?
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.scenarioReadOnly) private var readOnly
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Rendu web (formules) : un calque doit capter le clic. Le rendu natif laisse passer les clics des cases à cocher.
+    private var usesWebPreview: Bool { RichText.containsMath(text) }
+    private var taskToggle: ((Int) -> Void)? {
+        guard enabled, !readOnly, !usesWebPreview else { return nil }
+        return { toggleTask($0) }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
@@ -281,13 +289,15 @@ struct ExpandableText: View {
                 if isEmpty {
                     Text("Cliquer pour rédiger").font(.callout).foregroundStyle(.tertiary)
                 } else {
-                    MarkdownPreview(text: text).equatable()
+                    MarkdownPreview(text: text, onToggleTask: taskToggle).equatable()
                 }
             }
             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
             .background(StudioStyle.field.opacity(0.6), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(Rectangle())
+            .onTapGesture { expanded = true }
             // Le calque capte le clic avant le rendu web, pour ouvrir l’éditeur agrandi.
-            .overlay { Color.clear.contentShape(Rectangle()).onTapGesture { expanded = true } }
+            .overlay { Color.clear.contentShape(Rectangle()).onTapGesture { expanded = true }.allowsHitTesting(usesWebPreview) }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(label)
             .accessibilityValue(isEmpty ? L10n.tr("Vide") : text)
@@ -304,6 +314,13 @@ struct ExpandableText: View {
             if open { collaboration.editingField = focus }
             else if collaboration.editingField == focus { collaboration.editingField = nil }
         }
+    }
+}
+
+extension ExpandableText {
+    /// Case cochée dans l’aperçu, comme sur le site lorsque le champ n’est pas en cours de saisie.
+    private func toggleTask(_ line: Int) {
+        if let toggled = RichText.toggleTask(text, line: line) { text = toggled }
     }
 }
 

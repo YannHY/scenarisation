@@ -286,6 +286,18 @@
         ". Dans une activité, l’icône avec des étincelles signale ce réglage lié à l’intelligence artificielle. Après sélection, le bouton affiche directement le niveau choisi, de 1 à 5. Ces cinq niveaux décrivent des conceptions différentes de la tâche et ne constituent pas une progression.": ". In an activity, the sparkles icon identifies this artificial-intelligence setting. Once selected, the button directly displays the chosen level, from 1 to 5. These five levels describe different task designs and do not form a progression.",
         "Les descriptions, les consignes et les notes acceptent une mise en forme": "Descriptions, instructions, and notes support light",
         "légère. Une barre d’outils et un aperçu permettent de structurer plus facilement le texte. Ajoutez les liens directement avec la syntaxe": "formatting. A toolbar and preview make the text easier to structure. Add links directly using the syntax",
+        "Pour créer une liste à cocher, commencez chaque ligne par": "To create a checklist, start each line with",
+        ". Quittez le champ pour cocher ou décocher les cases dans l’aperçu. Sur la page partagée, elles restent en lecture seule.": ". Leave the field to check or uncheck items in the preview. Checkboxes are read-only on the shared page.",
+        "Balises HTML": "HTML tags",
+        "Dans les descriptions, les consignes et les notes, saisissez les balises directement dans le texte. Quittez le champ pour voir le résultat. Utilisez les balises sans attributs et fermez-les sur la même ligne, sauf": "Type tags directly in descriptions, instructions and notes. Leave the field to see the result. Use tags without attributes and close them on the same line, except for",
+        "Exposant": "Superscript",
+        "Indice": "Subscript",
+        "Souligné": "Underline",
+        "Barré": "Strikethrough",
+        "Surligné": "Highlight",
+        "Petit texte": "Small text",
+        "Code en ligne": "Inline code",
+        "Saut de ligne": "Line break",
         "Raccourcis clavier Markdown": "Markdown keyboard shortcuts",
         "Lorsque le curseur se trouve dans un champ compatible Markdown, utilisez": "When the cursor is in a Markdown-enabled field, use",
         "sur macOS ou": "on macOS or",
@@ -444,6 +456,11 @@
         "Analyser, filtrer ou retravailler les activités dans un tableur.": "Analyse, filter, or rework activities in a spreadsheet.",
         "Le fichier": "The",
         "Relire, annoter, imprimer ou diffuser un document bureautique.": "Review, annotate, print, or distribute an office document.",
+        "Créer un cours Moodle avec une section par moment et une page de consignes par activité.": "Create a Moodle course with a section for each moment and an instructions page for each activity.",
+        "Dans Moodle, choisissez « Réutilisation de cours » puis « Restaurer », et déposez le fichier .mbz. Les fiches enseignant y sont masquées aux élèves.": "In Moodle, choose Course reuse, then Restore, and upload the .mbz file. Teacher guides are hidden from students.",
+        "Transférer le scénario vers Moodle ou une autre plateforme d’apprentissage.": "Transfer the scenario to Moodle or another learning platform.",
+        "Le fichier .imscc suit une norme reconnue par plusieurs plateformes. Dans Moodle, restaurez-le de la même façon, sans le décompresser.": "The .imscc file follows a standard supported by several platforms. In Moodle, restore it the same way, without unzipping it.",
+        "Pour Moodle, choisissez l’export élève si vous ne souhaitez transmettre que les consignes. L’export enseignant ajoute des fiches contenant notamment vos notes. Elles sont masquées aux élèves dans le fichier .mbz ; avec le fichier .imscc, vérifiez leur visibilité après la restauration. Les activités sont des pages de contenu, pas des devoirs ou des tests notés.": "For Moodle, choose the student export if you only want to share instructions. The teacher export adds guides that include your notes. They are hidden from students in the .mbz file; with the .imscc file, check their visibility after restoring. Activities are content pages, not assignments or graded quizzes.",
         "Pour exporter, cliquez sur": "To export, select",
         "Exporter": "Export",
         ", choisissez le format et le nom du fichier, puis prévisualisez le contenu lorsqu’il s’agit d’un format textuel. Vous pouvez le copier ou le télécharger.": ", choose the format and filename, then preview text-based formats. You can copy or download the result.",
@@ -586,6 +603,119 @@
         });
     }
 
+    function translateMarkdownExamples(root) {
+        var section = root.querySelector('#markdown');
+        if (!section) return;
+        var labels = {
+            "## Paramètres": "## Settings",
+            "## Séances": "## Sessions",
+            "### Matériel enseignant": "### Teacher materials",
+            "Non défini": "Undefined",
+            "Lire / Regarder / Écouter": "Read / Watch / Listen",
+            "Investiguer": "Investigate",
+            "Pratiquer": "Practice",
+            "Produire": "Produce",
+            "Discuter": "Discuss",
+            "Collaborer": "Collaborate",
+            "Groupe entier": "Whole class",
+            "Sous-groupes": "Sub-groups",
+            "Individuel": "Individual",
+            "Enseignement dirigé": "Teacher-directed",
+            "Enseignement guidé": "Teacher-guided",
+            "Enseignement accompagné": "Teacher-supported",
+            "Enseignement en autonomie": "Independent work",
+            "Synchrone": "Synchronous",
+            "Asynchrone": "Asynchronous",
+            "En classe": "Classroom-based",
+            "Sur site": "Place-based",
+            "En ligne": "Online",
+            "Hybride": "Blended",
+            "Autre": "Other",
+            "Aucune évaluation": "No assessment",
+            "Diagnostique": "Diagnostic",
+            "Sommative": "Summative",
+            "Certificative": "Certifying",
+            "À définir": "To be defined",
+            "Non pertinent": "Not applicable",
+            "- Mode:": "- Mode:",
+            "- Système scolaire:": "- School system:",
+            "- Niveau:": "- Level:",
+            "- Taille du groupe:": "- Group size:",
+            "- Concepteur(s):": "- Designer(s):",
+            "- Enseignant(s):": "- Teacher(s):",
+            "- Durée prévue:": "- Planned time:",
+            "- Durée conçue:": "- Designed time:",
+            "- Comparer :": "- Compare :",
+            "- Titre:": "- Title:",
+            "- Durée:": "- Duration:",
+            "- Groupe:": "- Group:",
+            "- Enseignement:": "- Teaching:",
+            "- Rythme:": "- Pacing:",
+            "- Modalité:": "- Mode of delivery:",
+            "- Évaluation:": "- Assessment:",
+            "- AIAS:": "- AIAS:",
+            "- Description:": "- Description:",
+            "- Consignes pour les élèves:": "- Instructions for students:",
+            "- Compétences:": "- Competencies:"
+        };
+        section.querySelectorAll('code').forEach(function (element) {
+            var label = element.textContent;
+            if (Object.prototype.hasOwnProperty.call(labels, label)) element.textContent = labels[label];
+        });
+        section.querySelector('#markdown-structure + .help-code-wrap pre').textContent = `# Comparing two sources
+
+## Settings
+
+- Mode: Blended
+- School system: France
+- Level: 4e
+- Group size: 24
+- Designer(s): Alex Martin
+- Teacher(s): Alex Martin
+- Planned time: 0 d 0 h 30 min
+- Designed time: 0 d 0 h 30 min
+- 1 day = 7 hours
+
+### Description
+Two articles cover the same event.
+
+### Institutional brief
+Media and information literacy.
+
+### Teacher materials
+Two articles and a projector.
+
+### Objectives
+Learn how to verify information.
+
+### Learning outcomes
+- Compare : identify two differences between the articles.
+
+## Sessions
+
+## 1. Checking sources
+> Objectives:
+> Distinguish facts from opinions.
+> Pedagogical choices:
+> Have students compare their readings in pairs.
+> Notes:
+> Allow five minutes for a class discussion.
+
+### 1.1 Investigate
+- Title: Which article is more reliable?
+- Duration: 30 min
+- Group: Sub-groups
+- Teaching: Teacher-guided
+- Pacing: Synchronous
+- Mode of delivery: Classroom-based
+- Assessment: Formative
+- AIAS: AIAS 1
+- Description: Pairs compare the two articles.
+- Instructions for students: Identify two differences and justify your choice.
+- Competencies: Critical thinking`;
+        section.querySelector('#markdown-numerotation + p + .help-code-wrap pre').textContent = '## 1. Moment title\n### 1.1 Activity type';
+    }
+
     function apply(lang, prompts) {
         if (lang !== 'en') return;
         var root = document.querySelector('.help-shell');
@@ -593,6 +723,7 @@
         document.title = 'Help | Scénarisation';
         replaceTextNodes(root);
         replaceAttributes(root);
+        translateMarkdownExamples(root);
         root.querySelectorAll('[data-help-prompt]').forEach(function (field) {
             var key = field.dataset.helpPrompt;
             if (prompts && prompts.en && prompts.en[key]) field.value = prompts.en[key];

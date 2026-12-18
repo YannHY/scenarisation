@@ -6,8 +6,8 @@ import WebKit
 
 // MARK: - Markdown léger → HTML
 
-/// Rendu Markdown du site (titres, gras, italique, listes, citations, liens) ; les formules
-/// `$…$` et `$$…$$` sont protégées puis composées par KaTeX dans la vue web.
+/// Rendu Markdown du site (titres, gras, italique, listes, listes à cocher, citations, liens, quelques balises HTML) ;
+/// les formules `$…$` et `$$…$$` sont protégées puis composées par KaTeX dans la vue web.
 enum RichText {
     static func escape(_ value: String) -> String {
         guard value.utf8.contains(where: { $0 == 0x26 || $0 == 0x3C || $0 == 0x3E || $0 == 0x22 }) else { return value }
@@ -30,6 +30,15 @@ enum RichText {
     private static let bulletPattern = try! NSRegularExpression(pattern: #"^[-*+]\s+(.+)$"#)
     private static let numberPattern = try! NSRegularExpression(pattern: #"^\d+[.)]\s+(.+)$"#)
     private static let quotePattern = try! NSRegularExpression(pattern: #"^>\s?(.*)$"#)
+    /// Élément de liste à cocher : `- [ ] …` ou `- [x] …`, mais pas un lien `- [titre](…)`.
+    static let taskPattern = try! NSRegularExpression(pattern: #"^(\s*)([-*])\s*\[([ xX])\](?!\()\s*(.*)$"#)
+    /// Balises HTML acceptées dans le texte, sans attributs, comme sur le site.
+    static let simpleTags = ["sup", "sub", "strong", "em", "b", "i", "u", "s", "del", "mark", "small", "code"]
+    private static let escapedBreak = try! NSRegularExpression(pattern: #"&lt;br\s*/?&gt;"#, options: .caseInsensitive)
+    private static let escapedTag = try! NSRegularExpression(
+        pattern: "&lt;(/?)(\(simpleTags.joined(separator: "|")))&gt;", options: .caseInsensitive)
+    private static let rawBreak = try! NSRegularExpression(pattern: #"<br\s*/?>"#, options: .caseInsensitive)
+    private static let rawTag = try! NSRegularExpression(pattern: "<(/?)(\(simpleTags.joined(separator: "|")))>", options: .caseInsensitive)
     private static let link = try! NSRegularExpression(pattern: #"\[([^\]\n]+)\]\(((?:https?://|mailto:)[^\s)<]+)\)"#, options: .caseInsensitive)
 
     private static func replace(_ regex: NSRegularExpression, in text: String, with template: String) -> String {
@@ -55,7 +64,7 @@ enum RichText {
         } else {
             protected = text
         }
-        var html = escape(protected)
+        var html = simpleHTML(escape(protected))
         if html.utf8.contains(0x60) { html = replace(code, in: html, with: "<code>$1</code>") }
         if html.utf8.contains(0x2A) {
             html = replace(bold, in: html, with: "<strong>$1</strong>")
@@ -68,6 +77,70 @@ enum RichText {
         return html
     }
 
+    /// Rétablit les balises autorisées dans un texte déjà échappé. Comme sur le site, une balise fermante
+    /// orpheline reste du texte, et un texte dont une balise reste ouverte est affiché tel quel.
+    static func simpleHTML(_ escaped: String) -> String {
+        guard escaped.contains("&lt;") else { return escaped }
+        let withBreaks = replace(escapedBreak, in: escaped, with: "<br>")
+        var stack: [String] = []
+        var output = ""
+        let ns = withBreaks as NSString
+        var cursor = 0
+        for match in escapedTag.matches(in: withBreaks, range: NSRange(location: 0, length: ns.length)) {
+            output += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            cursor = match.range.location + match.range.length
+            let closing = match.range(at: 1).length > 0
+            let tag = ns.substring(with: match.range(at: 2)).lowercased()
+            if closing {
+                guard stack.last == tag else { output += ns.substring(with: match.range); continue }
+                stack.removeLast()
+            } else {
+                stack.append(tag)
+            }
+            output += "<\(closing ? "/" : "")\(tag)>"
+        }
+        output += ns.substring(from: cursor)
+        return stack.isEmpty ? output : withBreaks
+    }
+
+    /// Repère les balises autorisées d’un texte brut et les remplace par des caractères à usage privé
+    /// (U+E100 + n pour l’ouverture, U+E180 + n pour la fermeture), que les règles Markdown laissent passer.
+    /// Renvoie nil s’il n’y a aucune balise à interpréter.
+    private static func markTags(_ text: String) -> String? {
+        guard text.utf8.contains(0x3C) else { return nil }
+        let withBreaks = replace(rawBreak, in: text, with: "\n")
+        var stack: [Int] = []
+        var output = ""
+        let ns = withBreaks as NSString
+        var cursor = 0
+        var found = withBreaks != text
+        for match in rawTag.matches(in: withBreaks, range: NSRange(location: 0, length: ns.length)) {
+            output += ns.substring(with: NSRange(location: cursor, length: match.range.location - cursor))
+            cursor = match.range.location + match.range.length
+            let closing = match.range(at: 1).length > 0
+            let tag = simpleTags.firstIndex(of: ns.substring(with: match.range(at: 2)).lowercased())!
+            if closing {
+                guard stack.last == tag else { output += ns.substring(with: match.range); continue }
+                stack.removeLast()
+            } else {
+                stack.append(tag)
+            }
+            output.unicodeScalars.append(Unicode.Scalar((closing ? 0xE180 : 0xE100) + tag)!)
+            found = true
+        }
+        output += ns.substring(from: cursor)
+        guard found else { return nil }
+        return stack.isEmpty ? output : withBreaks
+    }
+
+    /// Balise ouverte (`true`) ou fermée par un caractère posé par `markTags`.
+    private static func tagMarker(_ character: Character) -> (tag: String, opening: Bool)? {
+        guard character.unicodeScalars.count == 1, let value = character.unicodeScalars.first?.value,
+              value >= 0xE100, value < 0xE180 + UInt32(simpleTags.count) else { return nil }
+        if value < 0xE180 { return value - 0xE100 < simpleTags.count ? (simpleTags[Int(value - 0xE100)], true) : nil }
+        return (simpleTags[Int(value - 0xE180)], false)
+    }
+
     /// Bloc d’un texte Markdown, tel que le site le découpe. Le HTML et l’aperçu natif partent de ce découpage.
     enum Block: Equatable {
         /// Lignes consécutives, séparées par de simples retours à la ligne.
@@ -77,19 +150,50 @@ enum RichText {
         case quote(String)
         /// Formule `$$ … $$` sur ses propres lignes ; `closed` est faux si le `$$` final manque.
         case math(String, closed: Bool)
+        /// Éléments consécutifs d’une liste à cocher.
+        case tasks([TaskItem])
+    }
+
+    /// Élément de liste à cocher ; `line` est le numéro de sa ligne dans le texte (à partir de 0).
+    struct TaskItem: Equatable {
+        var checked: Bool
+        var text: String
+        var line: Int
+    }
+
+    /// Coche ou décoche l’élément de la ligne `line` ; nil si cette ligne n’est pas un élément de liste à cocher.
+    static func toggleTask(_ text: String, line: Int) -> String? {
+        var lines = (text as NSString).components(separatedBy: "\n")
+        guard lines.indices.contains(line) else { return nil }
+        let current = lines[line]
+        let trimmed = current.trimmingCharacters(in: .whitespaces)
+        guard let match = taskPattern.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
+              let box = current.range(of: #"\[[ xX]\]"#, options: .regularExpression) else { return nil }
+        let checked = (trimmed as NSString).substring(with: match.range(at: 3)) != " "
+        lines[line] = current.replacingCharacters(in: box, with: checked ? "[ ]" : "[x]")
+        return lines.joined(separator: "\n")
     }
 
     static func blocks(_ markdown: String) -> [Block] {
         var blocks: [Block] = []
         var paragraph: [String] = []
         var list: (ordered: Bool, items: [String])?
+        var tasks: [TaskItem] = []
         var mathBlock: [String]?
         func closeParagraph() { if !paragraph.isEmpty { blocks.append(.paragraph(paragraph)); paragraph = [] } }
-        func closeList() { if let current = list { blocks.append(.list(ordered: current.ordered, items: current.items)); list = nil } }
+        func closeList() {
+            if let current = list { blocks.append(.list(ordered: current.ordered, items: current.items)); list = nil }
+            if !tasks.isEmpty { blocks.append(.tasks(tasks)); tasks = [] }
+        }
         func add(_ item: String, ordered: Bool) {
             closeParagraph()
-            if list?.ordered != ordered { closeList(); list = (ordered, []) }
+            if !tasks.isEmpty || list?.ordered != ordered { closeList(); list = (ordered, []) }
             list!.items.append(item)
+        }
+        func addTask(_ item: TaskItem) {
+            closeParagraph()
+            if list != nil { closeList() }
+            tasks.append(item)
         }
         func firstMatch(_ regex: NSRegularExpression, _ line: String) -> NSTextCheckingResult? {
             regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line))
@@ -99,7 +203,7 @@ enum RichText {
         }
         // En Swift, `\r\n` est un seul graphème : on vérifie l’octet CR (0x0D) en UTF-8.
         let normalized = markdown.utf8.contains(0x0D) ? markdown.replacingOccurrences(of: "\r\n", with: "\n") : markdown
-        for line in normalized.components(separatedBy: "\n") {
+        for (index, line) in normalized.components(separatedBy: "\n").enumerated() {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             if mathBlock != nil {
                 if trimmed == "$$" {
@@ -114,6 +218,8 @@ enum RichText {
                 closeParagraph(); closeList()
                 let hashes = m.range(at: 1).length
                 blocks.append(.heading(level: max(2, min(4, hashes)), text: group(m, 2, in: trimmed)))
+            } else if (first == "-" || first == "*"), let m = firstMatch(taskPattern, trimmed) {
+                addTask(TaskItem(checked: group(m, 3, in: trimmed) != " ", text: group(m, 4, in: trimmed), line: index))
             } else if (first == "-" || first == "*" || first == "+"), let m = firstMatch(bulletPattern, trimmed) {
                 add(group(m, 1, in: trimmed), ordered: false)
             } else if first.isASCII && first.isNumber, let m = firstMatch(numberPattern, trimmed) {
@@ -142,6 +248,10 @@ enum RichText {
                 html.append("<\(tag)>")
                 html += items.map { "<li>\(inline($0))</li>" }
                 html.append("</\(tag)>")
+            case .tasks(let items):
+                html.append("<ul class=\"tasks\">")
+                html += items.map { "<li class=\"markdown-task\">\(taskBox($0.checked)) \(inline($0.text))</li>" }
+                html.append("</ul>")
             case .quote(let text):
                 html.append("<blockquote>\(inline(text))</blockquote>")
             case .math(let formula, closed: true):
@@ -153,9 +263,56 @@ enum RichText {
         return html.joined(separator: "\n")
     }
 
+    /// Case d’un élément de liste à cocher dans un document statique (exports, Moodle), comme sur le site.
+    static func taskBox(_ checked: Bool) -> String { checked ? "&#9745;" : "&#9744;" }
+
     /// Mise en forme d’une ligne sans formule, pour l’aperçu natif : mêmes règles que `inline`
-    /// (code, gras, italique, liens http, https ou mailto), sans HTML.
+    /// (code, gras, italique, liens http, https ou mailto, balises autorisées), sans HTML.
     static func attributed(_ text: String) -> AttributedString {
+        guard let marked = markTags(text) else { return markdownAttributed(text) }
+        let source = markdownAttributed(marked)
+        var result = AttributedString()
+        var active: [String] = []
+        var start = source.startIndex
+        var index = source.startIndex
+        func flush(upTo end: AttributedString.Index) {
+            guard start < end else { return }
+            var part = AttributedString(source[start..<end])
+            for tag in active { applyTag(tag, to: &part) }
+            result += part
+        }
+        while index < source.endIndex {
+            let next = source.characters.index(after: index)
+            if let marker = tagMarker(source.characters[index]) {
+                flush(upTo: index)
+                if marker.opening { active.append(marker.tag) } else if let last = active.lastIndex(of: marker.tag) { active.remove(at: last) }
+                start = next
+            }
+            index = next
+        }
+        flush(upTo: source.endIndex)
+        return result
+    }
+
+    private static func applyTag(_ tag: String, to part: inout AttributedString) {
+        func add(_ intent: InlinePresentationIntent) {
+            for run in part.runs { part[run.range].inlinePresentationIntent = (run.inlinePresentationIntent ?? []).union(intent) }
+        }
+        switch tag {
+        case "strong", "b": add(.stronglyEmphasized)
+        case "em", "i": add(.emphasized)
+        case "code": add(.code)
+        case "u": part.underlineStyle = .single
+        case "s", "del": part.strikethroughStyle = .single
+        case "mark": part.backgroundColor = Color.yellow.opacity(0.4)
+        case "small": part.font = .caption
+        case "sup": part.font = .caption2; part.baselineOffset = 5
+        case "sub": part.font = .caption2; part.baselineOffset = -3
+        default: break
+        }
+    }
+
+    private static func markdownAttributed(_ text: String) -> AttributedString {
         // Chemin rapide : la plupart des textes ne contiennent aucune syntaxe Markdown en ligne.
         var hasBacktick = false, hasBracket = false, hasStar = false
         for byte in text.utf8 {
@@ -185,18 +342,18 @@ enum RichText {
         case 0:
             var part = AttributedString(inner); part.inlinePresentationIntent = .code; result += part
         case 1:
-            var part = attributed(inner)
+            var part = markdownAttributed(inner)
             part.link = URL(string: ns.substring(with: found.range(at: 2)))
             result += part
         default:
-            var part = attributed(inner)
+            var part = markdownAttributed(inner)
             let intent: InlinePresentationIntent = kind == 2 ? .stronglyEmphasized : .emphasized
             for run in part.runs {
                 part[run.range].inlinePresentationIntent = (run.inlinePresentationIntent ?? []).union(intent)
             }
             result += part
         }
-        result += attributed(ns.substring(from: found.range.location + found.range.length))
+        result += markdownAttributed(ns.substring(from: found.range.location + found.range.length))
         return result
     }
     /// Italique sans le caractère qui précède (contrairement à `italic`, conçu pour un remplacement).
@@ -211,10 +368,46 @@ enum RichText {
         /// Formule LaTeX, sans ses délimiteurs `$`.
         var math = false
         var link: String?
+        /// Balises HTML autorisées qui s’appliquent au segment (`u`, `sup`, `mark`…).
+        var tags: Set<String> = []
     }
 
     /// Découpe une ligne selon les mêmes règles que `inline` et `attributed`.
     static func spans(_ text: String) -> [Span] {
+        guard let marked = markTags(text) else { return markdownSpans(text) }
+        var result: [Span] = []
+        var active: [String] = []
+        for span in markdownSpans(marked) {
+            var buffer = ""
+            func flush() {
+                guard !buffer.isEmpty else { return }
+                var part = span
+                part.text = buffer
+                for tag in active {
+                    switch tag {
+                    case "strong", "b": part.bold = true
+                    case "em", "i": part.italic = true
+                    case "code": part.code = true
+                    default: part.tags.insert(tag)
+                    }
+                }
+                result.append(part)
+                buffer = ""
+            }
+            for character in span.text {
+                if let marker = tagMarker(character) {
+                    flush()
+                    if marker.opening { active.append(marker.tag) } else if let last = active.lastIndex(of: marker.tag) { active.remove(at: last) }
+                } else {
+                    buffer.append(character)
+                }
+            }
+            flush()
+        }
+        return result
+    }
+
+    private static func markdownSpans(_ text: String) -> [Span] {
         let ns = text as NSString
         var result: [Span] = []
         var cursor = 0
@@ -306,7 +499,8 @@ enum RichPage {
     body>*:first-child,#content>*:first-child{margin-top:0}body>*:last-child,#content>*:last-child{margin-bottom:0}
     body{display:flow-root}
     p{margin:0 0 .7em}h1,h2,h3,h4{line-height:1.25;margin:1.1em 0 .45em}h2{font-size:1.35em}h3{font-size:1.15em}h4{font-size:1em}
-    ul,ol{margin:0 0 .7em;padding-left:1.4em}li{margin:.15em 0}
+    ul,ol{margin:0 0 .7em;padding-left:1.4em}li{margin:.15em 0}ul.tasks{list-style:none;padding-left:.2em}
+    mark{background:rgba(255,214,10,.4);color:inherit}
     blockquote{margin:0 0 .7em;padding:.1em .9em;border-left:3px solid color-mix(in srgb,CanvasText 22%,transparent);color:color-mix(in srgb,CanvasText 72%,transparent)}
     a{color:-apple-system-blue;text-decoration:none}a:hover{text-decoration:underline}
     code{font:.92em ui-monospace,SFMono-Regular,Menlo,monospace;background:color-mix(in srgb,CanvasText 8%,transparent);padding:.05em .3em;border-radius:4px}
@@ -500,6 +694,23 @@ struct MarkdownPreview: View, Equatable {
     let text: String
     var fontSize: CGFloat = 13.5
     var placeholder: String = L10n.tr("Rien à afficher.")
+    /// Coche ou décoche l’élément de liste de la ligne donnée ; sans action, les cases restent en lecture seule.
+    private var toggle: TaskToggle?
+
+    /// Action des cases à cocher, sans effet sur l’égalité : seule sa présence compte.
+    /// Elle n’est appelée que depuis l’interface, sur le fil principal.
+    struct TaskToggle: Equatable, @unchecked Sendable {
+        let action: (Int) -> Void
+        static func == (lhs: TaskToggle, rhs: TaskToggle) -> Bool { true }
+    }
+
+    init(text: String, fontSize: CGFloat = 13.5, placeholder: String = L10n.tr("Rien à afficher."), onToggleTask: ((Int) -> Void)? = nil) {
+        self.text = text
+        self.fontSize = fontSize
+        self.placeholder = placeholder
+        toggle = onToggleTask.map(TaskToggle.init)
+    }
+
     var body: some View {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Text(placeholder).font(.system(size: fontSize)).foregroundStyle(.tertiary)
@@ -507,7 +718,7 @@ struct MarkdownPreview: View, Equatable {
         } else if RichText.containsMath(text) {
             MathPreview(text: text, fontSize: fontSize)
         } else {
-            NativeMarkdown(rendered: NativeMarkdownCache.blocks(for: text), fontSize: fontSize)
+            NativeMarkdown(rendered: NativeMarkdownCache.blocks(for: text), fontSize: fontSize, onToggleTask: toggle?.action)
         }
     }
 }
@@ -530,6 +741,13 @@ enum RenderedMarkdownBlock: Equatable {
     case list(ordered: Bool, items: [AttributedString])
     case quote(AttributedString)
     case math(String)
+    case tasks([RenderedTask])
+}
+
+struct RenderedTask: Equatable {
+    let checked: Bool
+    let text: AttributedString
+    let line: Int
 }
 
 private final class CachedMarkdownBlocks: NSObject {
@@ -560,6 +778,7 @@ private enum NativeMarkdownCache {
             case .list(let ordered, let items): .list(ordered: ordered, items: items.map(RichText.attributed))
             case .quote(let text): .quote(RichText.attributed(text))
             case .math(let formula, _): .math(formula)
+            case .tasks(let items): .tasks(items.map { RenderedTask(checked: $0.checked, text: RichText.attributed($0.text), line: $0.line) })
             }
         }
     }
@@ -569,10 +788,12 @@ private enum NativeMarkdownCache {
 struct NativeMarkdown: View {
     let rendered: [RenderedMarkdownBlock]
     var fontSize: CGFloat = 13.5
+    var onToggleTask: ((Int) -> Void)? = nil
 
-    init(rendered: [RenderedMarkdownBlock], fontSize: CGFloat = 13.5) {
+    init(rendered: [RenderedMarkdownBlock], fontSize: CGFloat = 13.5, onToggleTask: ((Int) -> Void)? = nil) {
         self.rendered = rendered
         self.fontSize = fontSize
+        self.onToggleTask = onToggleTask
     }
 
     init(blocks: [RichText.Block], fontSize: CGFloat = 13.5) {
@@ -608,6 +829,24 @@ struct NativeMarkdown: View {
                     }
                 }
             }
+        case .tasks(let items):
+            VStack(alignment: .leading, spacing: fontSize * 0.25) {
+                ForEach(items, id: \.line) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        if let onToggleTask {
+                            Button { onToggleTask(item.line) } label: { taskBox(item.checked) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(String(item.text.characters))
+                                .accessibilityValue(item.checked ? L10n.tr("Coché") : L10n.tr("Non coché"))
+                                .accessibilityAddTraits(item.checked ? [.isButton, .isSelected] : .isButton)
+                        } else {
+                            taskBox(item.checked)
+                                .accessibilityLabel(item.checked ? L10n.tr("Coché") : L10n.tr("Non coché"))
+                        }
+                        Text(item.text)
+                    }
+                }
+            }
         case .quote(let text):
             Text(text).foregroundStyle(.secondary)
                 .padding(.leading, 11)
@@ -616,6 +855,15 @@ struct NativeMarkdown: View {
             // Jamais atteint en pratique : un texte avec formule passe par la vue web.
             Text("$$\n\(formula)\n$$").font(.system(size: fontSize, design: .monospaced))
         }
+    }
+}
+
+private extension NativeMarkdown {
+    func taskBox(_ checked: Bool) -> some View {
+        Image(systemName: checked ? "checkmark.square.fill" : "square")
+            .font(.system(size: fontSize * 1.05))
+            .foregroundStyle(checked ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .frame(minWidth: fontSize * 0.9, alignment: .trailing)
     }
 }
 

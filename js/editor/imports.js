@@ -479,11 +479,32 @@ function cleanMarkdownExportValue(value) {
   return trimmed === "-" ? "" : trimmed;
 }
 
+const markdownLabels = new Map([
+  ["group size", "taille du groupe"],
+  ["designer(s)", "concepteur(s)"],
+  ["teacher(s)", "enseignant(s)"],
+  ["planned time", "duree prevue"],
+  ["institutional brief", "commande institutionnelle"],
+  ["objectives", "objectifs"],
+  ["learning outcomes", "acquis d'apprentissage"],
+  ["pedagogical choices", "choix pedagogiques"],
+  ["duration", "duree"],
+  ["group", "groupe"],
+  ["pacing", "rythme"],
+  ["assessment", "evaluation"],
+  ["competencies", "competences"]
+]);
+
+function markdownLabel(value) {
+  const token = normalizeToken(value);
+  return markdownLabels.get(token) || token;
+}
+
 function parseMarkdownFieldLine(line) {
   const match = String(line || "").match(/^-\s*([^:]+):\s*(.*)$/);
   if (!match) return null;
   return {
-    key: normalizeToken(match[1]),
+    key: markdownLabel(match[1]),
     value: cleanMarkdownExportValue(match[2])
   };
 }
@@ -514,12 +535,14 @@ function parseMarkdownLinks(value) {
 }
 
 function buildStateFromMarkdown(markdownText) {
+  const settingsHeading = /^##\s+(?:Paramètres|Settings)\s*$/i;
+  const sessionsHeading = /^##\s+(?:Séances|Sessions)\s*$/i;
   const lines = String(markdownText ?? "").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n");
   const firstTitle = lines.find((line) => /^#\s+/.test(line));
   if (
     !firstTitle ||
-    !lines.some((line) => /^##\s+Paramètres\s*$/i.test(line)) ||
-    !lines.some((line) => /^##\s+Séances\s*$/i.test(line))
+    !lines.some((line) => settingsHeading.test(line)) ||
+    !lines.some((line) => sessionsHeading.test(line))
   ) {
     return null;
   }
@@ -551,7 +574,7 @@ function buildStateFromMarkdown(markdownText) {
   while (index < lines.length) {
     const line = lines[index];
 
-    if (/^##\s+Paramètres\s*$/i.test(line)) {
+    if (settingsHeading.test(line)) {
       pushCurrentSession();
       inSettings = true;
       inSessions = false;
@@ -559,7 +582,7 @@ function buildStateFromMarkdown(markdownText) {
       continue;
     }
 
-    if (/^##\s+Séances\s*$/i.test(line)) {
+    if (sessionsHeading.test(line)) {
       inSettings = false;
       inSessions = true;
       index += 1;
@@ -567,7 +590,7 @@ function buildStateFromMarkdown(markdownText) {
     }
 
     if (inSettings) {
-      const dayHoursMatch = line.match(/^-\s*1 jour\s*=\s*(\d+)/i);
+      const dayHoursMatch = line.match(/^-\s*1 (?:jour|day)\s*=\s*(\d+)/i);
       if (dayHoursMatch) {
         imported.meta.dayHours = Math.max(1, parseCsvInteger(dayHoursMatch[1], DEFAULT_DAY_HOURS));
         index += 1;
@@ -598,7 +621,7 @@ function buildStateFromMarkdown(markdownText) {
 
       const settingSection = line.match(/^###\s+(.+)$/);
       if (settingSection) {
-        const title = normalizeToken(settingSection[1]);
+        const title = markdownLabel(settingSection[1]);
         if (["description", "commande institutionnelle", "materiel enseignant", "teacher materials", "objectifs"].includes(title)) {
           const block = readMarkdownBlock(lines, index + 1);
           if (title === "description") imported.meta.description = block.value;
@@ -673,12 +696,12 @@ function buildStateFromMarkdown(markdownText) {
       }
 
       if (currentSession && /^>\s*/.test(line)) {
-        const label = normalizeToken(line.replace(/^>\s*/, "").replace(/:$/, ""));
+        const label = markdownLabel(line.replace(/^>\s*/, "").replace(/:$/, ""));
         if (["objectifs", "choix pedagogiques", "notes"].includes(label)) {
           const quoteLines = [];
           index += 1;
           while (index < lines.length && /^>\s*/.test(lines[index])) {
-            const nextQuoteLabel = normalizeToken(lines[index].replace(/^>\s*/, "").replace(/:$/, ""));
+            const nextQuoteLabel = markdownLabel(lines[index].replace(/^>\s*/, "").replace(/:$/, ""));
             if (["objectifs", "choix pedagogiques", "notes"].includes(nextQuoteLabel)) break;
             quoteLines.push(lines[index].replace(/^>\s?/, ""));
             index += 1;

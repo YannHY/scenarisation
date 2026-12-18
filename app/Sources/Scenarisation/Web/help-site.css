@@ -370,6 +370,7 @@
     color: var(--help-accent);
     font-size: 0.6875rem;
     font-weight: 800;
+    white-space: nowrap;
 }
 .help-type-read { --type-color: var(--read); }
 .help-type-investigate { --type-color: var(--investigate); }
