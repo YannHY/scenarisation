@@ -138,7 +138,7 @@ struct ProposalDiff {
         [("title", L10n.tr("titre")), ("description", L10n.tr("description")), ("instructions", L10n.tr("consignes")),
          ("duration", L10n.tr("durée")), ("type", L10n.tr("type d’apprentissage")), ("groupMode", L10n.tr("groupe")),
          ("teachingMode", L10n.tr("enseignement")), ("syncMode", L10n.tr("rythme")), ("locationMode", L10n.tr("modalité")),
-         ("evaluationMode", L10n.tr("évaluation")), ("aias", "AIAS"), ("tools", L10n.tr("compétences")), ("notes", L10n.tr("notes"))]
+         ("evaluationMode", L10n.tr("évaluation")), ("aias", "AIAS"), ("tools", L10n.tr("compétences")), ("outcomeIds", L10n.tr("acquis visés")), ("notes", L10n.tr("notes"))]
     }
 
     /// Libellés des champs modifiés, dans l’ordre de l’interface ; les autres clés comptent pour « autres réglages ».

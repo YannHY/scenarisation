@@ -140,6 +140,8 @@ Valeurs sûres :
 
 Pour chaque activité, détermine et transmets explicitement `--group`, `--teaching`, `--pacing`, `--mode`, `--evaluation` et `--aias`. Ne t’appuie pas sur des valeurs par défaut. Choisis-les comme un ensemble cohérent à partir de l’objectif, de l’autonomie des élèves, des interactions nécessaires, des contraintes de formation et des traces d’apprentissage attendues. AIAS 1 signifie sans IA ; AIAS 2 réserve l’IA à l’exploration, la recherche ou la planification ; AIAS 3 en fait une collaboratrice dont l’élève évalue et transforme les productions ; AIAS 4 l’intègre pleinement sous la direction critique de l’élève ; AIAS 5 correspond à l’exploration et à la co-conception de nouveaux usages. Utilise `not-applicable` seulement si le cadre AIAS ne s’applique réellement pas, et ne laisse jamais AIAS indécis dans un scénario généré.
 
+Si l’aide de `add-activity` propose `--outcomes`, relie chaque activité aux acquis Bloom qu’elle fait travailler ou qu’elle évalue, par exemple `--outcomes 1,3`. Les numéros suivent l’ordre des commandes `outcome` : ajoute donc les acquis avant les activités. Chaque acquis doit être travaillé par au moins une activité, puis évalué par une activité dont l’évaluation est formative, sommative ou certificative. Ne relie pas une activité à un acquis qu’elle ne sert pas réellement.
+
 Pour `init`, transmets le système, le niveau, les référentiels et le matériel enseignant lorsqu’ils sont connus, par exemple : `$SCENARISATION init design.json --school-system france --school-level quatrieme --competency-framework crcn --teacher-materials "Vidéoprojecteur et tablettes"`.
 
 Utilise les valeurs canoniques ci-dessus pour `--pacing` et `--mode` ; le CLI accepte également leurs principaux équivalents français ou anglais.
@@ -389,6 +391,8 @@ Safe values:
 
 For every activity, explicitly determine and pass `--group`, `--teaching`, `--pacing`, `--mode`, `--evaluation`, and `--aias`. Do not rely on defaults. Choose them as a coherent set based on the objective, learner autonomy, required interactions, delivery constraints, and expected evidence of learning. AIAS 1 means no AI; AIAS 2 limits AI to exploration, research, or planning; AIAS 3 makes AI a collaborator whose output the learner evaluates and transforms; AIAS 4 fully integrates AI under the learner's critical direction; AIAS 5 covers exploring and co-designing new AI uses. Use `not-applicable` only when the AIAS framework genuinely does not apply, and never leave AIAS undecided in a generated scenario.
 
+If the `add-activity` help offers `--outcomes`, link every activity to the Bloom outcomes it develops or assesses, for example `--outcomes 1,3`. Numbers follow the order of the `outcome` commands, so add the outcomes before the activities. Every outcome must be developed by at least one activity, then assessed by an activity whose assessment is formative, summative, or certifying. Do not link an activity to an outcome it does not genuinely serve.
+
 For `init`, pass the system, level, competency frameworks, and teacher materials whenever they are known, for example: `$SCENARISATION init design.json --school-system france --school-level quatrieme --competency-framework crcn --teacher-materials "Projector and tablets"`.
 
 Use the canonical values above for `--pacing` and `--mode`; the CLI also accepts their main French and English equivalents.
@@ -633,6 +637,7 @@ PROMPT;
                             <tr><td>Consignes pour les élèves</td><td>Texte libre</td><td>Formule les actions attendues dans un langage directement adressé aux élèves : étapes, production attendue et critères utiles.</td></tr>
                             <tr><td>Ressources</td><td>Liens Markdown dans les textes</td><td>Associe les supports, documents, vidéos ou outils avec la syntaxe <code>[titre](URL)</code>.</td></tr>
                             <tr><td>Compétences</td><td>Une ou plusieurs compétences issues de huit cadres</td><td>Relie l’activité à Florimont, au Socle commun, à GreenComp, à DigComp, au CRCN, à Pix, à Pix IA ou au PER romand.</td></tr>
+                            <tr><td>Acquis visés</td><td>Un ou plusieurs acquis d’apprentissage du scénario</td><td>Relie l’activité aux acquis qu’elle fait travailler ou qu’elle évalue, pour vérifier l’alignement pédagogique.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -716,6 +721,9 @@ PROMPT;
                     <div class="help-card"><strong><span class="help-card-icon"><i class="fa-solid fa-hammer" aria-hidden="true"></i></span>Créer</strong><span>Concevoir, élaborer, formuler, produire.</span></div>
                 </div>
                 <p class="help-spaced">La page <a href="bloom.php">Taxonomie de Bloom</a> donne accès au tableau complet des verbes. Dans l’éditeur, chaque acquis reste modifiable et peut être supprimé.</p>
+                <h3 id="acquis-vises">Relier les activités aux acquis</h3>
+                <p>Dans chaque activité, le bouton <strong>Acquis visés</strong> ouvre la liste des acquis d’apprentissage du scénario. Cochez ceux que l’activité fait travailler ou qu’elle évalue&nbsp;: ils apparaissent ensuite sous son titre. En vue Grille, une colonne affiche leur nombre et ouvre la même fenêtre.</p>
+                <p>Ces liens servent à <a href="#alignement-pedagogique">vérifier l’alignement pédagogique</a> dans l’onglet Analyse. Supprimer un acquis retire aussi ses liens.</p>
                 <h3 id="competences-numeriques">Cadres de compétences</h3>
                 <p>Dans chaque activité, le bouton <strong>Sélectionner des compétences</strong> permet d’abord de choisir un cadre, puis un domaine et une ou plusieurs compétences. Huit cadres sont disponibles : Florimont, le Socle commun, GreenComp, DigComp 3.0, le CRCN, Pix, Pix IA et le PER romand.</p>
                 <div class="help-grid three">
@@ -747,6 +755,24 @@ PROMPT;
                     <li>les formes d’évaluation.</li>
                 </ul>
                 <p>Les avertissements affichés dans cette vue signalent les données manquantes ou incohérentes — par exemple une activité sans durée ou sans type — qui pourraient fausser les graphiques.</p>
+                <h3 id="alignement-pedagogique">Vérifier l’alignement pédagogique</h3>
+                <p>Sous les graphiques, un tableau croise les acquis d’apprentissage et les activités qui les visent. Pour chaque acquis, il indique les activités qui le font travailler, celles qui l’évaluent et l’un des quatre états suivants.</p>
+                <ul>
+                    <li><strong>Travaillé et évalué</strong>&nbsp;: au moins une activité le fait travailler et au moins une l’évalue.</li>
+                    <li><strong>Non évalué</strong>&nbsp;: aucune activité reliée n’a d’évaluation formative, sommative ou certificative.</li>
+                    <li><strong>Évalué sans être travaillé</strong>&nbsp;: il n’est relié qu’à des évaluations sommatives ou certificatives.</li>
+                    <li><strong>Non travaillé</strong>&nbsp;: aucune activité ne le vise.</li>
+                </ul>
+                <p>Une évaluation formative fait à la fois travailler et évaluer un acquis. Une évaluation diagnostique mesure le point de départ&nbsp;: elle ne compte pas comme une évaluation de l’acquis.</p>
+                <h3 id="verifier-scenario">Vérifier le scénario</h3>
+                <p>Toujours dans l’onglet Analyse, la vérification du scénario relit les activités et les acquis, puis distingue deux sortes de constats.</p>
+                <ul>
+                    <li><strong>À corriger</strong>&nbsp;: un moment sans activité, ou un acquis qu’aucune activité ne vise.</li>
+                    <li><strong>Conseil</strong>&nbsp;: un acquis non évalué ou évalué sans être travaillé, une activité évaluée sans acquis, aucune évaluation, un type d’apprentissage dominant, des types trop peu variés, aucune activité de production, une réception prolongée, un travail en classe entière uniquement, ou une évaluation sommative qui ne précise pas la place de l’IA.</li>
+                </ul>
+                <p>Tant qu’aucune activité ne vise d’acquis, un seul conseil vous invite à les relier, sans point à corriger pour chaque acquis.</p>
+                <p>Un conseil sans objet dans votre contexte s’écarte avec le bouton <strong>Ignorer</strong>&nbsp;: il reste masqué pour ce scénario tant que vous ne le réaffichez pas. Les points à corriger ne peuvent pas être ignorés.</p>
+                <p>Trois seuils s’adaptent à votre public&nbsp;: la part maximale d’un type d’apprentissage (60&nbsp;% par défaut), la durée maximale de réception d’affilée (30 minutes) et le nombre de types d’apprentissage attendus (3). Les conseils sur l’équilibre n’apparaissent qu’à partir de trois activités.</p>
                 <h3 id="exporter-analyse">Exporter l’analyse</h3>
                 <p>Le bouton <strong>Exporter</strong> de la vue d’analyse propose trois familles de formats&nbsp;:</p>
                 <ul>
@@ -754,6 +780,7 @@ PROMPT;
                     <li><strong>Documents</strong>&nbsp;: Word et PDF, pour joindre l’analyse à un dossier ou l’imprimer&nbsp;;</li>
                     <li><strong>Images</strong>&nbsp;: PNG, JPEG et SVG, pour insérer les graphiques dans une présentation.</li>
                 </ul>
+                <p>Les exports TXT, Markdown et HTML reprennent aussi les constats de la vérification du scénario.</p>
                 <h3>Consulter la chronologie des activités</h3>
                 <p>Dans ce même panneau supérieur, cliquez sur l’onglet <strong>Chronologie</strong>. Chaque activité y est positionnée selon sa durée et son ordre afin de donner une autre lecture de la séquence.</p>
                 <h3 id="affichage-scenario">Choisir l’affichage du scénario</h3>
@@ -790,6 +817,7 @@ PROMPT;
                 <p>Les apps <a href="app.php">Scénarisation pour Mac et pour iPad</a> fonctionnent hors ligne. Connectez-vous avec votre compte Scénarisation pour retrouver les mêmes scénarios, dossiers, étiquettes et favoris dans les apps et sur le site&nbsp;: la synchronisation est automatique et les modifications faites hors connexion sont envoyées dès le retour du réseau. Les scénarios partagés avec vous y apparaissent également. Lorsque votre Mac ou votre iPad est réglé en anglais, l’interface et l’aide des apps s’affichent en anglais.</p>
                 <h3 id="publier-lien">Publier un lien consultable</h3>
                 <p>Un scénario enregistré peut être publié pour générer une page de lecture partageable. Cette page présente les paramètres, les moments, les activités, les durées, les liens et les compétences numériques, mais ne permet pas aux visiteurs de modifier l’original.</p>
+                <p>Lorsque le scénario définit des acquis d’apprentissage, la page publique les liste. Si des activités les visent, elle indique pour chaque acquis celles qui le font travailler et celles qui l’évaluent.</p>
                 <ul>
                     <li>Le lien seul reste non répertorié : seules les personnes qui le possèdent peuvent consulter le scénario.</li>
                     <li>Pour rendre le scénario visible dans la galerie publique, choisissez l’une des six licences Creative Commons 4.0. La fenêtre de partage donne accès au sélecteur officiel et à un comparatif pour vous aider.</li>
@@ -877,6 +905,7 @@ PROMPT;
                 <p>Pour exporter, cliquez sur <strong>Exporter</strong>, choisissez le format et le nom du fichier, puis prévisualisez le contenu lorsqu’il s’agit d’un format textuel. Vous pouvez le copier ou le télécharger.</p>
                 <p>La même fenêtre permet de choisir le contenu exporté&nbsp;: l’<strong>Export enseignant</strong> reprend toutes les informations du scénario, tandis que l’<strong>Export élève</strong> ne conserve que les séances, les activités et les consignes adressées aux élèves. Vous pouvez aussi limiter l’export à certains moments.</p>
                 <p>Pour Moodle, choisissez l’export élève si vous ne souhaitez transmettre que les consignes. L’export enseignant ajoute des fiches contenant notamment vos notes. Elles sont masquées aux élèves dans le fichier .mbz&nbsp;; avec le fichier .imscc, vérifiez leur visibilité après la restauration. Les activités sont des pages de contenu, pas des devoirs ou des tests notés.</p>
+                <p>Les exports Markdown, HTML et Word de l’enseignant indiquent les acquis visés par chaque activité. Le tableur Excel les désigne par leur rang dans une colonne dédiée, ce qui permet de rétablir les liens lors d’un import.</p>
                 <h3 id="modeles">Partir d’un modèle</h3>
                 <p class="help-spaced">Le bouton <strong>Importer</strong> ouvre une fenêtre qui propose d’abord une bibliothèque de scénarios génériques et préremplis&nbsp;: introduire un chapitre, étude de documents, débat argumenté, exposé, tâche complexe, séance avec IA encadrée… Les moments, les durées, les types d’apprentissage, les modalités, les acquis Bloom et les niveaux AIAS sont déjà posés&nbsp;; il reste à remplacer les jalons entre crochets, comme <code>[MATIÈRE]</code> ou <code>[NOTION 1]</code>, par le contenu de votre discipline. La page <a href="models.php">Modèles de scénarios</a> présente l’ensemble de la bibliothèque et permet de télécharger chaque modèle au format JSON.</p>
                 <p>Depuis la page <a href="new-design.php">Nouveau scénario</a>, la bibliothèque de modèles et celle des scénarios partagés se filtrent par recherche, famille, durée, nombre de moments, mode de diffusion et type d’apprentissage. Les scénarios partagés se filtrent en plus par système scolaire, cycle, niveau et compétence.</p>
@@ -1242,6 +1271,7 @@ scenarisation init design.json --title "Atelier IA" --lang fr --duration 120 --m
                             <button class="help-copy-btn" type="button" aria-label="Copier la commande" title="Copier"><i class="fa-regular fa-copy" aria-hidden="true"></i></button>
                             <pre class="help-code">scenarisation outcome design.json --bloom analyser --verb "Comparer" --text "Comparer des réponses générées par IA selon leur fiabilité."</pre>
                         </div>
+                        <p>Ajoutez les acquis avant les activités qui les visent&nbsp;: l’option <code>--outcomes 1,3</code> relie alors une activité aux acquis par leur numéro d’ajout.</p>
                     </div>
                     <div>
                         <strong>5. Valider et préparer le relais</strong>

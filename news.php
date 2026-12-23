@@ -35,6 +35,54 @@ app_start_session();
            data-site-i18n-fr="Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.">Suivez les nouvelles fonctionnalités, les améliorations et les corrections apportées à Scénarisation.</p>
     </header>
 
+    <section class="updates-entry" aria-labelledby="updates-2026-12-17">
+        <div class="updates-date">
+            <time datetime="2026-12-17" data-site-i18n-en="17 December 2026" data-site-i18n-fr="17 décembre 2026">17 décembre 2026</time>
+        </div>
+        <div class="updates-content">
+            <h2 id="updates-2026-12-17"
+                data-site-i18n-en="Check the alignment and the balance of your scenarios"
+                data-site-i18n-fr="Vérifiez l’alignement et l’équilibre de vos scénarios">Vérifiez l’alignement et l’équilibre de vos scénarios</h2>
+            <p class="updates-summary"
+               data-site-i18n-en="Each activity can now target learning outcomes. The Analysis tab shows which outcomes are developed and assessed, and checks the scenario against thirteen rules."
+               data-site-i18n-fr="Chaque activité peut désormais viser des acquis d’apprentissage. L’onglet Analyse montre quels acquis sont travaillés et évalués, et relit le scénario selon treize règles.">Chaque activité peut désormais viser des acquis d’apprentissage. L’onglet Analyse montre quels acquis sont travaillés et évalués, et relit le scénario selon treize règles.</p>
+            <div class="updates-list">
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-bullseye"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Outcomes targeted by each activity" data-site-i18n-fr="Des acquis visés par chaque activité">Des acquis visés par chaque activité</h3>
+                        <p data-site-i18n-en="The target-shaped “Targeted outcomes” button of an activity opens the list of the scenario’s learning outcomes. Those you tick appear below the activity title. Grid view offers the same dialog in an “Outcomes” column."
+                           data-site-i18n-fr="Le bouton «&nbsp;Acquis visés&nbsp;» d’une activité, en forme de cible, ouvre la liste des acquis d’apprentissage du scénario. Ceux que vous cochez apparaissent sous le titre de l’activité. La vue Grille propose la même fenêtre dans une colonne «&nbsp;Acquis&nbsp;».">Le bouton «&nbsp;Acquis visés&nbsp;» d’une activité, en forme de cible, ouvre la liste des acquis d’apprentissage du scénario. Ceux que vous cochez apparaissent sous le titre de l’activité. La vue Grille propose la même fenêtre dans une colonne «&nbsp;Acquis&nbsp;».</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-table-list"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="Constructive alignment in one table" data-site-i18n-fr="L’alignement pédagogique en un tableau">L’alignement pédagogique en un tableau</h3>
+                        <p data-site-i18n-en="In the Analysis tab, a table shows for each outcome the activities that develop it and those that assess it. An outcome that is not developed, not assessed, or assessed without being developed stands out at once."
+                           data-site-i18n-fr="Dans l’onglet Analyse, un tableau indique pour chaque acquis les activités qui le font travailler et celles qui l’évaluent. Un acquis non travaillé, non évalué ou évalué sans avoir été travaillé se repère aussitôt.">Dans l’onglet Analyse, un tableau indique pour chaque acquis les activités qui le font travailler et celles qui l’évaluent. Un acquis non travaillé, non évalué ou évalué sans avoir été travaillé se repère aussitôt.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-list-check"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="A scenario check" data-site-i18n-fr="Une vérification du scénario">Une vérification du scénario</h3>
+                        <p data-site-i18n-en="The check reports two points to fix (an empty moment, an outcome that no activity targets) and eleven pieces of advice, such as a dominant learning type, prolonged reception, or no production activity. Advice that does not apply can be ignored, and three thresholds adapt to your learners."
+                           data-site-i18n-fr="La vérification signale deux points à corriger (moment vide, acquis qu’aucune activité ne vise) et onze conseils, par exemple un type d’apprentissage dominant, une réception prolongée ou l’absence d’activité de production. Un conseil sans objet s’ignore, et trois seuils s’adaptent à votre public.">La vérification signale deux points à corriger (moment vide, acquis qu’aucune activité ne vise) et onze conseils, par exemple un type d’apprentissage dominant, une réception prolongée ou l’absence d’activité de production. Un conseil sans objet s’ignore, et trois seuils s’adaptent à votre public.</p>
+                    </div>
+                </article>
+                <article class="updates-item">
+                    <span class="updates-icon" aria-hidden="true"><i class="fa-solid fa-share-nodes"></i></span>
+                    <div>
+                        <h3 data-site-i18n-en="In exports, the public page and the CLI" data-site-i18n-fr="Dans les exports, la page publique et le CLI">Dans les exports, la page publique et le CLI</h3>
+                        <p data-site-i18n-en="Markdown, HTML, Word, and Excel exports include the targeted outcomes, and the spreadsheet restores them on import. The public page of a scenario lists its outcomes and the activities that develop or assess them. The CLI links an activity to outcomes with the --outcomes option."
+                           data-site-i18n-fr="Les exports Markdown, HTML, Word et Excel reprennent les acquis visés, et le tableur les rétablit à l’import. La page publique d’un scénario liste ses acquis et les activités qui les travaillent ou les évaluent. Le CLI relie une activité à des acquis avec l’option --outcomes.">Les exports Markdown, HTML, Word et Excel reprennent les acquis visés, et le tableur les rétablit à l’import. La page publique d’un scénario liste ses acquis et les activités qui les travaillent ou les évaluent. Le CLI relie une activité à des acquis avec l’option --outcomes.</p>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </section>
+
     <section class="updates-entry" aria-labelledby="updates-2026-12-15">
         <div class="updates-date">
             <time datetime="2026-12-15" data-site-i18n-en="15 December 2026" data-site-i18n-fr="15 décembre 2026">15 décembre 2026</time>

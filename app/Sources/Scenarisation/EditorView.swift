@@ -215,6 +215,7 @@ struct EditorView: View {
         }
         .environment(collaboration)
         .environment(\.scenarioReadOnly, readOnly)
+        .environment(\.scenarioOutcomes, document.scenario.outcomes)
         .onChange(of: readOnly) { _, value in
             guard value else { return }
             showAssistant = false
@@ -334,7 +335,7 @@ struct EditorView: View {
         case .settings:
             ParametersView(scenario: scenario)
         case .analysis:
-            page { LearningAnalysis(scenario: document.scenario) }
+            page { LearningAnalysis(scenario: document.scenario, editable: scenario) }
         case .chronology:
             page { ChronologyView(scenario: scenario) { id in reveal(id) } }
         case .assistant:

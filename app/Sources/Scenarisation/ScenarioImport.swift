@@ -199,8 +199,10 @@ enum ImportValues {
         ["id": .string(UUID().uuidString), "category": .string(""), "categoryLabel": .string(""),
          "verb": .string(verb), "text": .string(text)]
     }
-    static func outcomes(_ value: String) -> JSONValue {
-        .array(value.components(separatedBy: CharacterSet(charactersIn: "|;\n")).compactMap { line in
+    /// `separators` : un tableur qui porte la colonne des acquis visés ne sépare ses acquis que par une barre
+    /// verticale ou un saut de ligne, pour que le point-virgule d’un intitulé ne décale pas les rangs.
+    static func outcomes(_ value: String, separators: String = "|;\n") -> JSONValue {
+        .array(value.components(separatedBy: CharacterSet(charactersIn: separators)).compactMap { line in
             let line = clean(line.replacingOccurrences(of: "^[-•]\\s*", with: "", options: .regularExpression))
             guard !line.isEmpty else { return nil }
             let colon = line.firstIndex(of: ":")

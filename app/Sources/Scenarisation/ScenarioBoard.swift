@@ -593,6 +593,7 @@ struct ActivityCard: View {
                 mode("locationMode", title: L10n.tr("Modalité"), choices: Pedagogy.locations)
                 mode("evaluationMode", title: L10n.tr("Évaluation"), choices: Pedagogy.evaluations)
                 aiasMenu
+                OutcomeMenu(activity: $activity)
                 Button { showCompetencies = true } label: { chipIcon(FA(name: "tools", size: 12)) }
                     .buttonStyle(.plain).help("Choisir les compétences").accessibilityLabel("Choisir les compétences")
                 Spacer(minLength: 0)
@@ -604,6 +605,7 @@ struct ActivityCard: View {
             VStack(alignment: .leading, spacing: hideDetails ? 8 : 12) {
                 LazyTextField(placeholder: L10n.tr("Titre de l’activité"), text: field("title"),
                               font: .callout.weight(.semibold), editingLines: 1...3, restingLines: 3, editing: $editingTitle)
+                if !hideDetails { OutcomeTags(activity: $activity) }
                 if !hideDetails, case .array(let tools) = activity.fields["tools"], !tools.isEmpty {
                     CompetencyTags(activity: $activity)
                 }

@@ -165,12 +165,13 @@ Conservez les secrets dans un fichier local non versionné, par exemple `learnin
 - `competencies.js` : référentiels, recherche et présentation des compétences ;
 - `exports.js` : exports Markdown, HTML, Word, Excel et Moodle ;
 - `imports.js` : lecture des fichiers CSV, Markdown et anciens LDJ ;
+- `verification.js` : alignement entre acquis et activités, règles de vérification du scénario ;
 - `analysis.js` : répartitions du temps, graphiques et alertes ;
 - `fields.js` : champs extensibles, aperçu Markdown et raccourcis clavier.
 
 Ces scripts classiques partagent uniquement l'espace de noms `window.LearningDesignerModules`. Les modules qui consultent le document reçoivent une fonction `getState` pour toujours lire le document courant après un import ou un changement de scénario. L'API `window.learningDesignerApp` utilisée par le compte reste inchangée.
 
-L'ordre de chargement est explicite dans `designer.php` : sources des compétences, configuration, autres modules, `interface.js`, puis `account-ui.js`. Aucune compilation n'est nécessaire. Pour déployer ce découpage, transférez **tout le dossier `js/editor/`**, `js/interface.js` et `designer.php` ensemble ; les nouveaux modules sont nécessaires au fonctionnement du concepteur.
+L'ordre de chargement est explicite dans `designer.php` : sources des compétences, configuration, autres modules (`verification.js` avant `analysis.js`, qui reprend ses constats dans les exports), `interface.js`, puis `account-ui.js`. Aucune compilation n'est nécessaire. Pour déployer ce découpage, transférez **tout le dossier `js/editor/`**, `js/interface.js` et `designer.php` ensemble ; les nouveaux modules sont nécessaires au fonctionnement du concepteur.
 
 ## Crédits et licence
 

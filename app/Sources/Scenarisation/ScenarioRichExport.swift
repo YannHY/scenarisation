@@ -18,6 +18,8 @@ struct ExportContent {
         /// Fiche de l’activité ; les intitulés sont ceux des champs reconnus à l’import.
         let facts: [Fact]
         let competencies: [String]
+        /// Acquis d’apprentissage visés par l’activité ; vide dans la fiche des élèves.
+        let outcomes: [String]
         let description: String
         let instructions: String
         let notes: String
@@ -43,6 +45,8 @@ struct ExportContent {
     var activityCount: Int { parts.reduce(0) { $0 + $1.steps.count } }
     var instructionsLabel: String { students ? L10n.tr("Consignes") : L10n.tr("Consignes pour les élèves") }
 
+    /// Séparateur des listes d’une fiche, avec l’espace insécable du français avant le point-virgule.
+    static var listSeparator: String { L10n.isEnglish ? "; " : "\u{00a0}; " }
     static var aias: [String: String] {
         ["undecided": L10n.tr("À définir"), "not_applicable": L10n.tr("Non pertinent"),
          "1": L10n.tr("1 · Sans IA"), "2": L10n.tr("2 · Planification"),
@@ -93,6 +97,7 @@ struct ExportContent {
         }
 
         let catalog = try? CompetencyCatalog.bundled.get()
+        let scenarioOutcomes = scenario.outcomes
         parts = scenario.moments.enumerated().map { index, moment in
             Part(number: index + 1, title: moment["title"].isEmpty ? L10n.tr("Sans titre") : moment["title"], minutes: moment.duration,
                  objectives: students ? "" : ImportValues.clean(moment["objectives"]),
@@ -114,6 +119,7 @@ struct ExportContent {
                 return Step(number: "\(index + 1).\(position + 1)", title: ImportValues.clean(activity["title"]), type: activity["type"],
                             typeLabel: Pedagogy.label(activity["type"], in: Pedagogy.types), minutes: activity.duration,
                             facts: facts, competencies: competencies,
+                            outcomes: students ? [] : scenarioOutcomes.filter { activity.outcomeIDs.contains($0.id) }.map(\.label),
                             description: students ? "" : ImportValues.clean(activity["description"]),
                             instructions: ImportValues.clean(activity["instructions"]),
                             notes: students ? "" : ImportValues.clean(activity["notes"]))
@@ -300,6 +306,7 @@ enum ExportHTML {
                     html.append("<p class=\"step-title\"><strong class=\"vh\">\(e(L10n.tr("Titre"))) :</strong> \(e(step.title))</p>")
                 }
                 var fiche = step.facts
+                if !step.outcomes.isEmpty { fiche.append(.init(label: L10n.tr("Acquis visés"), value: step.outcomes.joined(separator: ExportContent.listSeparator))) }
                 if !step.competencies.isEmpty { fiche.append(.init(label: L10n.tr("Compétences"), value: step.competencies.joined(separator: " ; "))) }
                 html.append(facts(fiche, className: content.students ? "fiche compact" : "fiche"))
                 if !step.description.isEmpty { html.append(label(L10n.tr("Description")) + "<div class=\"md\">\(markdown(step.description))</div>") }
@@ -662,6 +669,7 @@ final class ExportWord {
                     xml.append(Self.paragraph(Self.run(step.title, RunStyle(bold: true, size: 22)), spacing: "w:before=\"0\" w:after=\"120\""))
                 }
                 var facts = step.facts
+                if !step.outcomes.isEmpty { facts.append(.init(label: L10n.tr("Acquis visés"), value: step.outcomes.joined(separator: ExportContent.listSeparator))) }
                 if !step.competencies.isEmpty { facts.append(.init(label: L10n.tr("Compétences"), value: step.competencies.joined(separator: " ; "))) }
                 xml.append(Self.fiche(facts, fill: soft))
                 if !step.description.isEmpty {
