@@ -5,7 +5,7 @@
 window.LearningDesignerModules.createAnalysis = ({
   getState, normalizeAiasState, t, currentLang, normalizePedagogicalTime, getDayHours,
   TEACHING_VALUES, LOCATION_VALUES, LEARNING_TYPES, AIAS_LEVELS, downloadBlob, announce,
-  createZipArchive
+  createZipArchive, getVerificationLines
 }) => {
 // Lire le document courant à chaque appel : il peut être remplacé par un import.
 function buildAnalysisMetrics() {
@@ -523,7 +523,8 @@ function analysisExportPayload() {
     title: String(getState().meta?.name || "").trim() || t("analysisExportReportTitle"),
     total: metrics.overall,
     datasets: buildAnalysisDatasets(metrics),
-    alerts: getAnalysisAlerts(metrics)
+    alerts: getAnalysisAlerts(metrics),
+    verification: typeof getVerificationLines === "function" ? getVerificationLines() : []
   };
 }
 
@@ -563,6 +564,11 @@ function buildAnalysisText(payload = analysisExportPayload()) {
   if (payload.alerts.length) {
     lines.push(currentLang() === "en" ? "Alerts" : "Alertes");
     payload.alerts.forEach((alert) => lines.push(`- ${alert.message}`));
+    lines.push("");
+  }
+  if (payload.verification?.length) {
+    lines.push(t("verificationTitle"));
+    payload.verification.forEach((line) => lines.push(`- ${line}`));
   }
   return lines.join("\n").trimEnd();
 }
@@ -601,6 +607,11 @@ function buildAnalysisMarkdown(payload = analysisExportPayload()) {
     payload.alerts.forEach((alert) => lines.push(`- ${alert.message}`));
     lines.push("");
   }
+  if (payload.verification?.length) {
+    lines.push(`### ${t("verificationTitle")}`, "");
+    payload.verification.forEach((line) => lines.push(`- ${line}`));
+    lines.push("");
+  }
   return lines.join("\n").trimEnd();
 }
 
@@ -626,10 +637,13 @@ function buildAnalysisHtml(payload = analysisExportPayload(), stylesheet = "") {
   const alerts = payload.alerts.length
     ? `<section class="analysis-export-section analysis-export-alerts"><h2>${currentLang() === "en" ? "Alerts" : "Alertes"}</h2><ul>${payload.alerts.map((alert) => `<li>${escapeXml(alert.message)}</li>`).join("")}</ul></section>`
     : "";
+  const verification = payload.verification?.length
+    ? `<section class="analysis-export-section analysis-export-alerts"><h2>${escapeXml(t("verificationTitle"))}</h2><ul>${payload.verification.map((line) => `<li>${escapeXml(line)}</li>`).join("")}</ul></section>`
+    : "";
   return `<!doctype html>
 <html lang="${currentLang() === "en" ? "en" : "fr"}">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeXml(t("analysisExportReportTitle"))} — ${escapeXml(payload.title)}</title>${analysisExportStylesheetLink(stylesheet)}</head>
-<body class="analysis-export-page"><main class="analysis-export-document"><header class="analysis-export-header"><h1>${escapeXml(t("analysisExportReportTitle"))}</h1><p>${escapeXml(payload.title)}</p><p><strong>${escapeXml(t("analysisExportTotal"))} :</strong> ${escapeXml(payload.total)} ${escapeXml(t("analysisExportMinutes"))}</p></header>${sections}${alerts}</main></body>
+<body class="analysis-export-page"><main class="analysis-export-document"><header class="analysis-export-header"><h1>${escapeXml(t("analysisExportReportTitle"))}</h1><p>${escapeXml(payload.title)}</p><p><strong>${escapeXml(t("analysisExportTotal"))} :</strong> ${escapeXml(payload.total)} ${escapeXml(t("analysisExportMinutes"))}</p></header>${sections}${alerts}${verification}</main></body>
 </html>`;
 }
 
