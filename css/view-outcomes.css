@@ -1,0 +1,50 @@
+/* Acquis d’apprentissage de la page publique d’un scénario (view.php). */
+.published-design-page .public-outcomes {
+  margin-bottom: 32px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 16px 20px;
+}
+
+.published-design-page .public-outcomes-title {
+  margin: 0 0 10px;
+  color: var(--text-1);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.published-design-page .public-outcomes-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+  color: var(--text-1);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.published-design-page .public-outcome-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.published-design-page .chip-outcome {
+  cursor: help;
+  font-weight: 700;
+}
+
+body.activity-context-hidden .public-outcome-coverage {
+  display: none;
+}
+
+@media print {
+  .published-design-page .public-outcomes {
+    break-inside: avoid;
+  }
+}

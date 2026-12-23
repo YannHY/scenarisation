@@ -5,9 +5,9 @@ import SwiftUI
 struct GridColumns {
     static let number: CGFloat = 32, type: CGFloat = 156, duration: CGFloat = 70, location: CGFloat = 104
     static let group: CGFloat = 108, sync: CGFloat = 92, teaching: CGFloat = 128, evaluation: CGFloat = 108
-    static let aias: CGFloat = 150, actions: CGFloat = 100
+    static let aias: CGFloat = 150, outcomes: CGFloat = 76, actions: CGFloat = 100
     static let minimumTitle: CGFloat = 170, minimumDescription: CGFloat = 180, minimumInstructions: CGFloat = 200
-    private static let fixed = number + type + duration + location + group + sync + teaching + evaluation + aias + actions
+    private static let fixed = number + type + duration + location + group + sync + teaching + evaluation + aias + outcomes + actions
     static let minimumWidth = minimumWidth(hideDetails: false)
     static func minimumWidth(hideDetails: Bool) -> CGFloat {
         hideDetails ? fixed + minimumTitle : fixed + minimumTitle + minimumDescription + minimumInstructions
@@ -106,6 +106,7 @@ struct ScenarioGrid: View {
             headerCell(L10n.tr("Enseignement"), GridColumns.teaching)
             headerCell(L10n.tr("Évaluation"), GridColumns.evaluation)
             headerCell("AIAS", GridColumns.aias)
+            headerCell(L10n.tr("Acquis"), GridColumns.outcomes)
             if !columns.hideDetails {
                 headerCell(L10n.tr("Description"), columns.description)
                 headerCell(L10n.tr("Consignes pour les élèves"), columns.instructions)
@@ -305,6 +306,7 @@ private struct GridActivityRow: View {
             cell(GridColumns.teaching) { GridPicker(title: L10n.tr("Enseignement"), selection: field("teachingMode"), choices: Pedagogy.teaching) }
             cell(GridColumns.evaluation) { GridPicker(title: L10n.tr("Évaluation"), selection: field("evaluationMode"), choices: Pedagogy.evaluations) }
             cell(GridColumns.aias) { GridAIASPicker(selection: $activity.aiasSelection) }
+            cell(GridColumns.outcomes) { OutcomeMenu(activity: $activity) }
             if !columns.hideDetails {
                 cell(columns.description) { GridTextCell(label: L10n.tr("Description de l’activité"), text: field("description")) }
                 cell(columns.instructions) { GridTextCell(label: L10n.tr("Consignes pour les élèves"), text: field("instructions")) }

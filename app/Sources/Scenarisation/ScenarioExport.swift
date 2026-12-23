@@ -192,18 +192,27 @@ enum ScenarioExporter {
         "N° d'activité", "Titre de l'activité", "Type d'apprentissage", "Durée (minutes)", "Organisation du groupe", "Enseignement", "Rythme", "Modalité", "Évaluation", "AIAS",
         "Description de l'activité", "Consignes pour les élèves", "Notes de l'activité", "Compétences", "Titre du scénario", "Mode du scénario", "Système scolaire",
         "Niveau", "Taille du groupe", "Concepteur(s)", "Enseignant(s)", "Durée prévue", "Durée conçue", "Heures par jour", "Description du scénario",
-        "Commande institutionnelle", "Matériel enseignant", "Personas", "Objectifs / curseurs"]
+        "Commande institutionnelle", "Matériel enseignant", "Personas", "Objectifs / curseurs", "Acquis visés (rangs)"]
     static let englishHeaders = ["Session #", "Session title", "Session objectives", "Session pedagogical choices", "Session notes",
         "Activity #", "Activity title", "Learning type", "Duration (minutes)", "Group mode", "Teaching", "Pacing", "Mode of delivery", "Assessment", "AIAS",
         "Activity description", "Instructions for students", "Activity notes", "Competencies", "Scenario title", "Scenario mode", "School system",
         "Level", "Group size", "Designer(s)", "Teacher(s)", "Learning time", "Designed time", "Hours per day", "Scenario description",
-        "Institutional brief", "Teacher materials", "Objectives", "Learning outcomes"]
+        "Institutional brief", "Teacher materials", "Objectives", "Learning outcomes", "Targeted outcomes (ranks)"]
     static var headers: [String] { L10n.isEnglish ? englishHeaders : frenchHeaders }
     static func rows(_ scenario: Scenario, students: Bool) -> [[String]] {
         let studentHeaders = L10n.isEnglish
             ? ["Scenario title", "Session #", "Session title", "Activity #", "Activity title", "Instructions for students"]
             : ["Titre du scénario", "N° de séance", "Titre de la séance", "N° d’activité", "Titre de l’activité", "Consignes pour les élèves"]
         var result = [students ? studentHeaders : headers]
+        // Acquis tels que le tableur les écrit : sans saut de ligne ni barre verticale dans le texte, puisque
+        // l’import s’en sert pour les séparer. Un acquis vide est omis, et les rangs suivent cette liste.
+        let writtenOutcomes: [(id: String, text: String)] = (scenario.meta["sliders"]?.array ?? []).compactMap { value in
+            let text = ImportValues.clean((value.object["text"]?.string ?? "")
+                .replacingOccurrences(of: "\\s*[\\n\\r]+\\s*", with: " ", options: .regularExpression)
+                .replacingOccurrences(of: "\\s*\\|\\s*", with: " / ", options: .regularExpression))
+            return text.isEmpty ? nil : (value.object["id"]?.identifier ?? "", text)
+        }
+        let outcomeIDs = writtenOutcomes.map(\.id)
         func meta(_ key: String) -> String {
             guard let value = scenario.meta[key] else { return "" }
             if case .number(let number) = value { return String(number) }
@@ -222,8 +231,10 @@ enum ScenarioExporter {
                     (scenario.meta["learningHours"]?.number ?? 0) * 60 + (scenario.meta["learningMinutes"]?.number ?? 0)
                 let metadata = [scenario.name, meta("modeDelivery"), meta("schoolSystem"), meta("schoolLevel"), meta("sizeClass"), meta("designers"), meta("trainers"),
                     "\(planned) min", "\(scenario.duration) min", meta("dayHours"), meta("description"), meta("command"), meta("teacherMaterials"), meta("personas"),
-                    (scenario.meta["sliders"]?.array ?? []).map { $0.object["text"]?.string ?? "" }.joined(separator: " | ")]
-                result.append(activityRow + metadata)
+                    writtenOutcomes.map(\.text).joined(separator: " | ")]
+                // Rang des acquis visés dans la colonne des acquis : l’import rétablit les liens sans les identifiants.
+                let ranks = moment.activities.isEmpty ? [] : Set(activity.outcomeIDs.compactMap { id in outcomeIDs.firstIndex(of: id).map { $0 + 1 } })
+                result.append(activityRow + metadata + [ranks.sorted().map(String.init).joined(separator: ";")])
             }
         }
         return result

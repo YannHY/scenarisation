@@ -5,7 +5,8 @@ enum ScenarioTableReader {
         "activity_index", "activity_title", "learning_type", "duration_minutes", "group_size", "teaching_mode", "pacing", "delivery_mode", "assessment", "aias",
         "activity_description", "activity_instructions", "activity_notes", "activity_competencies", "design_title", "design_mode", "design_school_system",
         "design_level", "design_group_size", "design_designers", "design_trainers", "design_learning_time", "design_designed_time", "design_day_hours",
-        "design_description", "design_institutional_brief", "design_teacher_materials", "design_personas", "design_sliders"]
+        "design_description", "design_institutional_brief", "design_teacher_materials", "design_personas", "design_sliders",
+        "activity_outcomes"]
 
     static func csv(_ text: String) throws -> [[String]] {
         // Detect separators only outside quoted cells on the first logical row.
@@ -88,7 +89,10 @@ enum ScenarioTableReader {
             result.meta["dayHours"] = .number(hours)
         }
         ImportValues.learningTime(read(first, "design_learning_time"), into: &result)
-        result.meta["sliders"] = ImportValues.outcomes(read(first, "design_sliders"))
+        result.meta["sliders"] = index["activity_outcomes"] == nil
+            ? ImportValues.outcomes(read(first, "design_sliders"))
+            : ImportValues.outcomes(read(first, "design_sliders"), separators: "|\n")
+        let outcomeIDs = (result.meta["sliders"]?.array ?? []).map { $0.object["id"]?.identifier ?? "" }
         var moments: [Moment] = []; var positions: [String: Int] = [:]
         var activityOrders: [String: Double] = [:]; var sessionOrders: [String: Double] = [:]
         for (rowNumber, row) in dataRows.enumerated() {
@@ -120,6 +124,10 @@ enum ScenarioTableReader {
             }
             ImportValues.aias(read(row, "aias"), activity: &activity)
             activity.fields["tools"] = ImportValues.tools(read(row, "activity_competencies"))
+            // Les acquis visés sont désignés par leur rang dans la colonne des acquis du scénario.
+            activity.outcomeIDs = read(row, "activity_outcomes").split(whereSeparator: { ";,".contains($0) })
+                .compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+                .compactMap { outcomeIDs.indices.contains($0 - 1) ? outcomeIDs[$0 - 1] : nil }
             let order = read(row, "activity_index").split(separator: ".").last.map(String.init) ?? ""
             activityOrders[activity.id] = Double(order) ?? Double(moments[position].activities.count + 1)
             moments[position].activities.append(activity)

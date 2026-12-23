@@ -217,7 +217,13 @@ struct BloomOutcomes: View {
                     TextField("L’élève sera capable de…", text: outcomeText(index), axis: .vertical)
                         .textFieldStyle(.plain).multilineTextAlignment(.leading)
                     IconButton(title: L10n.tr("Retirer l’acquis"), icon: "close", size: 10) {
-                        var values = outcomes; values.remove(at: index); scenario.meta["sliders"] = .array(values)
+                        // Un acquis supprimé disparaît aussi des activités qui le visaient.
+                        var updated = scenario
+                        var values = outcomes
+                        let removed = values.remove(at: index).object["id"]?.identifier ?? ""
+                        updated.meta["sliders"] = .array(values)
+                        if !removed.isEmpty { updated.removeOutcomeLinks(removed) }
+                        scenario = updated
                     }
                 }
             }

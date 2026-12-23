@@ -39,6 +39,8 @@ enum LearningStatistics {
 
 struct LearningAnalysis: View {
     let scenario: Scenario
+    /// Scénario modifiable, pour ignorer un conseil ou régler un seuil de la vérification.
+    var editable: Binding<Scenario>? = nil
     var body: some View {
         let activities = scenario.moments.flatMap(\.activities)
         let totalDuration = activities.reduce(0) { $0 + $1.duration }
@@ -65,6 +67,8 @@ struct LearningAnalysis: View {
                 }
                 DistributionBar(title: L10n.tr("Groupe"), slices: LearningStatistics.slices(activities: activities, key: "groupMode", choices: Pedagogy.groups))
                 DistributionBar(title: L10n.tr("AIAS · Répartition pondérée par la durée"), slices: LearningStatistics.aias(activities: activities))
+                AlignmentSection(alignment: OutcomeAlignment(scenario))
+                VerificationSection(scenario: scenario, editable: editable)
             }
         }.padding(.vertical, 8)
     }
