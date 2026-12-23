@@ -264,6 +264,18 @@ app_start_session();
             <div id="analysis-aias-bar" class="analysis-aias-bar"></div>
             <div id="analysis-aias-legend" class="analysis-legend"></div>
           </section>
+          <section class="analysis-alignment-section" aria-labelledby="analysis-alignment-title">
+            <h3 id="analysis-alignment-title" class="analysis-section-title" data-tooltip-i18n="alignmentTooltip">Alignement pédagogique</h3>
+            <div id="analysis-alignment" class="analysis-alignment"></div>
+          </section>
+          <section class="analysis-verification-section" aria-labelledby="analysis-verification-title">
+            <h3 id="analysis-verification-title" class="analysis-section-title" data-tooltip-i18n="verificationTooltip">Vérification du scénario</h3>
+            <div id="analysis-verification" class="analysis-verification"></div>
+            <details class="analysis-verification-settings">
+              <summary id="analysis-verification-settings-title">Seuils</summary>
+              <div id="analysis-verification-thresholds" class="verification-thresholds"></div>
+            </details>
+          </section>
         </div>
         <div id="chronology-view" class="analysis-view hidden" role="tabpanel" aria-labelledby="top-tab-chronology">
           <h2 id="chronology-title" class="analysis-title" data-tooltip-i18n="chronologyTooltip">Chronologie des activités</h2>
@@ -406,6 +418,9 @@ app_start_session();
             <button class="icon-btn activity-aias-btn" type="button" title="AIAS" aria-label="AIAS" aria-haspopup="dialog" aria-expanded="false">
               <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
             </button>
+            <button class="icon-btn activity-outcomes-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
+              <i class="fa-solid fa-bullseye" aria-hidden="true"></i>
+            </button>
             <button class="icon-btn select-tools-btn" type="button" aria-haspopup="dialog" aria-expanded="false">
               <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16">
                 <path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/>
@@ -425,6 +440,7 @@ app_start_session();
         <div class="activity-title-wrap">
           <textarea class="activity-title" rows="1" placeholder="Titre de l’activité"></textarea>
         </div>
+        <div class="activity-outcomes hidden" role="list"></div>
         <div class="activity-tools hidden" role="list"></div>
         <div class="activity-text-fields">
           <div class="activity-field-group">
@@ -665,6 +681,18 @@ app_start_session();
         </div>
       </div>
     </div>
+    <div id="outcomes-modal-backdrop" class="modal-backdrop hidden"
+         role="dialog" aria-modal="true" aria-hidden="true"
+         aria-labelledby="outcomes-modal-title" aria-describedby="outcomes-modal-intro">
+      <div class="modal outcomes-modal">
+        <h2 id="outcomes-modal-title" class="modal-title">Acquis visés par l’activité</h2>
+        <p id="outcomes-modal-intro" class="outcomes-modal-intro"></p>
+        <div id="outcomes-modal-list" class="outcomes-modal-list"></div>
+        <div class="modal-actions">
+          <button id="outcomes-modal-close-btn" class="btn btn-light" type="button">Fermer</button>
+        </div>
+      </div>
+    </div>
     <!-- Les sources précèdent les modules ; interface.js les assemble avant account-ui.js. -->
     <script src="assets/vendor/katex/katex.min.js?v=0.16.27"></script>
     <script src="assets/vendor/katex/contrib/auto-render.min.js?v=0.16.27"></script>
@@ -675,6 +703,7 @@ app_start_session();
     <script src="js/editor/competencies.js?v=<?= hash_file('sha256', __DIR__ . '/js/editor/competencies.js') ?>"></script>
     <script src="js/editor/exports.js?v=<?= hash_file('sha256', __DIR__ . '/js/editor/exports.js') ?>"></script>
     <script src="js/editor/imports.js?v=<?= hash_file('sha256', __DIR__ . '/js/editor/imports.js') ?>"></script>
+    <script src="js/editor/verification.js?v=<?= hash_file('sha256', __DIR__ . '/js/editor/verification.js') ?>"></script>
     <script src="js/editor/analysis.js?v=<?= hash_file('sha256', __DIR__ . '/js/editor/analysis.js') ?>"></script>
     <script src="js/editor/fields.js?v=<?= hash_file('sha256', __DIR__ . '/js/editor/fields.js') ?>"></script>
     <script src="js/scenario-file-transfer.js?v=<?= hash_file('sha256', __DIR__ . '/js/scenario-file-transfer.js') ?>"></script>

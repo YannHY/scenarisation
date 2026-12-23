@@ -7,9 +7,49 @@ window.LearningDesignerModules.createExports = ({
   labelForDeliveryMode, labelForSchoolSystem, labelForSchoolLevel, labelForType,
   labelForGroupMode, labelForTeachingMode, labelForSyncMode, labelForLocationMode,
   labelForEvaluationMode, aiasSummary, SELECTABLE_TOOLS_DATA, formatCompetencyLabel,
-  defaultSessionTitle, slidersToString, formatCompetencyShortCode, currentLang, t, renderMarkdown
+  defaultSessionTitle, slidersToString, formatCompetencyShortCode, currentLang, t, renderMarkdown,
+  activityOutcomeLabels
 }) => {
 // Lire le document courant à chaque appel : il peut être remplacé par un import.
+// Acquis d’apprentissage visés par une activité, séparés par des points-virgules.
+// La ligne suit le titre de l’activité : une version des apps qui ne la connaît pas la rattache alors
+// à la description, que la ligne « Description » remplace ensuite, au lieu de l’ajouter aux consignes.
+function outcomesLine(activity) {
+  const labels = typeof activityOutcomeLabels === "function" ? activityOutcomeLabels(activity) : [];
+  return labels.join("\u00a0; ");
+}
+
+// Acquis du scénario tels que le tableur les écrit : un par ligne, sans saut de ligne ni barre
+// verticale dans le texte, puisque l’import s’en sert pour les séparer. Un acquis vide est omis.
+function spreadsheetOutcomes() {
+  const outcomes = getState().meta?.sliders;
+  if (!Array.isArray(outcomes)) return [];
+  return outcomes
+    .map((outcome) => ({
+      id: String(outcome?.id ?? ""),
+      line: String(slidersToString([outcome]) || "").replace(/\s*\r?\n\s*/g, " ").replace(/\s*\|\s*/g, " / ").trim()
+    }))
+    .filter((outcome) => outcome.line);
+}
+
+function spreadsheetOutcomesCell() {
+  const outcomes = getState().meta?.sliders;
+  // Un ancien document garde ses acquis en texte libre.
+  if (!Array.isArray(outcomes)) return slidersToString(outcomes);
+  return spreadsheetOutcomes().map((outcome) => outcome.line).join("\n");
+}
+
+// Dans le tableur, un acquis visé est désigné par son rang parmi les acquis écrits dans la colonne
+// des acquis du scénario : l’import rétablit ainsi le lien sans dépendre des identifiants.
+function outcomeNumbers(activity) {
+  const ids = spreadsheetOutcomes().map((outcome) => outcome.id);
+  return (Array.isArray(activity.outcomeIds) ? activity.outcomeIds : [])
+    .map((id) => ids.indexOf(String(id)) + 1)
+    .filter((number, index, list) => number > 0 && list.indexOf(number) === index)
+    .sort((a, b) => a - b)
+    .join(";");
+}
+
 function escapeHtmlWithBreaks(value) {
   return escapeHtml(value).replaceAll("\n", "<br />");
 }
@@ -394,6 +434,7 @@ function buildMarkdownExport(scope = "full", sessionIds = null) {
     session.activities.forEach((activity, activityIndex) => {
       lines.push(`### ${sessionIndex + 1}.${activityIndex + 1} ${labelForType(activity.type)}`);
       if (activity.title) lines.push(`- Titre: ${activity.title}`);
+      if (outcomesLine(activity)) lines.push(`- Acquis visés: ${outcomesLine(activity)}`);
       lines.push(`- Durée: ${activity.duration} min`);
       lines.push(`- Groupe: ${labelForGroupMode(activity.groupMode)}`);
       lines.push(`- Enseignement: ${labelForTeachingMode(activity.teachingMode)}`);
@@ -470,6 +511,7 @@ function buildHtmlExportDocument(scope = "full", sessionIds = null) {
           <li>
             <h4>${sessionIndex + 1}.${activityIndex + 1} ${escapeHtml(labelForType(activity.type))}</h4>
             ${activity.title ? `<p><strong>Titre:</strong> ${escapeHtml(activity.title)}</p>` : ""}
+            ${outcomesLine(activity) ? `<p><strong>Acquis visés:</strong> ${escapeHtml(outcomesLine(activity))}</p>` : ""}
             <p><strong>Durée:</strong> ${escapeHtml(activity.duration)} min</p>
             <p><strong>Groupe:</strong> ${escapeHtml(labelForGroupMode(activity.groupMode))}</p>
             <p><strong>Enseignement:</strong> ${escapeHtml(labelForTeachingMode(activity.teachingMode))}</p>
@@ -1378,6 +1420,7 @@ function buildFullWordBody(sessionIds = null) {
       body.push(wordParagraph(`${sessionIndex + 1}.${activityIndex + 1} ${labelForType(activity.type)}`, "Heading3"));
       body.push(wordFieldTable([
         ...(activity.title ? [["Titre", activity.title]] : []),
+        ...(outcomesLine(activity) ? [["Acquis visés", outcomesLine(activity)]] : []),
         ["Durée", `${activity.duration} min`],
         ["Groupe", labelForGroupMode(activity.groupMode)],
         ["Enseignement", labelForTeachingMode(activity.teachingMode)],
@@ -1559,7 +1602,8 @@ function buildSpreadsheetRows(scope = "full", sessionIds = null) {
           getState().meta.command || "",
           getState().meta.teacherMaterials || "",
           getState().meta.personas || "",
-          slidersToString(getState().meta.sliders)
+          spreadsheetOutcomesCell(),
+          ""
         ]
       );
       return;
@@ -1606,7 +1650,8 @@ function buildSpreadsheetRows(scope = "full", sessionIds = null) {
           getState().meta.command || "",
           getState().meta.teacherMaterials || "",
           getState().meta.personas || "",
-          slidersToString(getState().meta.sliders)
+          spreadsheetOutcomesCell(),
+          outcomeNumbers(activity)
         ]
       );
     });
@@ -1649,7 +1694,8 @@ const SPREADSHEET_COLUMNS = [
   { key: "design_institutional_brief", label: "Commande institutionnelle", width: 30 },
   { key: "design_teacher_materials", label: "Matériel enseignant", width: 30 },
   { key: "design_personas", label: "Personas", width: 26 },
-  { key: "design_sliders", label: "Objectifs / curseurs", width: 26 }
+  { key: "design_sliders", label: "Objectifs / curseurs", width: 26 },
+  { key: "activity_outcomes", label: "Acquis visés (rangs)", width: 18 }
 ];
 
 const STUDENT_SPREADSHEET_COLUMNS = [
@@ -1742,8 +1788,8 @@ function excelColumnName(index) {
 return {
   normalizeExportScope, exportSessionKey, getExportSessionEntries,
   buildStudentInstructionsData, buildMarkdownExport, buildHtmlExportDocument, buildMoodleBackupExportDocument,
-  buildCommonCartridgeExportDocument, buildWordExportDocument, SPREADSHEET_COLUMNS, buildExcelExportDocument,
-  createZipArchive
+  buildCommonCartridgeExportDocument, buildWordExportDocument, SPREADSHEET_COLUMNS, buildSpreadsheetRows,
+  buildExcelExportDocument, createZipArchive
 };
 };
 })();

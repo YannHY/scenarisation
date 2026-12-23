@@ -816,6 +816,79 @@ const I18N = {
     an07: "La durée conçue dépasse la durée prévue.",
     an08: "La durée prévue n’est pas définie, mais des activités ont une durée.",
     an09: "Aucun type d’apprentissage défini : précisez le type de chaque activité pour obtenir une analyse pertinente.",
+    alignmentTitle: "Alignement pédagogique",
+    alignmentTooltip: "Chaque acquis d’apprentissage devrait être travaillé, puis évalué, par au moins une activité",
+    alignmentEmpty: "Définissez des acquis d’apprentissage dans les paramètres, puis reliez-les aux activités avec le bouton « Acquis visés » de chaque carte.",
+    alignmentColOutcome: "Acquis",
+    alignmentColDeveloped: "Travaillé par",
+    alignmentColAssessed: "Évalué par",
+    alignmentColStatus: "État",
+    alignmentAligned: "Travaillé et évalué",
+    alignmentNotAssessed: "Non évalué",
+    alignmentNotDeveloped: "Évalué sans être travaillé",
+    alignmentUntargeted: "Non travaillé",
+    alignmentNone: "Aucune activité",
+    alignmentUnlinked: (count) => count === 1
+      ? "Une activité ne vise aucun acquis."
+      : `${count} activités ne visent aucun acquis.`,
+    selectOutcomes: "Acquis visés",
+    outcomesAriaLabel: "Acquis visés par l’activité",
+    removeOutcomeAriaLabel: (name) => `Retirer l’acquis\u00a0: ${name}`,
+    outcomesModalTitle: "Acquis visés par l’activité",
+    outcomesModalIntro: "Cochez les acquis d’apprentissage que cette activité fait travailler ou évalue.",
+    outcomesModalEmpty: "Aucun acquis n’est défini pour ce scénario. Ajoutez-en dans l’onglet Paramètres, rubrique « Acquis d’apprentissage ».",
+    outcomesUpdated: "Acquis visés mis à jour.",
+    outcomeUntitled: "Acquis sans intitulé",
+    verificationTitle: "Vérification du scénario",
+    verificationTooltip: "Points à corriger et conseils pédagogiques calculés à partir des activités, des acquis et des seuils",
+    verificationClear: "Aucun point à signaler.",
+    verificationWarningLabel: "À corriger",
+    verificationAdviceLabel: "Conseil",
+    verificationIgnore: "Ignorer",
+    verificationIgnoredAnnounce: "Conseil ignoré pour ce scénario.",
+    verificationRestoredAnnounce: "Conseils réaffichés.",
+    labelSeparator: "\u00a0: ",
+    listSeparator: "\u00a0; ",
+    verificationIgnoredCount: (count) => count === 1 ? "Un conseil ignoré." : `${count} conseils ignorés.`,
+    verificationRestore: "Réafficher",
+    verificationSettingsTitle: "Seuils",
+    verificationThresholdDominant: "Part maximale d’un type d’apprentissage",
+    verificationThresholdReception: "Réception d’affilée, au maximum",
+    verificationThresholdTypes: "Types d’apprentissage attendus, au minimum",
+    verificationUnitPercent: "%",
+    verificationUnitMinutes: "min",
+    verificationUnitTypes: "types",
+    verificationReset: "Valeurs par défaut",
+    ve01: (count) => count === 1
+      ? "Un moment ne contient aucune activité."
+      : `${count} moments ne contiennent aucune activité.`,
+    ve02: (count) => count === 1
+      ? "Un acquis d’apprentissage n’est visé par aucune activité."
+      : `${count} acquis d’apprentissage ne sont visés par aucune activité.`,
+    ve03: (count) => count === 1
+      ? "Un acquis est travaillé, mais aucune activité reliée ne l’évalue."
+      : `${count} acquis sont travaillés, mais aucune activité reliée ne les évalue.`,
+    ve04: (count) => count === 1
+      ? "Un acquis est évalué de façon sommative ou certificative sans activité pour le travailler."
+      : `${count} acquis sont évalués de façon sommative ou certificative sans activité pour les travailler.`,
+    ve05: (count) => count === 1
+      ? "Une activité évaluée n’est reliée à aucun acquis."
+      : `${count} activités évaluées ne sont reliées à aucun acquis.`,
+    ve06: "Aucun acquis d’apprentissage n’est défini\u00a0: ajoutez-en dans les paramètres pour vérifier l’alignement.",
+    ve06Unlinked: "Aucune activité ne vise encore d’acquis\u00a0: reliez-les avec le bouton « Acquis visés » de chaque activité pour vérifier l’alignement.",
+    ve07: "Aucune activité n’est évaluée, de façon formative, sommative ou certificative.",
+    ve08: ({ label, share, threshold }) => `Le type « ${label} » occupe ${share}\u00a0% du temps conçu (seuil\u00a0: ${threshold}\u00a0%).`,
+    ve09: ({ count, threshold }) => count === 1
+      ? `Un seul type d’apprentissage est mobilisé (repère\u00a0: au moins ${threshold}).`
+      : `Seuls ${count} types d’apprentissage sont mobilisés (repère\u00a0: au moins ${threshold}).`,
+    ve10: "Aucune activité de type « Produire »\u00a0: les élèves ne réalisent aucune production.",
+    ve11: ({ count, threshold }) => count === 1
+      ? `Réception prolongée\u00a0: plus de ${threshold} minutes d’affilée de « Lire / Regarder / Écouter ».`
+      : `Réception prolongée\u00a0: plus de ${threshold} minutes d’affilée de « Lire / Regarder / Écouter » dans ${count} moments.`,
+    ve12: "Toutes les activités se déroulent en classe entière\u00a0: aucun travail individuel ni en sous-groupes.",
+    ve13: (count) => count === 1
+      ? "Une évaluation sommative ou certificative ne précise pas la place de l’IA (AIAS)."
+      : `${count} évaluations sommatives ou certificatives ne précisent pas la place de l’IA (AIAS).`,
     lt_undefined: "Non défini",
     lt_read: "Lire / Regarder / Écouter",
     lt_investigate: "Investiguer",
@@ -1286,6 +1359,79 @@ const I18N = {
     an07: "Designed time exceeds declared learning time.",
     an08: "Learning time is not set, but activities have durations.",
     an09: "No learning type set: specify the type of each activity for a meaningful analysis.",
+    alignmentTitle: "Constructive alignment",
+    alignmentTooltip: "Each learning outcome should be developed, then assessed, by at least one activity",
+    alignmentEmpty: "Define learning outcomes in the settings, then link them to activities with the “Targeted outcomes” button on each card.",
+    alignmentColOutcome: "Outcome",
+    alignmentColDeveloped: "Developed by",
+    alignmentColAssessed: "Assessed by",
+    alignmentColStatus: "Status",
+    alignmentAligned: "Developed and assessed",
+    alignmentNotAssessed: "Not assessed",
+    alignmentNotDeveloped: "Assessed without being developed",
+    alignmentUntargeted: "Not developed",
+    alignmentNone: "No activity",
+    alignmentUnlinked: (count) => count === 1
+      ? "One activity targets no outcome."
+      : `${count} activities target no outcome.`,
+    selectOutcomes: "Targeted outcomes",
+    outcomesAriaLabel: "Outcomes targeted by the activity",
+    removeOutcomeAriaLabel: (name) => `Remove outcome: ${name}`,
+    outcomesModalTitle: "Outcomes targeted by the activity",
+    outcomesModalIntro: "Tick the learning outcomes that this activity develops or assesses.",
+    outcomesModalEmpty: "No outcome is defined for this scenario. Add some in the Settings tab, under “Learning Outcomes”.",
+    outcomesUpdated: "Targeted outcomes updated.",
+    outcomeUntitled: "Untitled outcome",
+    verificationTitle: "Scenario check",
+    verificationTooltip: "Points to fix and pedagogical advice computed from the activities, the outcomes and the thresholds",
+    verificationClear: "Nothing to report.",
+    verificationWarningLabel: "To fix",
+    verificationAdviceLabel: "Advice",
+    verificationIgnore: "Ignore",
+    verificationIgnoredAnnounce: "Advice ignored for this scenario.",
+    verificationRestoredAnnounce: "Advice shown again.",
+    labelSeparator: ": ",
+    listSeparator: "; ",
+    verificationIgnoredCount: (count) => count === 1 ? "One piece of advice ignored." : `${count} pieces of advice ignored.`,
+    verificationRestore: "Show again",
+    verificationSettingsTitle: "Thresholds",
+    verificationThresholdDominant: "Maximum share of one learning type",
+    verificationThresholdReception: "Reception in a row, at most",
+    verificationThresholdTypes: "Learning types expected, at least",
+    verificationUnitPercent: "%",
+    verificationUnitMinutes: "min",
+    verificationUnitTypes: "types",
+    verificationReset: "Default values",
+    ve01: (count) => count === 1
+      ? "One moment contains no activity."
+      : `${count} moments contain no activity.`,
+    ve02: (count) => count === 1
+      ? "One learning outcome is targeted by no activity."
+      : `${count} learning outcomes are targeted by no activity.`,
+    ve03: (count) => count === 1
+      ? "One outcome is developed, but no linked activity assesses it."
+      : `${count} outcomes are developed, but no linked activity assesses them.`,
+    ve04: (count) => count === 1
+      ? "One outcome has a summative or certifying assessment but no activity to develop it."
+      : `${count} outcomes have a summative or certifying assessment but no activity to develop them.`,
+    ve05: (count) => count === 1
+      ? "One assessed activity is linked to no outcome."
+      : `${count} assessed activities are linked to no outcome.`,
+    ve06: "No learning outcome is defined: add some in the settings to check the alignment.",
+    ve06Unlinked: "No activity targets an outcome yet: link them with the “Targeted outcomes” button of each activity to check the alignment.",
+    ve07: "No activity is assessed, whether formatively, summatively or for certification.",
+    ve08: ({ label, share, threshold }) => `“${label}” takes up ${share}% of the designed time (threshold: ${threshold}%).`,
+    ve09: ({ count, threshold }) => count === 1
+      ? `Only one learning type is used (guideline: at least ${threshold}).`
+      : `Only ${count} learning types are used (guideline: at least ${threshold}).`,
+    ve10: "No “Produce” activity: learners never make anything of their own.",
+    ve11: ({ count, threshold }) => count === 1
+      ? `Prolonged reception: more than ${threshold} minutes of “Read / Watch / Listen” in a row.`
+      : `Prolonged reception: more than ${threshold} minutes of “Read / Watch / Listen” in a row in ${count} moments.`,
+    ve12: "Every activity is run with the whole class: no individual or small-group work.",
+    ve13: (count) => count === 1
+      ? "One summative or certifying assessment does not state the role of AI (AIAS)."
+      : `${count} summative or certifying assessments do not state the role of AI (AIAS).`,
     lt_undefined: "Undefined",
     lt_read: "Read / Watch / Listen",
     lt_investigate: "Investigate",

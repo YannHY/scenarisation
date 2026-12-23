@@ -183,6 +183,9 @@ const aiasModalStatusOptions = document.getElementById("aias-modal-status-option
 const aiasModalLevels = document.getElementById("aias-modal-levels");
 const aiasModalAttributionPrefix = document.getElementById("aias-modal-attribution-prefix");
 const aiasModalCloseBtn = document.getElementById("aias-modal-close-btn");
+const outcomesModalBackdrop = document.getElementById("outcomes-modal-backdrop");
+const outcomesModalList = document.getElementById("outcomes-modal-list");
+const outcomesModalCloseBtn = document.getElementById("outcomes-modal-close-btn");
 
 const LD_STORAGE_KEY_PREFIX = "ld_state_v2_";
 const LD_LANGUAGE_STORAGE_KEY = "learningDesignerLang";
@@ -228,7 +231,8 @@ const {
   labelForType, labelForGroupMode, labelForTeachingMode, labelForSyncMode,
   labelForLocationMode, labelForEvaluationMode, aiasSummary, SELECTABLE_TOOLS_DATA,
   formatCompetencyLabel, defaultSessionTitle, slidersToString, formatCompetencyShortCode,
-  currentLang, t, renderMarkdown: value => renderInlineMarkdown(value)
+  currentLang, t, renderMarkdown: value => renderInlineMarkdown(value),
+  activityOutcomeLabels: (activity) => activityOutcomes(activity).map(outcomeLabel)
 });
 
 const {
@@ -242,11 +246,18 @@ const {
 });
 
 const {
+  renderVerificationPanel, outcomeLabel, reportLines: verificationReportLines
+} = window.LearningDesignerModules.createVerification({
+  getState: () => state, t, saveState, announce, labelForType, defaultSessionTitle,
+  isReadOnly: isReadOnlyScenario
+});
+
+const {
   renderAnalysisPanel
 } = window.LearningDesignerModules.createAnalysis({
   getState: () => state, normalizeAiasState, t, currentLang, normalizePedagogicalTime,
   getDayHours, TEACHING_VALUES, LOCATION_VALUES, LEARNING_TYPES, AIAS_LEVELS,
-  downloadBlob, announce, createZipArchive
+  downloadBlob, announce, createZipArchive, getVerificationLines: verificationReportLines
 });
 
 const {
@@ -263,13 +274,16 @@ const {
     state.meta.sliders.push(outcome);
     saveState();
     renderOutcomes();
+    refreshAlignmentViews();
     return outcome;
   },
   deleteLearningOutcome: (outcomeId) => {
     state.meta.sliders = (Array.isArray(state.meta.sliders) ? state.meta.sliders : [])
       .filter((outcome) => String(outcome.id || "") !== String(outcomeId || ""));
+    removeOutcomeLinks(outcomeId);
     saveState();
     renderOutcomes();
+    refreshAlignmentViews();
   }
 });
 
@@ -536,6 +550,9 @@ function applyLocalizedUI() {
   document.getElementById("analysis-eval-title").textContent = t("groupTitleEvaluation");
   document.getElementById("analysis-group-title").textContent = t("groupTitleGroup");
   document.getElementById("analysis-aias-title").textContent = t("analysisAiasTitle");
+  document.getElementById("analysis-alignment-title").textContent = t("alignmentTitle");
+  document.getElementById("analysis-verification-title").textContent = t("verificationTitle");
+  document.getElementById("analysis-verification-settings-title").textContent = t("verificationSettingsTitle");
   document.getElementById("label-meta-name").textContent = t("metaNameLabel");
   document.getElementById("label-meta-learning").textContent = t("metaLearningLabel");
   document.getElementById("label-meta-designed").textContent = t("metaDesignedLabel");
@@ -697,6 +714,9 @@ function applyLocalizedUI() {
   if (aiasModalLevels) aiasModalLevels.setAttribute("aria-label", t("aiasLevelsAriaLabel"));
   if (aiasModalAttributionPrefix) aiasModalAttributionPrefix.textContent = t("aiasAttributionPrefix");
   if (aiasModalCloseBtn) aiasModalCloseBtn.textContent = t("close");
+  document.getElementById("outcomes-modal-title").textContent = t("outcomesModalTitle");
+  document.getElementById("outcomes-modal-intro").textContent = t("outcomesModalIntro");
+  outcomesModalCloseBtn.textContent = t("close");
   document.getElementById("info-modal-title").textContent = t("infoTitle");
   document.getElementById("info-modal-p1").textContent = t("infoP1");
   document.getElementById("info-modal-p2").textContent = t("infoP2");
@@ -1023,6 +1043,7 @@ function renderOutcomes() {
     deleteBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12"></path><path d="M18 6l-12 12"></path></svg>`;
     deleteBtn.addEventListener("click", () => {
       state.meta.sliders = state.meta.sliders.filter((o) => o.id !== outcome.id);
+      removeOutcomeLinks(outcome.id);
       saveState();
       renderOutcomes();
     });
@@ -1040,6 +1061,8 @@ function renderOutcomes() {
     item.appendChild(header);
     outcomesListEl.appendChild(item);
   });
+  // Un acquis ajouté, renommé ou supprimé change les pastilles des cartes d’activité.
+  refreshActivityOutcomeDisplays();
 }
 
 function setBloomPickerOpen(open) {
@@ -1634,6 +1657,152 @@ function updateActivityToolsDisplay(trigger, activity) {
   });
 }
 
+// --- Alignement : acquis visés par une activité ---
+
+let activityOutcomeDisplays = [];
+let activeOutcomesTrigger = null;
+let activeOutcomesActivity = null;
+
+function scenarioOutcomes() {
+  const outcomes = Array.isArray(state.meta.sliders) ? state.meta.sliders : [];
+  // Un acquis importé sans identifiant ne pourrait pas être relié.
+  outcomes.forEach((outcome) => {
+    if (outcome && typeof outcome === "object" && !outcome.id) outcome.id = nextId();
+  });
+  return outcomes.filter((outcome) => outcome && typeof outcome === "object");
+}
+
+function activityOutcomes(activity) {
+  const linked = new Set(Array.isArray(activity.outcomeIds) ? activity.outcomeIds.map(String) : []);
+  return scenarioOutcomes().filter((outcome) => linked.has(String(outcome.id)));
+}
+
+// La clé apparaît au premier lien, puis reste, même vide : si elle disparaissait, la fusion de
+// modifications simultanées opposerait « clé absente » et « liste modifiée » et perdrait un lien.
+function setActivityOutcomeIds(activity, outcomeIds) {
+  if (outcomeIds.length || "outcomeIds" in activity) activity.outcomeIds = outcomeIds;
+}
+
+function removeOutcomeLinks(outcomeId) {
+  const removed = String(outcomeId || "");
+  state.sessions.forEach((session) => {
+    session.activities.forEach((activity) => {
+      if (!Array.isArray(activity.outcomeIds)) return;
+      setActivityOutcomeIds(activity, activity.outcomeIds.filter((id) => String(id) !== removed));
+    });
+  });
+}
+
+function refreshAlignmentViews() {
+  if (!state.topPanelCollapsed && state.meta.activeTab === "analysis") renderVerificationPanel();
+}
+
+function updateActivityOutcomesDisplay(trigger, activity) {
+  if (!trigger) return;
+  const card = trigger.closest(".activity-card");
+  if (!card) return;
+  const outcomes = activityOutcomes(activity);
+  trigger.dataset.count = outcomes.length;
+  trigger.classList.toggle("has-outcomes", outcomes.length > 0);
+  trigger.setAttribute("aria-label", t("selectOutcomes"));
+  trigger.title = t("selectOutcomes");
+  const row = card.querySelector(".activity-outcomes");
+  if (!row) return;
+  row.classList.toggle("hidden", outcomes.length === 0);
+  row.setAttribute("aria-label", t("outcomesAriaLabel"));
+  row.replaceChildren();
+  outcomes.forEach((outcome) => {
+    const label = outcomeLabel(outcome);
+    const chip = document.createElement("span");
+    chip.className = "outcome-chip";
+    chip.setAttribute("role", "listitem");
+    chip.title = label;
+    const icon = document.createElement("i");
+    icon.className = "fa-solid fa-bullseye outcome-chip-icon";
+    icon.setAttribute("aria-hidden", "true");
+    const name = document.createElement("span");
+    name.className = "outcome-chip-name";
+    name.textContent = label;
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "outcome-chip-remove";
+    removeBtn.setAttribute("aria-label", t("removeOutcomeAriaLabel")(label));
+    removeBtn.textContent = "×";
+    removeBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      setActivityOutcomeIds(
+        activity,
+        (activity.outcomeIds || []).filter((id) => String(id) !== String(outcome.id))
+      );
+      saveState();
+      updateActivityOutcomesDisplay(trigger, activity);
+      refreshAlignmentViews();
+    });
+    chip.append(icon, name, removeBtn);
+    row.appendChild(chip);
+  });
+}
+
+function refreshActivityOutcomeDisplays() {
+  activityOutcomeDisplays = activityOutcomeDisplays.filter(({ trigger }) => trigger.isConnected);
+  activityOutcomeDisplays.forEach(({ trigger, activity }) => updateActivityOutcomesDisplay(trigger, activity));
+}
+
+function renderOutcomesModal() {
+  if (!activeOutcomesActivity || !outcomesModalList) return;
+  const activity = activeOutcomesActivity;
+  const outcomes = scenarioOutcomes();
+  outcomesModalList.replaceChildren();
+  if (!outcomes.length) {
+    const empty = document.createElement("p");
+    empty.className = "outcomes-modal-empty";
+    empty.textContent = t("outcomesModalEmpty");
+    outcomesModalList.appendChild(empty);
+    return;
+  }
+  const linked = new Set(activityOutcomes(activity).map((outcome) => String(outcome.id)));
+  outcomes.forEach((outcome) => {
+    const option = document.createElement("label");
+    option.className = "outcomes-modal-option";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.checked = linked.has(String(outcome.id));
+    checkbox.addEventListener("change", () => {
+      const next = new Set(activityOutcomes(activity).map((item) => String(item.id)));
+      if (checkbox.checked) next.add(String(outcome.id));
+      else next.delete(String(outcome.id));
+      // Garder l’ordre des acquis du scénario, quel que soit l’ordre des clics.
+      setActivityOutcomeIds(
+        activity,
+        scenarioOutcomes().map((item) => String(item.id)).filter((id) => next.has(id))
+      );
+      saveState();
+      updateActivityOutcomesDisplay(activeOutcomesTrigger, activity);
+      refreshAlignmentViews();
+      announce(t("outcomesUpdated"));
+    });
+    const text = document.createElement("span");
+    text.textContent = outcomeLabel(outcome);
+    option.append(checkbox, text);
+    outcomesModalList.appendChild(option);
+  });
+}
+
+function openOutcomesModal(trigger, activity) {
+  activeOutcomesTrigger = trigger;
+  activeOutcomesActivity = activity;
+  renderOutcomesModal();
+  trigger?.setAttribute("aria-expanded", "true");
+  openModal(outcomesModalBackdrop, "input, #outcomes-modal-close-btn");
+}
+
+function closeOutcomesModal() {
+  activeOutcomesTrigger?.setAttribute("aria-expanded", "false");
+  closeModal(outcomesModalBackdrop);
+  activeOutcomesTrigger = null;
+  activeOutcomesActivity = null;
+}
+
 function openChoiceMenu(trigger, options, currentValue, onSelect) {
   if (activeChoiceMenu && activeChoiceTrigger === trigger) {
     closeChoiceMenu(true);
@@ -1805,6 +1974,13 @@ function normalizeActivity(activity) {
     )
   ) {
     activity.evaluationMode = "none";
+  }
+  // La clé n’est jamais ajoutée d’office : un scénario sans lien garde la forme qu’il avait avant
+  // l’alignement. Une fois présente, elle reste, même vide (voir setActivityOutcomeIds).
+  if ("outcomeIds" in activity) {
+    activity.outcomeIds = (Array.isArray(activity.outcomeIds) ? activity.outcomeIds : [])
+      .map(String)
+      .filter((id, index, list) => id && list.indexOf(id) === index);
   }
 }
 
@@ -2373,7 +2549,10 @@ function renderTopPanel() {
 
   }
 
-  if (panelExpanded && analysisActive) renderAnalysisPanel();
+  if (panelExpanded && analysisActive) {
+    renderAnalysisPanel();
+    renderVerificationPanel();
+  }
   updateTabSlider();
 }
 
@@ -3129,6 +3308,7 @@ document.addEventListener("keydown", (event) => {
     }
     if (activeModalBackdrop === infoModalBackdrop) closeInfoModal();
     if (activeModalBackdrop === aiasModalBackdrop) closeAiasModal();
+    if (activeModalBackdrop === outcomesModalBackdrop) closeOutcomesModal();
     return;
   }
   if (event.key !== "Tab") return;
@@ -3820,6 +4000,10 @@ function render() {
   if (activeAiasActivity || !aiasModalBackdrop.classList.contains("hidden")) {
     closeAiasModal();
   }
+  if (activeOutcomesActivity || !outcomesModalBackdrop.classList.contains("hidden")) {
+    closeOutcomesModal();
+  }
+  activityOutcomeDisplays = [];
   applyLocalizedUI();
   renderTopPanel();
   renderPartitionView();
@@ -4006,6 +4190,7 @@ function render() {
       const duplicateActivityBtn = activityFrag.querySelector(".duplicate-activity-btn");
       const deleteActivityBtn = activityFrag.querySelector(".delete-activity-btn");
       const selectToolsBtn = activityFrag.querySelector(".select-tools-btn");
+      const activityOutcomesBtn = activityFrag.querySelector(".activity-outcomes-btn");
 
       activityCard.style.borderLeftColor = colorForType(activity.type);
       activityCard.style.setProperty('--card-type-color', colorForType(activity.type));
@@ -4064,6 +4249,9 @@ function render() {
       deleteActivityBtn.setAttribute("aria-label", deleteActivityBtn.title);
       activityAiasBtn.addEventListener("click", () => openAiasModal(activityAiasBtn, activity));
       updateActivityToolsDisplay(selectToolsBtn, activity);
+      activityOutcomeDisplays.push({ trigger: activityOutcomesBtn, activity });
+      updateActivityOutcomesDisplay(activityOutcomesBtn, activity);
+      activityOutcomesBtn.addEventListener("click", () => openOutcomesModal(activityOutcomesBtn, activity));
       activityCard.addEventListener("dragstart", (event) => {
         if (isInteractiveTarget(event.target)) {
           event.preventDefault();
@@ -4410,6 +4598,10 @@ function bindTopPanelEvents() {
   aiasModalCloseBtn.addEventListener("click", closeAiasModal);
   aiasModalBackdrop.addEventListener("click", (event) => {
     if (event.target === aiasModalBackdrop) closeAiasModal();
+  });
+  outcomesModalCloseBtn.addEventListener("click", closeOutcomesModal);
+  outcomesModalBackdrop.addEventListener("click", (event) => {
+    if (event.target === outcomesModalBackdrop) closeOutcomesModal();
   });
   langSelect.addEventListener("change", (event) => {
     state.meta.uiLanguage = event.target.value === "en" ? "en" : "fr";
