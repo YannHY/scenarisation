@@ -18,7 +18,7 @@ function loadModules() {
 test('the deployed modules load without DOM access or editor initialization', () => {
   const context = loadModules();
   const modules = context.window.LearningDesignerModules;
-  for (const factory of ['createCompetencies', 'createExports', 'createImports', 'createAnalysis', 'createFields']) {
+  for (const factory of ['createCompetencies', 'createExports', 'createImports', 'createVerification', 'createAnalysis', 'createFields']) {
     assert.equal(typeof modules[factory], 'function', factory);
   }
   assert.equal(modules.config.I18N.fr.save, 'Enregistrer');

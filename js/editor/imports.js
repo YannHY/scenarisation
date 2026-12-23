@@ -345,12 +345,34 @@ function buildStateFromLegacyLdj(parsed) {
   return hydrateState(imported, null);
 }
 
+// Acquis d’un tableur : un par ligne sous la forme « Verbe: intitulé » (export du site),
+// ou séparés par une barre verticale (export des apps Mac et iPad). Les exports retirent ces deux
+// séparateurs du texte des acquis, si bien que le rang d’un acquis est le même à l’export et à l’import.
+function parseSpreadsheetOutcomes(value) {
+  return String(value || "")
+    .split(/\r?\n|\|/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const colon = line.indexOf(":");
+      return {
+        id: nextId(),
+        category: "",
+        categoryLabel: "",
+        verb: colon > 0 ? line.slice(0, colon).trim() : "",
+        text: colon > 0 ? line.slice(colon + 1).trim() : line
+      };
+    });
+}
+
 function buildStateFromCsv(csvText) {
   const rows = parseCsvRows(csvText);
   if (rows.length < 2) return null;
 
   const headerIndex = buildSpreadsheetHeaderIndex(rows[0]);
   if (headerIndex.session_index == null || headerIndex.session_title == null) return null;
+  // Sans la colonne des acquis visés, les acquis restent importés d’un seul bloc, comme auparavant.
+  const linksOutcomes = headerIndex.activity_outcomes != null;
 
   const dataRows = rows.slice(1).filter((row) => row.some((cell) => String(cell || "").trim() !== ""));
   if (!dataRows.length) return null;
@@ -389,7 +411,9 @@ function buildStateFromCsv(csvText) {
       imported.meta.command = read("design_institutional_brief");
       imported.meta.teacherMaterials = read("design_teacher_materials");
       imported.meta.personas = read("design_personas");
-      imported.meta.sliders = read("design_sliders");
+      imported.meta.sliders = linksOutcomes
+        ? parseSpreadsheetOutcomes(read("design_sliders"))
+        : read("design_sliders");
 
       const learningTime = parseCsvPedagogicalTime(read("design_learning_time"), dayHours);
       imported.meta.learningDays = learningTime.days;
@@ -459,6 +483,13 @@ function buildStateFromCsv(csvText) {
       tools: (read("activity_competencies") || read("activity_tools")).split(";").map(s => s.trim()).filter(Boolean),
       _csvOrder: parseCsvInteger(read("activity_index"), session.activities.length + 1)
     };
+    if (linksOutcomes && Array.isArray(imported.meta.sliders)) {
+      const outcomeIds = read("activity_outcomes")
+        .split(/[;,]/)
+        .map((rank) => imported.meta.sliders[Number.parseInt(rank, 10) - 1]?.id)
+        .filter((id, index, list) => id && list.indexOf(id) === index);
+      if (outcomeIds.length) activity.outcomeIds = outcomeIds;
+    }
     normalizeActivity(activity);
     session.activities.push(activity);
   });
@@ -757,6 +788,7 @@ function buildStateFromMarkdown(markdownText) {
             currentActivity.instructions = cleanMarkdownExportValue(instructionLines.join("\n"));
             continue;
           }
+          if (["acquis vises", "targeted outcomes"].includes(field.key)) currentActivity._outcomeLabels = field.value;
           if (field.key === "liens") currentActivity.links = parseMarkdownLinks(field.value);
           if (field.key === "competences") {
             currentActivity.tools = field.value.split(",").map((item) => item.trim()).filter(Boolean);
@@ -772,7 +804,33 @@ function buildStateFromMarkdown(markdownText) {
 
   pushCurrentSession();
   if (!imported.sessions.length) return null;
+  linkMarkdownOutcomes(imported);
   return hydrateState(imported, null);
+}
+
+// Le Markdown nomme les acquis visés par leur libellé « Verbe · intitulé » : retrouver les acquis
+// du document qui portent ces libellés. Un libellé modifié à la main ne rétablit pas son lien.
+function linkMarkdownOutcomes(imported) {
+  const outcomes = Array.isArray(imported.meta.sliders) ? imported.meta.sliders : [];
+  const labelled = outcomes
+    .map((outcome) => ({
+      id: outcome.id,
+      label: normalizeToken([outcome.verb, outcome.text].filter(Boolean).join(" · ")).replace(/\s+/g, " ")
+    }))
+    .filter((outcome) => outcome.id && outcome.label);
+  imported.sessions.forEach((session) => {
+    session.activities.forEach((activity) => {
+      const value = normalizeToken(activity._outcomeLabels || "").replace(/\s+/g, " ");
+      delete activity._outcomeLabels;
+      if (!value || !labelled.length) return;
+      const parts = value.split(/\s*;\s*/).filter(Boolean);
+      let matched = labelled.filter((outcome) => parts.includes(outcome.label));
+      // Un point-virgule dans l’intitulé d’un acquis fausse le découpage : chercher alors le libellé entier.
+      if (matched.length < parts.length) matched = labelled.filter((outcome) => value.includes(outcome.label));
+      const outcomeIds = matched.map((outcome) => outcome.id);
+      if (outcomeIds.length) activity.outcomeIds = outcomeIds;
+    });
+  });
 }
 
 return {

@@ -53,12 +53,14 @@
     fr: {
       description: "la description", instructions: "les consignes", notes: "les notes", objectives: "les objectifs",
       intentions: "les intentions", title: "le titre", duration: "la durée", type: "le type", tools: "les compétences",
+      outcomeIds: "les acquis visés",
       name: "le titre", command: "la commande institutionnelle", personas: "les objectifs de la formation",
       teacherMaterials: "le matériel enseignant"
     },
     en: {
       description: "the description", instructions: "the instructions", notes: "the notes", objectives: "the objectives",
       intentions: "the intentions", title: "the title", duration: "the duration", type: "the type", tools: "the competencies",
+      outcomeIds: "the targeted outcomes",
       name: "the title", command: "the institutional brief", personas: "the course objectives",
       teacherMaterials: "the teacher materials"
     }
